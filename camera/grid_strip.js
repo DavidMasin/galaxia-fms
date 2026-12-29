@@ -75,12 +75,12 @@ export class Strip {
 
   timeAt(event) {
     const { left, width } = this.plot.getBoundingClientRect();
-    return Math.min(Math.max((event.clientX - left) / width, 0), 1) * this.seconds;
+    return this.from + Math.min(Math.max((event.clientX - left) / width, 0), 1) * (this.seconds - this.from);
   }
 
-  // parts are the robot's recordings, as in robot.json. ends: the clock's time at the end, for what is not a recording.
-  show({ seconds, marks = [], run = null, parts = [], shift = 0, ends = null }) {
-    Object.assign(this, { seconds: Math.max(seconds, 0.1), marks, run, parts, ends });
+  // From when to when the clock goes; parts are the robot's recordings, as in robot.json. ends: the clock's time at the end, for what is not a recording.
+  show({ from = 0, seconds, marks = [], run = null, parts = [], shift = 0, ends = null }) {
+    Object.assign(this, { from, seconds: Math.max(seconds, 0.1), marks, run, parts, ends });
     this.shift(shift);
   }
 
@@ -103,7 +103,7 @@ export class Strip {
       for (const { at, text, level } of alerts || []) found.push({ at: starts + at, kind: level === "error" ? "error" : "marked", text });
       for (const { at, name } of limits || []) found.push({ at: starts + at, kind: "error", text: `Limit: ${name}` });
     }
-    return found.filter(({ at }) => at >= -1 && at <= this.seconds + 1).map(moment => ({ ...moment, at: Math.min(Math.max(moment.at, 0), this.seconds) }))
+    return found.filter(({ at }) => at >= this.from - 1 && at <= this.seconds + 1).map(moment => ({ ...moment, at: Math.min(Math.max(moment.at, this.from), this.seconds) }))
       .sort((a, b) => a.at - b.at);
   }
 
@@ -161,7 +161,7 @@ export class Strip {
     return now && now.kind !== "end" ? now.text : "–";
   }
 
-  x(at) { return at / this.seconds * 100; }
+  x(at) { return (at - this.from) / (this.seconds - this.from) * 100; }
 
   row(name, height, remove) {
     const now = make("b"), drawing = draw("svg", { height, "aria-hidden": "true" });
@@ -172,7 +172,7 @@ export class Strip {
   }
 
   band(drawing, from, until, attributes, text) {
-    const box = draw("svg", { x: `${this.x(from)}%`, width: `${Math.max(this.x(until - from), 0.15)}%`, height: attributes.height + attributes.y });
+    const box = draw("svg", { x: `${this.x(from)}%`, width: `${Math.max(this.x(until) - this.x(from), 0.15)}%`, height: attributes.height + attributes.y });
     box.append(draw("rect", { width: "100%", rx: 3, ...attributes }));
     if (text) box.append(draw("text", { x: 7, y: attributes.y + 15, class: "in" }, text));
     drawing.append(box);
@@ -205,10 +205,11 @@ export class Strip {
       rows.push(row.element);
     }
     const axis = this.row(this.ends ? "Clock" : "Time", 18);
+    axis.element.classList.add("axis");
     const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(step => this.seconds / step <= 12) || 3600;
     for (let at = 0; at < this.seconds * 0.98; at += step) {
       const text = this.ends ? new Date(this.ends - (this.seconds - at) * 1000).toLocaleTimeString("en-GB") : minutes(at);
-      axis.drawing.append(draw("text", { x: `${this.x(at)}%`, y: 13, "text-anchor": at ? "middle" : "start" }, text));
+      axis.drawing.append(draw("text", { x: `${this.x(at)}%`, y: 13, "text-anchor": this.x(at) ? "middle" : "start" }, text));
     }
     rows.push(axis.element);
     const marks = this.moments.map(({ at, kind, text }) => {
@@ -258,7 +259,7 @@ export class Strip {
     this.at = at;
     this.cursor.style.left = `${Math.min(Math.max(this.x(at), 0), 100)}%`;
     for (const write of this.cells) write(at);
-    this.plot.ariaValueMin = 0;
+    this.plot.ariaValueMin = this.from;
     this.plot.ariaValueMax = this.seconds;
     this.plot.ariaValueNow = at;
     this.plot.ariaValueText = minutes(at, 1);

@@ -249,7 +249,8 @@ const title = one => [one.match, one.run?.part, one.started && new Date(one.star
 function enter(what) {
   mode = what;
   document.title = what === "recording" ? "All cameras" : "Live cameras";
-  $("head").classList.toggle("live", what === "live");
+  document.body.classList.toggle("live", what === "live");
+  more(false);
   $("title").className = what === "live" ? "live-dot" : "";
   $("to-live").hidden = what !== "recording";
   $("to-recordings").hidden = what === "recording";
@@ -322,8 +323,9 @@ async function show(one, mine, at, play) {
   $("empty").textContent = "No camera filmed this. What the robot told is below.";
   arrange();
   // Each film begins at a whole picture, a little after the recording or before it. This is where all of them have begun.
-  const begins = Math.max(0, ...films.map(({ starts }) => starts).filter(starts => starts < 3)) + 0.01;
-  clock.load(films, 0, one.seconds, Number.isFinite(at) ? at : begins);
+  const starts = films.map(({ starts }) => starts), begins = Math.max(...starts.filter(starts => starts < 3), -1);
+  // Films have some seconds from before the recording's 0, which is when the robot was enabled.
+  clock.load(films, Math.min(0, ...starts), one.seconds, Number.isFinite(at) ? at : begins > 0 ? begins + 0.01 : 0);
   readLabels().then(number, () => {});
   small = null;
   if (previews && one.id) previews(one.id).then(found => { if (mine === opening) small = found; }, () => {});
@@ -353,7 +355,7 @@ async function readValues(mine) {
 }
 
 function showStrip() {
-  strip.show({ seconds: clock.to, marks: recording.marks || [], run: recording.run, parts, shift });
+  strip.show({ from: clock.from, seconds: clock.to, marks: recording.marks || [], run: recording.run, parts, shift });
   const names = [...strip.names().keys()];
   $("add").hidden = !names.length;
   $("names").replaceChildren(...names.map(name => make("option", { value: name })));
@@ -551,7 +553,7 @@ function step(count) {
 
 function toMoment(way) {
   if (mode !== "recording") return;
-  const starts = strip.moments.map(({ at }) => Math.max(at - BEFORE, 0));
+  const starts = strip.moments.map(({ at }) => Math.max(at - BEFORE, clock.from));
   const next = way > 0 ? starts.find(start => start > clock.at + 0.05) : starts.findLast(start => start < clock.at - (clock.playing ? 1 : 0.05));
   if (next != null) seek(next);
 }
@@ -589,7 +591,7 @@ function parameters() {
     if (recording?.id) all.set("id", recording.id);
     if (foreign) all.set("values", foreign);
     if (shift) all.set("shift", shift);
-    if (clock.at > 0) all.set("at", clock.at.toFixed(2));
+    if (clock.at) all.set("at", clock.at.toFixed(2));
   }
   if (layout !== "all") all.set("layout", layout);
   if (large) all.set("camera", large);
@@ -638,6 +640,13 @@ $("share").onclick = () => {
   openShare({ id: recording.id, at: clock.at, cameras: layout === "one" ? [large || order[0]] : order, layout: big ? "big" : "same",
     large: big ? large || order[0] : undefined, columns: Number(layout) || undefined, values: strip.chosen() });
 };
+// In a low window what is needed less often is behind a button.
+function more(yes) {
+  document.body.classList.toggle("more", yes);
+  $("more-button").ariaExpanded = yes;
+}
+$("more-button").onclick = () => more(!document.body.classList.contains("more"));
+$("wall").addEventListener("pointerdown", () => more(false));
 // A click leaves the keyboard where it was. Who goes from button to button with Tab still can.
 document.addEventListener("mousedown", event => { if (event.target.closest("button")) event.preventDefault(); });
 
@@ -646,7 +655,7 @@ const KEYS = {
   arrowleft: shift => seek(clock.at - (shift ? 10 : 1)), arrowright: shift => seek(clock.at + (shift ? 10 : 1)),
   ",": () => step(-1), ".": () => step(1), "<": () => step(-1), ">": () => step(1), m: shift => toMoment(shift ? -1 : 1),
   "+": () => speedBy(1), "=": () => speedBy(1), "-": () => speedBy(-1), 0: () => choose("all", null),
-  v: toLive, b: lookBack, f: () => bare(!document.body.classList.contains("bare")), escape: () => bare(false),
+  v: toLive, b: lookBack, f: () => bare(!document.body.classList.contains("bare")), escape: () => { bare(false); more(false); },
   c: () => { if (mode === "recording") $("copy").click(); },
 };
 for (let i = 1; i <= 9; i++) KEYS[i] = () => { if (order[i - 1]) enlarge(order[i - 1]); };
@@ -665,6 +674,7 @@ $("keys").append(...[["K", "play and pause"], ["J L", "10 s"], ["← →", "1 s"
 new ResizeObserver(() => arrange()).observe($("wall"));
 document.addEventListener("visibilitychange", wantSeen);
 document.body.classList.toggle("framed", framed);
+customElements.whenDefined("viewer-bar").then(() => document.body.classList.add("barred")); // It has "Live cameras" itself.
 document.querySelector("viewer-bar").at = document.querySelector("studio-button").at = () => mode === "recording" ? clock.at : undefined;
 
 // ---- The start
@@ -700,7 +710,7 @@ else if (foreign) await openLog(wantedAt, asked.get("play") === "1");
 else await newest();
 
 if (!framed) evening?.({
-  place: $("head"),
+  place: $("title"),
   now: () => mode === "recording" && recording?.id && !foreign ? { id: recording.id, at: clock.at, end: clock.to, playing: clock.playing, alone: true } : null,
   open,
 });

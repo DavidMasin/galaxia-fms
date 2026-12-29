@@ -4516,3 +4516,6 @@ of 20, 139 ms at worst, and no further apart at the end than at the start. Films
 by themselves. On the quiet machine, 45 s: 30 ms, 63 ms and 80 ms, and 3 of 8196 pictures left out.
 **Not tried:** the driver station PC, WebView2, the FIRST Driver Station beside it, real cameras. A camera whose clock runs faster than
 another's is not put right: a recording has one start for each film.
+**After the review:** in the Recordings window of a 1366 x 768 laptop (1246 x 488) the other pages' bar and evening left the pictures 83 px.
+Now the pictures have at least half of a low window, the strip below gives way first, and the evening stands beside the title. The clock
+begins with the earliest film, 3 s before the recording's 0.

@@ -18,13 +18,14 @@
   button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; min-width: 78px; }
   button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
   :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  #controls { position: relative; } #more-button { display: none; }
   header, #controls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 12px; }
   header { background: var(--bg-2); border-bottom: 1px solid var(--line); }
   h1 { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .space { flex: 1; }
   .live-dot::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 8px; }
   #message { flex: none; padding: 7px 12px; background: var(--panel); color: var(--amber); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
-  #wall { flex: 1 1 200px; position: relative; overflow: hidden auto; margin: 8px 12px 0; }
+  #wall { flex: 1 0 45vh; position: relative; overflow: hidden auto; margin: 8px 12px 0; }
   #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding: 20px; }
   .tile { position: absolute; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; cursor: pointer; }
   .tile.large { border-color: var(--brand); }
@@ -37,9 +38,10 @@
   #time { min-width: 132px; font-variant-numeric: tabular-nums; }
   #moment { color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
   #shift-label { display: flex; align-items: center; gap: 8px; color: var(--muted); } #shift { width: 200px; padding: 0; } #shift-text { width: 76px; font-variant-numeric: tabular-nums; }
-  #strip { flex: none; position: relative; margin: 0 12px 6px; }
-  #rows { position: relative; background: var(--panel); border-radius: 8px; padding: 4px 0; max-height: 32vh; overflow: hidden auto; user-select: none; }
-  .row { display: flex; align-items: center; }
+  #more { display: contents; }
+  #strip { flex: 0 1 auto; min-height: 0; display: flex; position: relative; margin: 0 12px 6px; } /* It gives way before the pictures do. */
+  #rows { flex: 1; position: relative; background: var(--panel); border-radius: 8px; padding: 4px 0; max-height: 32vh; overflow: hidden auto; user-select: none; }
+  .row { flex: none; display: flex; align-items: center; }
   .row > div { flex: none; width: var(--names); padding: 0 8px; font-size: 13px; line-height: 1.25; display: flex; align-items: baseline; gap: 6px; }
   .row > div span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); direction: rtl; text-align: left; }
   .row > div b { font-variant-numeric: tabular-nums; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -56,9 +58,24 @@
   kbd { font: inherit; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
   .bare > :not(#wall, #full-end, #message, script) { display: none !important; } .bare #wall { margin: 0; }
   #full-end { position: fixed; right: 10px; top: 10px; opacity: .25; z-index: 1; } #full-end:hover, #full-end:focus-visible { opacity: 1; }
-  .framed viewer-bar, .framed #to-live, .framed #to-recordings { display: none; }
+  .framed viewer-bar, .framed #to-live, .framed #to-recordings, .framed studio-button, .barred #to-live { display: none; }
+  /* The evening's strip is under the title over the whole width, and in a low window beside it. */
+  galaxia-evening { order: 1; flex: 0 0 calc(100% + 24px); margin: 0 -12px -8px; }
   @media (max-width: 800px) { :root { --names: 104px; } footer { display: none; } #rows { max-height: 24vh; } }
-  @media (max-height: 620px) { footer { display: none; } #rows { max-height: 26vh; } }
+  @media (max-height: 799px) {
+    footer, .space { display: none; }
+    #title { flex: 1 1 180px; } #moment { flex: 1 1 60px; }
+    #more-button { display: block; }
+    #more { position: absolute; right: 12px; bottom: 100%; z-index: 4; display: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: min(620px, 100% - 24px); padding: 10px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .more #more { display: flex; }
+    .live #more { display: contents; } .live #more-button { display: none; }
+  }
+  @media (max-height: 639px) {
+    .axis { display: none; }
+    header, #controls { padding: 4px 12px; }
+    #wall { flex-basis: 50vh; margin-top: 4px; } #rows { max-height: none; }
+    galaxia-evening { order: 0; flex: 3 1 400px; max-width: 690px; margin: 0; }
+  }
 </style>
 </head>
 <body>
@@ -93,12 +110,15 @@
   <span id="moment"></span>
   <label id="shift-label" hidden>Log against the film <input id="shift" type="range" min="-10" max="10" step="0.01"><output id="shift-text"></output></label>
   <span class="space"></span>
-  <input id="add" list="names" placeholder="Show another value" aria-label="Show another value" autocomplete="off" hidden>
-  <datalist id="names"></datalist>
-  <span id="in-studio"><studio-button></studio-button> <studio-follow></studio-follow></span>
-  <mark-button hidden></mark-button>
   <button id="share" hidden title="Save a part of it as a film for others">Save a clip</button>
-  <button id="copy" title="An address that opens this moment again, on this computer (C)">Copy this moment</button>
+  <div id="more">
+    <input id="add" list="names" placeholder="Show another value" aria-label="Show another value" autocomplete="off" hidden>
+    <datalist id="names"></datalist>
+    <span id="in-studio"><studio-button></studio-button> <studio-follow></studio-follow></span>
+    <mark-button hidden></mark-button>
+    <button id="copy" title="An address that opens this moment again, on this computer (C)">Copy this moment</button>
+  </div>
+  <button id="more-button" aria-expanded="false" aria-controls="more">More</button>
 </div>
 <div id="strip"></div>
 <footer id="keys"></footer>

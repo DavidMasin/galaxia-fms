@@ -15,6 +15,10 @@ does: a recording with all its films on one clock, or what the cameras see now.
 - **The strip below** shows what the robot did: autonomous and driving, the battery, and the values you chose. *Show another value*
   adds one, × takes it away. It is the same choice as on the [replay page](cameras.md#replay-the-film-and-the-robots-values-on-one-time-line).
   Click or drag there to go to a moment. The diamonds are marks and alerts; *Mark ▸* goes to 2 seconds before the next one.
+- **0:00 is the recording's start**, for most of them the moment when the robot was enabled. Go back from there and the clock shows
+  -0:03: the films begin some seconds earlier.
+- **In a low window** the pictures keep at least half of it. The robot's values below then scroll, and *Copy this moment*, *Show
+  another value* and a few others are behind *More*.
 - **Copy this moment** copies an address that opens the same recording at the same second. It opens on this computer only.
 - **Pictures only** fills the window with the cameras. It never covers the driver station app's stops or the Driver Station.
 

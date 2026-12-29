@@ -217,3 +217,41 @@ test("a recording that is not there says so", async ({ page }) => {
   await page.goto(`${stack.address}/recordings/grid?id=nothing`);
   await expect(page.locator("#message")).toHaveText("There is no such recording on this computer. Choose another one.");
 });
+
+test("the films show the seconds before the recording's 0 too", async ({ page }) => {
+  await page.goto(address("&at=0.5"));
+  const first = Math.min(...recording.cameras.map(({ starts_at }) => starts_at));
+  expect(first).toBeLessThan(-1);
+  await page.locator("#earlier").click();
+  expect(await page.evaluate(() => grid.at)).toBeCloseTo(first, 2);
+  await expect(page.locator("#time")).toContainText(/^-0:0\d/);
+  await page.evaluate(() => grid.seek(-1));
+  await expect.poll(async () => Math.max(...await off(page))).toBeLessThan(2);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => grid.at)).toBe(-1);
+});
+
+test("in a low window the pictures have at least half, and what is rarer is behind More", async ({ page }) => {
+  await page.setViewportSize({ width: 1246, height: 488 });
+  await change(page, one => { one.robot_data = true; });
+  await page.route("**/robot.json", route => route.fulfill({ json: { recordings: [told(1, "auto", 12.5), told(5, "teleop", 9.25)] } }));
+  await page.goto(address("&at=5"));
+  await expect(page.locator("#rows .row").first()).toBeVisible();
+  expect((await page.locator("#wall").boundingBox()).height).toBeGreaterThanOrEqual(244);
+  expect(await page.evaluate(() => document.body.scrollHeight)).toBe(488);
+  await expect(page.locator("#copy")).toBeHidden();
+  await page.locator("#more-button").click();
+  await expect(page.locator("#copy")).toBeVisible();
+  await expect(page.locator("#add")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#copy")).toBeHidden();
+});
+
+test("with the bar of the viewer's pages there is one way to the live cameras", async ({ page }) => {
+  await page.goto(address());
+  await expect(page.locator("#to-live")).toBeVisible();
+  await page.route("**/static/viewer_bar.js", route => route.fulfill({ contentType: "text/javascript", body: 'customElements.define("viewer-bar", class extends HTMLElement {});' }));
+  await page.reload();
+  await expect(page.locator("#title")).toContainText("Recorded");
+  await expect(page.locator("#to-live")).toBeHidden();
+});

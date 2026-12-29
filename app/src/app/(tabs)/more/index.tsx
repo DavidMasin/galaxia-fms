@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { loadAccess } from '@/lib/access';
+import { useProgrammingTab } from '@/lib/extra-tab';
 import type { Permission } from '@/lib/permissions';
 import { webPages } from '@/lib/web-pages';
 import { useClient, useMay, useSession } from '@/store/session';
@@ -23,6 +24,7 @@ export default function MoreScreen() {
   // An older Galaxia has no such page, and then there is no row for it.
   const access = useRequest(async (c) => (mayAccounts && !open ? loadAccess(c) : null), `access-${mayAccounts}-${open}`);
   const asking = access.data?.network?.asking?.length ?? 0;
+  const programming = useProgrammingTab();
   const [backup, setBackup] = useState<string | null>(null);
   const may = (permission: Permission) => permissions?.includes('*') || permissions?.includes(permission);
   const pages = webPages.filter((page) => may(page.needs));
@@ -47,6 +49,8 @@ export default function MoreScreen() {
           <Row title={t.titles.more.mode} icon="mode" testID="more.mode" onPress={() => router.push('/more/mode')} />
           {mayMode && !open && <Row title={t.titles.more.health} icon="network" testID="more.health" onPress={() => router.push('/more/health')} />}
           <Row title={t.titles.more.timer} icon="timer" testID="more.timer" onPress={() => router.push('/more/timer')} />
+          {/* Last, as it comes a moment later: it must not push another row under the finger. */}
+          {programming && <Row title={t.titles.more.programming} icon="robot" testID="more.programming" onPress={() => router.push('/more/programming')} />}
         </List>
       </Section>
       {mayAccounts && !open && (

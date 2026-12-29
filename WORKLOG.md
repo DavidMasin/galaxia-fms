@@ -4118,3 +4118,14 @@ the computer again. Both are in `docs/installing.md`. **Not checked:** opening i
 
 The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
 `release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.
+
+## 2026-12-29: The programming team's screens in the iPhone app
+
+**More → Programming**: the robot as it says itself, its values with charts, its recordings with a note, marking a moment, who
+has the robot, letting a new computer in, and the field's devices without a match. Each is there only when the field's
+Galaxia has its routes, so nothing changes with 1.2.0. An alert says when a computer begins to wait, and when robot code fails.
+
+**Decided:** what the robot said over two seconds ago is "Not known", and no robot state is green. A computer is let in only
+under the code to compare, for a week unless somebody chooses otherwise. A screen no longer throws an answer away because the
+next one was asked for meanwhile, as happened on a slow Wi-Fi.
+**Checked** in a browser against pretended answers of these routes and a real FMS of 1.2.0. **Not checked:** a real iPhone or robot.

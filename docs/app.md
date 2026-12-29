@@ -54,6 +54,27 @@ Starting a match takes a hold of one second. Committing, discarding and changing
 If the app makes a mistake in one screen, that screen says so and offers to try again. The stop bar and the other tabs
 go on working.
 
+## For the programming team
+
+**More → Programming** is there when the field's Galaxia has at least one of these, and shows those it has. They need no
+match and no schedule.
+
+| Screen | What it is for | Who sees it |
+|---|---|---|
+| The first one | The robot as it says itself: enabled or not, battery, alerts, limits, code version, what the code printed. Mark a moment in the recording, record while disabled, and say who has the robot | accounts that may reach the robot |
+| Values | Any value of the robot by a part of its name, and up to 4 of them as charts of the last 30 seconds | the same |
+| Recordings | What the field recorded each time the robot was enabled: alerts, limits, marks, charts, a name, a note and how it went | the same |
+| New computers | Letting a computer in that wants to put code on the robot | accounts with "Let computers in to the robot" |
+| Devices without a match | Sensors live, lamps, displays and sounds to try, stopwatches between two sensors, sharing with the robot | everybody; changing needs "Add and test field devices" or "Put code on the robot" |
+
+- What the robot said more than two seconds ago is shown as "Not known". No state of the robot is ever green: a disabled
+  robot can be enabled by its driver at any moment.
+- When a computer begins to wait, the app says so on every screen to those who may let one in. The alert only opens the
+  screen. **Compare the code there with the one on the computer's own screen** before you let it in: its name and address
+  say nothing about whose it is. Without a code there is no button.
+- An output that was switched on goes off by itself soon after the screen is closed. Parts that move are not there.
+- While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
+
 ## What the app does
 
 | Function | In the app |
@@ -79,6 +100,9 @@ go on working.
 | Moving parts of the field: keep still, let them move | yes, letting them move asks first |
 | Automations: how they stand, on and off, run once, pause all, outputs off, field checks and ignoring one | yes; running one, ignoring a check and letting outputs work ask first |
 | Changing automations, moving a part by holding a button | the FMS's page |
+| The robot's values, recordings, marking a moment, who has the robot | yes, with a Galaxia that has them; the settings, removing a recording and its log files on the FMS's page |
+| Letting a new computer in to the robot, taking one off | yes, with a Galaxia that has it |
+| Field devices without a match: live sensors, lamps, stopwatches | yes, with a Galaxia that has it |
 | Cameras: state of the camera program, a new picture every second | view only; the pictures for admins and field technicians |
 | The field's radio, switch, routers and switch ports: how they have been | view only, through the field app |
 | Field mode (FMS, driver stations in control, normal), its steps | yes, through the field app |

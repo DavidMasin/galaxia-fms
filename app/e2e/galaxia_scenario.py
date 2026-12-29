@@ -921,5 +921,6 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
              older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets]
 
 import more_scenarios  # noqa: E402  It uses the names above.
+import programming_scenarios  # noqa: E402
 
-SCENARIOS += more_scenarios.SCENARIOS + [wrong_passwords]  # Last: the field then lets nobody sign in for a while.
+SCENARIOS += more_scenarios.SCENARIOS + programming_scenarios.SCENARIOS + [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

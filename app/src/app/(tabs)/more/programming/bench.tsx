@@ -1,0 +1,173 @@
+// The field's sensors, lamps and stopwatches while no match runs. Asking for them again and again is also what keeps an
+// output on that was switched on here: the field turns it off after the screen is closed.
+
+import { router } from 'expo-router';
+import { useState } from 'react';
+import type { BenchOutput, Stopwatch } from '@/api/types';
+import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
+import { loadBench, outputChoices, type OutputValue, seconds, sensorDetail } from '@/lib/bench';
+import { readingText } from '@/lib/channel';
+import { timeOfDay, sentence } from '@/lib/words';
+import { useAsk } from '@/store/dialog';
+import { useClient, useMay } from '@/store/session';
+import { useRequest } from '@/store/use-request';
+import { t } from '@/strings';
+
+const keyOf = (one: { device: string; channel: string }) => `${one.device}/${one.channel}`;
+const pathOf = (one: { device: string; channel: string }) => `/api/v1/bench/outputs/${encodeURIComponent(one.device)}/${encodeURIComponent(one.channel)}`;
+
+export default function BenchScreen() {
+  const client = useClient();
+  const ask = useAsk();
+  const mayDevices = useMay('devices');
+  const mayCode = useMay('robot_code');
+  const { run, busy, error: actionError } = useAction();
+  const [open, setOpen] = useState('');
+  const [where, setWhere] = useState('');
+  const { data, error, loading, reload } = useRequest(loadBench, 'bench', 500);
+  if (data == null) {
+    return (
+      <Screen id="bench" onRefresh={reload}>
+        <Empty text={t.programming.older} loading={loading && data === undefined} error={data === null ? null : error} onRetry={reload} testID="bench.none" />
+      </Screen>
+    );
+  }
+  const may = mayDevices || mayCode;
+  const { sensors, outputs, stopwatches, robot } = data;
+  const act = (what: string, path: string, body: unknown = {}, method = 'POST') => run(what, async () => {
+    setWhere(what);
+    await client.request(path, { method, body });
+    await reload();
+  });
+  // The field's word is shown where the finger was, as the screen is longer than the phone.
+  const refused = (what: string) => actionError !== null && where === what && <Notice text={actionError} testID="bench.error" />;
+  return (
+    <Screen id="bench" onRefresh={reload}>
+      {error !== null && <Notice text={error} />}
+      {data.inMatch && <Notice tone="warn" text={t.bench.inMatch} testID="bench.inMatch" />}
+      {data.stop !== '' && <Notice tone="warn" title={t.bench.stopPressed} text={sentence(data.stop)} />}
+      {(sensors ?? []).length + (outputs ?? []).length === 0 && <Empty text={t.bench.none} testID="bench.empty" />}
+      {(sensors ?? []).length > 0 && (
+        <Section title={t.bench.sensors}>
+          {refused('zero')}
+          <List>
+            {sensors!.map((sensor) => (
+              <Row
+                key={keyOf(sensor)} title={sensor.name || sensor.channel} detail={sensorDetail(sensor)} testID={`bench.sensor.${keyOf(sensor)}`}
+                icon={sensor.type === 'digital' ? (sensor.value === 1 || sensor.value === true ? 'check' : 'circle') : 'chart'}
+                iconTone={sensor.online && (sensor.value === 1 || sensor.value === true) ? 'brand' : 'muted'}
+                value={sensor.online ? readingText({ type: sensor.type, value: sensor.value, unit: sensor.unit ?? '' }) : t.programming.notKnown}
+                valueTone={sensor.online ? 'normal' : 'muted'}
+              />
+            ))}
+          </List>
+          {may && <Button small title={t.bench.zero} busy={busy === 'zero'} testID="bench.zero" onPress={() => act('zero', '/api/v1/bench/zero')} />}
+        </Section>
+      )}
+      <Section title={t.bench.stopwatches} note={t.bench.stopwatchNote}>
+        {(stopwatches ?? []).map((one) => (
+          <StopwatchPanel
+            key={one.id} one={one} may={may} busy={busy === one.id} refused={refused(one.id)}
+            onClear={() => ask({
+              title: t.bench.clearAsk(one.name), confirm: t.bench.clear, danger: true,
+              onConfirm: () => act(one.id, `/api/v1/bench/stopwatches/${encodeURIComponent(one.id)}/clear`, {}),
+            })}
+            onForgetLast={() => act(one.id, `/api/v1/bench/stopwatches/${encodeURIComponent(one.id)}/clear`, { last: true })}
+            onDelete={() => ask({
+              title: t.bench.deleteAsk(one.name), confirm: t.remove, danger: true,
+              onConfirm: () => act(one.id, `/api/v1/bench/stopwatches/${encodeURIComponent(one.id)}`, undefined, 'DELETE'),
+            })}
+          />
+        ))}
+        {may && (data.triggers ?? []).length > 0 && (
+          <Button title={t.bench.newStopwatch} icon="timer" testID="bench.stopwatch.new" onPress={() => router.push('/more/programming/stopwatch')} />
+        )}
+      </Section>
+      {(outputs ?? []).length > 0 && (
+        <Section title={t.bench.outputs} note={t.bench.outputsNote}>
+          <List>
+            {outputs!.map((output) => (
+              <Row
+                key={keyOf(output)} title={output.name || output.channel} icon="lamp" iconTone={output.byHand ? 'brand' : 'muted'} testID={`bench.output.${keyOf(output)}`}
+                detail={[
+                  output.deviceName || output.device, output.online ? '' : t.devices.offline, output.byHand && output.until ? t.bench.byHand(timeOfDay(output.until)) : '',
+                  output.robotAsks ? t.bench.robotAsks(output.robotAsks) : '', sentence(output.problem),
+                ].filter(Boolean).join(', ')}
+                value={open === keyOf(output) ? t.close : ''} chevron={open !== keyOf(output) && may}
+                onPress={may ? () => setOpen(open === keyOf(output) ? '' : keyOf(output)) : undefined}
+              />
+            ))}
+          </List>
+          {outputs!.filter((output) => keyOf(output) === open).map((output) => (
+            <Output
+              key={keyOf(output)} output={output} disabled={busy !== null || data.inMatch} refused={refused('output')}
+              onSet={(value) => act('output', pathOf(output), { value })} onRobot={(yes) => act('output', `${pathOf(output)}/robot`, { may: yes })}
+            />
+          ))}
+        </Section>
+      )}
+      <Section title={t.bench.share} note={t.bench.shareNote}>
+        {refused('robot')}
+        <Choices
+          label={t.bench.share} disabled={!may || busy !== null} selected={robot.on ? 'on' : 'off'} testID="bench.robot"
+          choices={[{ id: 'off', name: t.devices.off }, { id: 'on', name: t.devices.on }]} onSelect={(id) => act('robot', '/api/v1/bench/robot', { on: id === 'on' })}
+        />
+        {robot.on && <Txt variant="small" tone="muted">{robot.connected ? t.bench.connected(robot.address) : sentence(robot.problem || t.programming.noLink)}</Txt>}
+        {robot.on && (robot.refused ?? []).slice(-3).map((one) => <Notice key={`${one.time} ${one.text}`} tone="warn" text={sentence(one.text)} />)}
+      </Section>
+    </Screen>
+  );
+}
+
+function StopwatchPanel({ one, may, busy, refused, onClear, onForgetLast, onDelete }: {
+  one: Stopwatch; may: boolean; busy: boolean; refused: React.ReactNode; onClear: () => void; onForgetLast: () => void; onDelete: () => void;
+}) {
+  return (
+    <Panel testID={`bench.stopwatch.${one.id}`}>
+      <Txt variant="heading">{one.name}</Txt>
+      <Txt variant="small" tone="muted">{t.bench.fromTo(one.startText, one.stopText)}</Txt>
+      <Txt variant="title" testID={`bench.stopwatch.${one.id}.last`}>{one.since !== null ? t.bench.going : seconds(one.last)}</Txt>
+      {one.count > 0 && <Txt variant="small">{t.bench.results(one.count, seconds(one.best), seconds(one.average), seconds(one.spread))}</Txt>}
+      {one.note !== '' && <Txt variant="small" tone="warn">{sentence(one.note)}</Txt>}
+      {refused}
+      {may && (
+        <>
+          {one.count > 0 && <Button small title={t.bench.forgetLast} busy={busy} onPress={onForgetLast} />}
+          {one.count > 0 && <Button small title={t.bench.clear} disabled={busy} onPress={onClear} testID={`bench.stopwatch.${one.id}.clear`} />}
+          <Button small kind="danger" title={t.remove} disabled={busy} onPress={onDelete} testID={`bench.stopwatch.${one.id}.delete`} />
+        </>
+      )}
+    </Panel>
+  );
+}
+
+function Output({ output, disabled, refused, onSet, onRobot }: {
+  output: BenchOutput; disabled: boolean; refused: React.ReactNode; onSet: (value: OutputValue | null) => void; onRobot: (may: boolean) => void;
+}) {
+  const [words, setWords] = useState('');
+  const choices = outputChoices(output.type);
+  return (
+    <Panel testID="bench.output.open">
+      <Txt variant="heading">{output.name || output.channel}</Txt>
+      {refused}
+      {choices.length > 0
+        ? (
+          <Choices
+            label={output.name} disabled={disabled} selected={undefined} choices={choices} testID="bench.set"
+            onSelect={(id) => onSet(choices.find((choice) => choice.id === id)!.value)}
+          />
+        ) : (
+          <>
+            <Field label={output.type === 'sound' ? t.bench.soundName : t.bench.words} value={words} onChangeText={setWords} testID="bench.set.words" />
+            <Button small title={t.bench.show} disabled={disabled || words.trim() === ''} testID="bench.set.show" onPress={() => onSet(words.trim())} />
+          </>
+        )}
+      {output.byHand && <Button small title={t.bench.giveBack} disabled={disabled} testID="bench.giveBack" onPress={() => onSet(null)} />}
+      <Txt variant="small" style={{ fontWeight: '600' }}>{t.bench.mayRobot}</Txt>
+      <Choices
+        label={t.bench.mayRobot} disabled={disabled} selected={output.robot ? 'yes' : 'no'} testID="bench.mayRobot"
+        choices={[{ id: 'no', name: t.no }, { id: 'yes', name: t.yes }]} onSelect={(id) => onRobot(id === 'yes')}
+      />
+    </Panel>
+  );
+}

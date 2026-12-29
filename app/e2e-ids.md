@@ -39,9 +39,18 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/cameras.tsx` | `screen.cameras` | `camera.<name>`, `camera.<name>.picture` |
 | `app/(tabs)/more/device/[id].tsx` | `screen.device` | `device.approve`, `device.channel.<channel>`, `device.clearFaults`, `device.delete`, `device.identify`, `device.name`, `device.required`, `device.restart`, `device.save` |
 | `app/(tabs)/more/devices.tsx` | `screen.devices` | `device.<id>`, `devices.add`, `devices.check` |
-| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.access`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.signedIn`, `more.timer`, `page.<pop>` |
+| `app/(tabs)/more/index.tsx` | `screen.more` | `more.about`, `more.access`, `more.account`, `more.accounts`, `more.audit`, `more.automations`, `more.cameras`, `more.devices`, `more.backup`, `more.backup.error`, `more.backup.saved`, `more.fields`, `more.health`, `more.invites`, `more.mode`, `more.programming`, `more.signedIn`, `more.timer`, `page.<pop>` |
 | `app/(tabs)/more/invites.tsx` | `screen.invite`, `screen.invites` | `invite.another`, `invite.code`, `invite.ends.<choice>`, `invite.make`, `invite.name`, `invite.role` |
 | `app/(tabs)/more/mode.tsx` | `screen.mode` | `mode.<id>`, `mode.<id>.switch`, `mode.cancel`, `mode.confirm`, `mode.undo` |
+| `app/(tabs)/more/programming/index.tsx` | `screen.programming` | `programming.bench`, `programming.computers`, `programming.none`, `programming.recordings`, `programming.robot.none`, `programming.values` |
+| `components/robot-now.tsx` |  | `programming.battery`, `programming.code`, `programming.console`, `programming.error`, `programming.holder`, `programming.holder.note`, `programming.holder.set`, `programming.mark`, `programming.mark.error`, `programming.mark.text`, `programming.marked`, `programming.record`, `programming.recording`, `programming.robot`, `programming.state` |
+| `app/(tabs)/more/programming/computers.tsx` | `screen.computers` | `computers.code.<key>`, `computers.ends.<key>.<week, tonight, never>`, `computers.error`, `computers.how`, `computers.let.<key>`, `computers.letIn.<key>`, `computers.none`, `computers.noneWaiting`, `computers.refuse.<key>`, `computers.said`, `computers.takeOff.<key>`, `computers.waiting.<key>` |
+| `app/(tabs)/more/programming/values.tsx` | `screen.values` | `values.old`, and those of `components/robot-values.tsx` |
+| `components/robot-values.tsx` |  | `values.<name>`, `values.chart.<name>`, `values.charts`, `values.none`, `values.search` |
+| `app/(tabs)/more/programming/recordings.tsx` | `screen.recordings` | `recording.<id>`, `recordings.none`, `recordings.only.<all, starred>` |
+| `app/(tabs)/more/programming/recording/[id].tsx` | `screen.recording` | `recording.error`, `recording.note`, `recording.result.<none, good, bad>`, `recording.save`, `recording.star`, `recording.title`, and those of `components/robot-values.tsx` |
+| `app/(tabs)/more/programming/bench.tsx` | `screen.bench` | `bench.empty`, `bench.error`, `bench.giveBack`, `bench.inMatch`, `bench.mayRobot.<yes, no>`, `bench.none`, `bench.output.<device>/<channel>`, `bench.output.open`, `bench.robot.<on, off>`, `bench.sensor.<device>/<channel>`, `bench.set.<choice>`, `bench.set.show`, `bench.set.words`, `bench.stopwatch.<id>`, `bench.stopwatch.<id>.<clear, delete, last>`, `bench.stopwatch.new`, `bench.zero` |
+| `app/(tabs)/more/programming/stopwatch.tsx` | `screen.stopwatch` | `stopwatch.<start, stop>.<device>/<channel>/<on, off>`, `stopwatch.error`, `stopwatch.name`, `stopwatch.save` |
 | `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.reset`, `timer.start` |
 | `app/(tabs)/more/web.tsx` | `screen.web` |  |
 | `app/(tabs)/score/[panel].tsx` | `screen.scorePanel` | `score.commit`, `score.message` |

@@ -4,8 +4,6 @@ name: Recordings viewer on Windows
 # in the window that people see them in, with other letters in the folders' names, and Windows' own file dialog. See
 # tools/viewer-try/README.md. What depends on this computer's speed is reported and never fails.
 on:
-  push: # Only for one try of a patch.
-    branches: [claude/project-thread-6x7ky2]
   pull_request:
     # Only the viewer's own files: most changes under camera/ are something else, and these computers are shared.
     paths: [camera/library*, camera/grid*, camera/replay*, camera/timeline*, camera/openlog*, camera/compare*,
@@ -34,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [recording]
+        part: [recording, viewer]
     defaults:
       run:
         shell: pwsh
@@ -44,7 +42,7 @@ jobs:
       - name: Check out the programs to try
         uses: actions/checkout@v7
         with:
-          ref: claude/project-thread-bdmf6o
+          ref: ${{ inputs.ref }}
           path: tried
       - name: Install Go
         uses: actions/setup-go@v7
@@ -55,10 +53,6 @@ jobs:
           $ProgressPreference = 'SilentlyContinue'
           $programs = "$env:RUNNER_TEMP\programs"
           Push-Location tried
-          git config core.autocrlf
-          git apply --ignore-whitespace ../tools/viewer-try/try.patch
-          if ($LASTEXITCODE) { exit 1 }
-          go test ./camera -run 'TestAFilmIsDeleted' -v; $global:LASTEXITCODE = 0
           go build -o "$programs\" . ./cmd/galaxia-camera ./cmd/galaxia-ds
           if ($LASTEXITCODE) { exit 1 }
           # Sending to DogLog is tried where the version has the stand-ins for its Cloud and bucket.
@@ -78,9 +72,7 @@ jobs:
           Copy-Item "$env:RUNNER_TEMP\ffmpeg\*\bin\ff*e*.exe" $programs
       - name: Try them
         env:
-          ENABLES: '3'
-          ONLY: 'enables|Deleting|Sending'
-          ONLY_REPORT: '1'
+          ENABLES: ${{ inputs.enables || '12' }}
         run: |
           npm install --no-save --no-package-lock --prefix tools/viewer-try playwright-core@1.56
           node tools/viewer-try/try.mjs ${{ matrix.part }} "$env:RUNNER_TEMP\programs" tried "$env:RUNNER_TEMP\results"

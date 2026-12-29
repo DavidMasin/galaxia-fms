@@ -1,7 +1,7 @@
 // The page of one recording: what people say about it, its values over time, and next to those of another recording.
 
 $(function () {
-  const {ask, chart, codeOf, ends, icon, length, make, modes, nameOf, number, query, shown, valueName, when} = RobotShared;
+  const {ask, chart, codeOf, ends, fieldOf, icon, length, make, modes, nameOf, number, query, shown, valueName, when} = RobotShared;
   const mostGraphs = 12;
   const id = decodeURIComponent(location.pathname.split("/").pop());
   const path = "/recordings/" + encodeURIComponent(id);
@@ -166,8 +166,8 @@ $(function () {
     if (recording.batteryLow) {
       facts.push("battery " + shown(recording.batteryStart, "V") + ", at its lowest " + shown(recording.batteryLow, "V"));
     }
-    if (recording.match) {
-      facts.push("match " + recording.match);
+    if (fieldOf(recording)) {
+      facts.push(fieldOf(recording));
     }
     if (recording.code) {
       facts.push("code " + codeOf(recording.code));

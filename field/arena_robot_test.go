@@ -45,7 +45,7 @@ func TestRecordingHoldsTheField(t *testing.T) {
 	robot.Set("/FMSInfo/FMSControlWord", "int", "", int64(1))
 	wait("recording", func(status robotdata.Status) bool { return status.Recording != nil })
 	on := 1.0
-	arena.Bus.Publish("practice.started", map[string]any{"run": 7})
+	arena.Bus.Publish("practice.started", map[string]any{"run": 7, "driver": "Noa"})
 	arena.Bus.Publish("device.input", map[string]any{"id": "goal", "channel": "beam", "value": true})
 	arena.Bus.Publish("device.output", map[string]any{"id": "goal", "channel": "lamp", "command": &device.Command{V: &on}})
 	arena.Bus.Publish("bench.run", map[string]any{"stopwatch": "s1", "name": "Cycle", "seconds": 3.25, "at": time.Now()})
@@ -63,7 +63,7 @@ func TestRecordingHoldsTheField(t *testing.T) {
 		assert.Len(t, list, count, run)
 	}
 	newest := arena.Robot.Status().Newest
-	assert.Equal(t, "7", newest.Run)
+	assert.Equal(t, []string{"7", "Noa", ""}, []string{newest.Run, newest.Driver, newest.Match})
 	values, err := arena.Robot.Summary(newest.Id)
 	require.NoError(t, err)
 	last := map[string]any{}

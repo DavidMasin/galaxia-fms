@@ -2,7 +2,7 @@
 // again, so what is on the page is never older than it says.
 
 $(function () {
-  const {ask, chart, codeOf, icon, length, make, modes, nameOf, query, shown, valueName, when} = RobotShared;
+  const {ask, chart, codeOf, fieldOf, icon, length, make, modes, nameOf, query, shown, valueName, when} = RobotShared;
   const graphSeconds = 30;
   const oldest = 2; // Seconds after which what the robot said is not known any more.
   let status = null;
@@ -208,7 +208,7 @@ $(function () {
     const troubles = recording.limits.length + recording.alerts.filter((alert) => alert.level !== "info").length;
     const name = make("div").append(recording.goingOn ? make("span", "", nameOf(recording)) :
       make("a", "", nameOf(recording)).attr("href", "/robot/recordings/" + recording.id),
-    make("small", "", [when(recording.started), recording.match && "match " + recording.match, codeOf(recording.code),
+    make("small", "", [when(recording.started), fieldOf(recording), codeOf(recording.code),
       recording.note.slice(0, 80)].filter(Boolean).join(" · ")));
     const star = make("button", "btn btn-secondary btn-sm").attr({type: "button", "aria-pressed": recording.starred,
       "aria-label": (recording.starred ? "Take the star off " : "Put a star on ") + nameOf(recording),
@@ -233,8 +233,20 @@ $(function () {
     $("#recordingsCompare").prop("disabled", chosen.length !== 2);
   };
 
+  // The page of driver practice links to the recordings of one run.
+  let run = new URLSearchParams(location.search).get("run") || "";
+  $("#recordingsAll").toggleClass("d-none", !run).on("click", function () {
+    run = "";
+    history.replaceState(null, "", location.pathname);
+    $(this).addClass("d-none");
+    readAgain();
+  });
+
   const readRecordings = async function (anew) {
     const search = {limit: 25, search: $("#recordingsSearch").val()};
+    if (run) {
+      search.run = run;
+    }
     if ($("#recordingsStarred").prop("checked")) {
       search.starred = "1";
     }
@@ -250,7 +262,7 @@ $(function () {
     list = anew ? answer.recordings : list.concat(answer.recordings);
     chosen = chosen.filter((id) => list.some((recording) => recording.id === id));
     $("#recordingsMore").toggleClass("d-none", answer.recordings.length < search.limit);
-    const nothing = !search.search && !search.starred;
+    const nothing = !search.search && !search.starred && !run;
     $("#recordingsNone").toggleClass("d-none", list.length > 0).text(nothing ? "Each time the robot is enabled, what it " +
       "does is recorded here by itself." : "No recording fits.");
     $("#recordingsUsed").text(answer.usedBytes ? (answer.usedBytes / 1e9).toFixed(2) + " of " +

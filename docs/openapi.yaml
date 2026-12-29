@@ -4307,7 +4307,7 @@ components:
     RobotRecording:
       type: object
       required: [id, team, started, seconds, goingOn, run, match, byHand, modes, end, title, note, result, starred, code,
-        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs]
+        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs, driver]
       properties:
         id: {type: string}
         team: {type: integer}
@@ -4315,6 +4315,7 @@ components:
         seconds: {type: number}
         goingOn: {type: boolean}
         run: {type: string, description: "The first practice run that went on in it, or empty"}
+        driver: {type: string, description: Who drove in that run}
         runs: {type: array, items: {type: string}, description: All practice runs that went on in it}
         match: {type: string}
         byHand: {type: boolean}

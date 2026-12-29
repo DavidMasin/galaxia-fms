@@ -60,10 +60,11 @@ func (arena *Arena) noteFieldForRobot() {
 		data, _ := event.Data.(map[string]any)
 		switch event.Type {
 		case "practice.started":
-			arena.Robot.SetPracticeRun(fmt.Sprint(data["run"]))
+			driver, _ := data["driver"].(string)
+			arena.Robot.SetPracticeRun(fmt.Sprint(data["run"]), driver)
 			continue
 		case "practice.ended":
-			arena.Robot.SetPracticeRun("")
+			arena.Robot.SetPracticeRun("", "")
 			continue
 		case "bench.run": // A stopwatch between two of the field's sensors.
 			if name, _ := data["name"].(string); name != "" {

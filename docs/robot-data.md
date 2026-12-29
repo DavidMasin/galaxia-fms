@@ -59,7 +59,8 @@ On the page of a recording:
 - What is shown is in the page's address, so you can send the address to somebody on the field's network.
 
 What the field's own devices saw and did meanwhile is in the recording too, as `/Field/<device>/<channel>`, and the field's
-stopwatches as `/Field/stopwatch/<name>`. A recording also knows the practice runs that went on in it.
+stopwatches as `/Field/stopwatch/<name>`. A recording also knows the practice runs that went on in it and
+who drove; `/robot?run=<id>` lists those of one run.
 
 The recordings are in the folder `robot` beside the field's database. They take at most 5 GB: the oldest **without a star**
 go first. Both can be changed in **Settings**. They are not part of the field's [backup](backup.md): download the ones you

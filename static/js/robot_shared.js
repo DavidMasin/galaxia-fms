@@ -74,6 +74,9 @@ const RobotShared = (function () {
     return words.length ? words.join(", then ").replace(/, then (.)/g, (_, letter) => ", then " + letter.toLowerCase()) :
       "Recorded by hand";
   };
+  // What the field did meanwhile: a practice run with its driver, or a match.
+  const fieldOf = (recording) => recording.run ? "practice run" + (recording.driver ? ", " + recording.driver : "") :
+    recording.match ? "match " + recording.match : "";
   const codeOf = function (code) {
     if (!code) {
       return "";
@@ -276,5 +279,5 @@ const RobotShared = (function () {
     return {box: box, actions: actions, draw: draw, point: point, redraw: () => data && draw(data)};
   };
 
-  return {ask, chart, codeOf, ends, icon, length, make, modes, nameOf, number, query, shown, valueName, when};
+  return {ask, chart, codeOf, ends, fieldOf, icon, length, make, modes, nameOf, number, query, shown, valueName, when};
 })();

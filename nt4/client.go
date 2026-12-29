@@ -18,6 +18,8 @@ const (
 	syncInterval = 2 * time.Second
 	readTimeout  = 3 * syncInterval
 	writeTimeout = 2 * time.Second
+
+	mostMessageBytes = 32 << 20
 )
 
 // Wire codes of the value types. Types without a code of their own (json, msgpack, struct and protobuf types)
@@ -92,6 +94,8 @@ func Dial(ctx context.Context, address string, name string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A robot's largest values are pictures and logs of a few megabytes. Nothing larger is held in memory for it.
+	conn.SetReadLimit(mostMessageBytes)
 	client := &Client{conn: conn, topics: map[int64]topic{}, synced: make(chan struct{}), done: make(chan struct{}),
 		bestRttUs: -1}
 	go client.read()

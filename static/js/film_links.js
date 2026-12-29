@@ -4,32 +4,39 @@
 
 const FilmLinks = (function () {
   const REFRESH_MS = 10000;
+  const LEAD_SECONDS = 3;
   const RECEIVER = "http://localhost:8791/";
   const WORDS = {waiting: "Waiting for DogLog", copying: "Copying to DogLog", problem: "DogLog problem"};
 
   let view = null;
-  let started = false;
+  let asking = false;
 
   // Finds the recording of the cameras that has the film: of the robot's recording, or of the practice run, with an id.
-  // On the computer that has one it comes first, then a whole recording before a clip cut out of it.
+  // On the computer that has one it comes first, then a whole recording before a clip cut out of it, then the earliest: a
+  // long time enabled is filmed in several parts.
   const find = function (view, kind, id) {
     const found = (view ? view.receivers : []).flatMap((receiver) => receiver.recordings
       .filter((recording) => kind === "run" ? recording.run === Number(id) : (recording.robots || []).includes(String(id)))
       .map((recording) => ({recording: recording, receiver: receiver})));
     const order = (entry) => (entry.receiver.here ? 0 : 2) + (entry.recording.kind === "clip" ? 1 : 0);
-    return found.sort((a, b) => order(a) - order(b))[0] || null;
+    return found.sort((a, b) => order(a) - order(b) ||
+      Date.parse(a.recording.started) - Date.parse(b.recording.started))[0] || null;
   };
 
   const hasFilm = (entry) => entry.recording.cameras.length > 0 && !entry.recording.goingOn;
 
-  // The films can be seen only on the computer that has them.
-  const filmAddress = function (entry) {
+  // The films can be seen only on the computer that has them. One film can go on over several recordings of the robot, so
+  // it opens a little before the one that started at the moment given.
+  const filmAddress = function (entry, started) {
     if (!entry || !hasFilm(entry) || !entry.receiver.here || !entry.receiver.live) {
       return "";
     }
     const id = encodeURIComponent(entry.recording.id);
-    return RECEIVER + (entry.recording.robotData || entry.recording.robotLog ? "recordings/review?id=" + id :
-      "#recording=" + id);
+    if (!entry.recording.robotData && !entry.recording.robotLog) {
+      return RECEIVER + "#recording=" + id;
+    }
+    const at = Math.round((Date.parse(started) - Date.parse(entry.recording.started)) / 1000 - LEAD_SECONDS);
+    return RECEIVER + "recordings/review?id=" + id + (at > 0 ? "&at=" + at : "");
   };
 
   // What to say of a recording's run in DogLog: a link, or a word and what is behind it. Null when there is nothing.
@@ -61,9 +68,9 @@ const FilmLinks = (function () {
   };
 
   const fill = function (place) {
-    const {kind, id, about, more} = place.data("film");
+    const {kind, id, about, more, started} = place.data("film");
     const entry = find(view, kind, id);
-    const address = filmAddress(entry);
+    const address = filmAddress(entry, started);
     const key = entry ? JSON.stringify([address, entry.receiver.computer, entry.recording.doglog, hasFilm(entry)]) : "";
     // Only what changed is drawn again, so that the keyboard's place on a link is not lost.
     if (place.data("filmKey") === key) {
@@ -106,13 +113,14 @@ const FilmLinks = (function () {
   };
 
   // place makes the element for a recording of the robot ("robot") or a practice run ("run"). about says for screen
-  // readers which one it is; more is for a page of its own, where there is room for whole sentences.
-  const place = function (kind, id, about, more) {
+  // readers which one it is; more is for a page of its own, where there is room for whole sentences. started
+  // is when the robot's recording began.
+  const place = function (kind, id, about, {started, more} = {}) {
     const element = $("<span class='film-links'></span>").toggleClass("film-links-more", Boolean(more))
-      .data("film", {kind: kind, id: id, about: about, more: more});
+      .data("film", {kind: kind, id: id, about: about, more: more, started: started});
     fill(element);
-    if (!started) {
-      started = true;
+    if (!asking) {
+      asking = true;
       refresh();
     }
     return element;

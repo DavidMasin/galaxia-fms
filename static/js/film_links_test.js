@@ -37,6 +37,22 @@ test("a film opens only on the computer that has it, and when it is finished", (
   assert.strictEqual(filmAddress(null), "");
 });
 
+test("a film opens at the recording of the robot that was asked for", () => {
+  const at = (started, more) => filmAddress({receiver: {here: true, live: true},
+    recording: recording("a", {started: "2026-12-29T20:00:00Z", ...more})}, started).split("review?id=a")[1];
+  assert.strictEqual(at("2026-12-29T20:00:03Z"), "", "the first enable: the film starts just before it");
+  assert.strictEqual(at("2026-12-29T20:00:14.2Z"), "&at=11");
+  assert.strictEqual(at("2026-12-29T19:59:00Z"), "", "the robot was enabled before the film began");
+  assert.strictEqual(at(undefined), "");
+});
+
+test("of a long time enabled that was filmed in parts the first part is found", () => {
+  const part = (id, started) => recording(id, {robots: ["r1"], started});
+  const parts = {receivers: [{here: true, live: true, recordings: [part("part 2", "2026-12-29T20:20:00Z"),
+    part("part 1", "2026-12-29T20:00:00Z")]}]};
+  assert.strictEqual(find(parts, "robot", "r1").recording.id, "part 1");
+});
+
 test("what is said of DogLog", () => {
   const said = (run) => JSON.stringify(doglog({doglog: run}));
   assert.strictEqual(said(undefined), "null", "an older camera program");

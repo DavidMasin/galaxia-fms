@@ -86,7 +86,7 @@ export default function RecordingScreen() {
         path={`${path}/values`} id={id} everyMs={data.goingOn ? 3000 : 0} chartQuery={{ points: 400 }}
         loadCharts={async (c, query) => {
           const { series } = await c.get<{ series: RobotSeries[] }>(`${path}/series?${query}`);
-          return { series, from: 0, to: Math.max(1, data.seconds) };
+          return { series, from: 0, to: Math.max(1, data.seconds), end: data.seconds };
         }}
       />
     </Screen>

@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import type { BenchOutput, Stopwatch } from '@/api/types';
 import { Button, Choices, Empty, Field, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
-import { loadBench, outputChoices, type OutputValue, seconds, sensorDetail } from '@/lib/bench';
+import { askedText, loadBench, outputChoices, type OutputValue, seconds, sensorDetail } from '@/lib/bench';
 import { readingText } from '@/lib/channel';
 import { timeOfDay, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
@@ -41,6 +41,22 @@ export default function BenchScreen() {
   });
   // The field's word is shown where the finger was, as the screen is longer than the phone.
   const refused = (what: string) => actionError !== null && where === what && <Notice text={actionError} testID="bench.error" />;
+  const opened = (outputs ?? []).findIndex((output) => keyOf(output) === open);
+  const rows = (some: BenchOutput[]) => some.length > 0 && (
+    <List>
+      {some.map((output) => (
+        <Row
+          key={keyOf(output)} title={output.name || output.channel} icon="lamp" iconTone={output.byHand ? 'brand' : 'muted'} testID={`bench.output.${keyOf(output)}`}
+          detail={[
+            output.deviceName || output.device, output.online ? '' : t.devices.offline, output.byHand && output.until ? t.bench.byHand(timeOfDay(output.until)) : '',
+            askedText(output.robotAsks), sentence(output.problem),
+          ].filter(Boolean).join(', ')}
+          value={open === keyOf(output) ? t.close : ''} chevron={open !== keyOf(output) && may}
+          onPress={may ? () => setOpen(open === keyOf(output) ? '' : keyOf(output)) : undefined}
+        />
+      ))}
+    </List>
+  );
   return (
     <Screen id="bench" onRefresh={reload}>
       {error !== null && <Notice text={error} />}
@@ -85,25 +101,15 @@ export default function BenchScreen() {
       </Section>
       {(outputs ?? []).length > 0 && (
         <Section title={t.bench.outputs} note={t.bench.outputsNote}>
-          <List>
-            {outputs!.map((output) => (
-              <Row
-                key={keyOf(output)} title={output.name || output.channel} icon="lamp" iconTone={output.byHand ? 'brand' : 'muted'} testID={`bench.output.${keyOf(output)}`}
-                detail={[
-                  output.deviceName || output.device, output.online ? '' : t.devices.offline, output.byHand && output.until ? t.bench.byHand(timeOfDay(output.until)) : '',
-                  output.robotAsks ? t.bench.robotAsks(output.robotAsks) : '', sentence(output.problem),
-                ].filter(Boolean).join(', ')}
-                value={open === keyOf(output) ? t.close : ''} chevron={open !== keyOf(output) && may}
-                onPress={may ? () => setOpen(open === keyOf(output) ? '' : keyOf(output)) : undefined}
-              />
-            ))}
-          </List>
-          {outputs!.filter((output) => keyOf(output) === open).map((output) => (
+          {/* What is opened stands right below its row, as the list can be longer than the phone. */}
+          {rows(outputs!.slice(0, opened + 1))}
+          {opened >= 0 && (
             <Output
-              key={keyOf(output)} output={output} disabled={busy !== null || data.inMatch} refused={refused('output')}
-              onSet={(value) => act('output', pathOf(output), { value })} onRobot={(yes) => act('output', `${pathOf(output)}/robot`, { may: yes })}
+              key={open} output={outputs![opened]} disabled={busy !== null || data.inMatch} refused={refused('output')}
+              onSet={(value) => act('output', pathOf(outputs![opened]), { value })} onRobot={(yes) => act('output', `${pathOf(outputs![opened])}/robot`, { may: yes })}
             />
-          ))}
+          )}
+          {rows(outputs!.slice(opened + 1))}
         </Section>
       )}
       <Section title={t.bench.share} note={t.bench.shareNote}>

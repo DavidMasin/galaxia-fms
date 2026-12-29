@@ -6,7 +6,7 @@ import type { WaitingComputer } from '@/api/types';
 import { FieldError } from '@/api/client';
 import { Button, Choices, Empty, Figure, List, Notice, Panel, Row, Screen, Section, Txt, useAction } from '@/components/ui';
 import { moment, short } from '@/lib/access';
-import { endsOf, loadComputers, mayAnswer } from '@/lib/programming';
+import { endsOf, isStation, letInBody, loadComputers, mayAnswer } from '@/lib/programming';
 import { ago, sentence } from '@/lib/words';
 import { useAsk } from '@/store/dialog';
 import { useClient, useMay, useSession } from '@/store/session';
@@ -45,8 +45,7 @@ export default function Computers() {
     ask({
       title: t.computers.letInAsk(name), text: sentence(one.text), confirm: t.computers.letIn,
       points: [t.computers.same(short(one.code)), t.computers.until[ends]],
-      // The code that was on the screen, so that the field can refuse if the computer has another one by now.
-      onConfirm: () => answer(one.key, { letIn: true, ends, code: one.code }, t.computers.done(name)),
+      onConfirm: () => answer(one.key, letInBody(one, ends), t.computers.done(name)),
     });
   };
   // The field says itself what is lost, as it may be the computer that drives the robot now.
@@ -77,7 +76,7 @@ export default function Computers() {
         {waiting.length === 0 && <Empty text={t.computers.noneWaiting} testID="computers.noneWaiting" />}
         {waiting.map((one) => {
           const name = short(one.name || one.address);
-          const station = (one.wants ?? []).includes('field_mode');
+          const station = isStation(one);
           return (
             <Panel key={one.key} testID={`computers.waiting.${one.key}`}>
               <Txt variant="heading">{name}</Txt>
@@ -88,6 +87,7 @@ export default function Computers() {
                   <Figure size={34} label={t.computers.codeLabel(one.code)} testID={`computers.code.${one.key}`}>{short(one.code)}</Figure>
                 </>
               )}
+              {one.sameName && <Notice tone="warn" text={t.computers.sameName} testID={`computers.sameName.${one.key}`} />}
               <Txt>{sentence(one.text)}</Txt>
               {!one.mayLetIn && <Notice tone="warn" text={sentence(one.why) || t.errors.notAllowed} />}
               {mayAnswer(one) && (
@@ -125,7 +125,7 @@ export default function Computers() {
               <Row
                 key={one.key} title={short(one.name || one.address)} icon="computer" testID={`computers.let.${one.key}`}
                 detail={[
-                  one.here ? t.computers.here : t.computers.away, one.state, one.list === 'waiting' ? t.computers.listWaiting : '',
+                  one.here ? t.computers.here : t.computers.away, one.state,
                   one.until ? t.ends.until(moment(one.until)) : '',
                 ].filter(Boolean).join(', ')}
                 right={<Button small kind="danger" title={t.computers.takeOff} busy={busy === one.key} testID={`computers.takeOff.${one.key}`} onPress={() => takeOff(one.key, short(one.name || one.address))} />}

@@ -22,7 +22,10 @@ export default function Values() {
         path="/api/v1/robot/values" id="now" everyMs={1000} chartQuery={{ seconds }}
         loadCharts={async (client, query) => {
           const { series } = await client.get<{ series: RobotSeries[] }>(`/api/v1/robot/history?${query}`);
-          return { from: -seconds, to: 0, series };
+          // Without a word from the robot nothing is known to hold until now.
+          const heardAt = robot.data?.heardAt ?? null;
+          const end = heardAt === null ? -seconds : old ? (heardAt - Date.now()) / 1000 : 0;
+          return { from: -seconds, to: 0, end, series };
         }}
       />
     </Screen>

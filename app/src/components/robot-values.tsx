@@ -15,7 +15,7 @@ import { space } from '@/theme';
 const most = 4; // Charts on one screen of a phone.
 const listed = 60;
 
-export interface Charts { series: RobotSeries[]; from: number; to: number }
+export interface Charts { series: RobotSeries[]; from: number; to: number; end: number }
 
 export function RobotValues({ path, id, everyMs, loadCharts, chartQuery }: {
   // Where the values are, and the same for the series of some of them.
@@ -40,7 +40,7 @@ export function RobotValues({ path, id, everyMs, loadCharts, chartQuery }: {
         <View style={{ gap: space.m }} testID="values.charts">
           {charts.error !== null && <Notice text={charts.error} />}
           {charts.data?.series.map((series) => (
-            <ValueChart key={series.name} series={series} from={charts.data!.from} to={charts.data!.to} testID={`values.chart.${series.name}`} />
+            <ValueChart key={series.name} series={series} from={charts.data!.from} to={charts.data!.to} end={charts.data!.end} testID={`values.chart.${series.name}`} />
           ))}
         </View>
       )}

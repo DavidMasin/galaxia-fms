@@ -4128,4 +4128,8 @@ Galaxia has its routes, so nothing changes with 1.2.0. An alert says when a comp
 **Decided:** what the robot said over two seconds ago is "Not known", and no robot state is green. A computer is let in only
 under the code to compare, for a week unless somebody chooses otherwise. A screen no longer throws an answer away because the
 next one was asked for meanwhile, as happened on a slow Wi-Fi.
-**Checked** in a browser against pretended answers of these routes and a real FMS of 1.2.0. **Not checked:** a real iPhone or robot.
+**Changed after a try with the real routes:** a chart holds a value until the robot says another one, and no longer than the robot
+was heard (it had drawn slopes that never were). A yes to a computer sends back its code and what it wants. A driver station that
+wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
+**Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
+with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.

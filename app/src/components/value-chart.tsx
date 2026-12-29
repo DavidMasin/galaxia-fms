@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Line, Path } from 'react-native-svg';
 import type { RobotSeries } from '@/api/types';
-import { pieces } from '@/lib/robot-log';
-import { splitName } from '@/lib/programming';
+import { heldLine, splitName } from '@/lib/programming';
 import { t } from '@/strings';
 import { space, useColors } from '@/theme';
 import { Panel, Txt } from './ui';
@@ -15,8 +14,9 @@ const inset = 6;
 
 const short = (value: number) => String(Math.round(value * 100) / 100);
 
-// from and to are the stretch of time that is shown, so that charts under one another have the same one.
-export function ValueChart({ series, from, to, testID }: { series: RobotSeries; from: number; to: number; testID?: string }) {
+// from and to are the stretch of time that is shown, so that charts under one another have the same one. The last value
+// holds until end, which is when the robot was last heard.
+export function ValueChart({ series, from, to, end, testID }: { series: RobotSeries; from: number; to: number; end: number; testID?: string }) {
   const colors = useColors();
   const [width, setWidth] = useState(0);
   const values = (series.values ?? []).map((value) => (typeof value === 'boolean' ? Number(value) : value));
@@ -44,7 +44,7 @@ export function ValueChart({ series, from, to, testID }: { series: RobotSeries; 
           {width > 0 && (
             <Svg width={width} height={height}>
               {[inset, height - inset].map((at) => <Line key={at} x1={0} x2={width} y1={at} y2={at} stroke={colors.line} strokeWidth={1} />)}
-              {pieces(series.times ?? [], values).map((line) => (
+              {heldLine((series.times ?? []).map((at) => Math.max(from, at)), values, end).map((line) => (
                 <Path
                   key={line[0].x} fill="none" stroke={colors.brand} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round"
                   // A point alone is drawn as a dot.

@@ -81,6 +81,30 @@ export function canChart(value: Pick<RobotValue, 'kind'>): boolean {
   return value.kind === 'number' || value.kind === 'flag';
 }
 
+// The line of a value over time. The robot says a value only when it changes, so it holds from one time to the next, and
+// the last one until end. It is broken where there was no value.
+export function heldLine(times: number[], values: (number | null)[], end: number): { x: number; y: number }[][] {
+  const lines: { x: number; y: number }[][] = [];
+  let line: { x: number; y: number }[] | null = null;
+  times.forEach((x, index) => {
+    const y = values[index] ?? null;
+    line?.push({ x, y: line[line.length - 1].y });
+    if (y === null) {
+      line = null;
+      return;
+    }
+    if (line === null) {
+      lines.push(line = []);
+    }
+    line.push({ x, y });
+  });
+  const last = line as { x: number; y: number }[] | null;
+  if (last !== null && last[last.length - 1].x < end) {
+    last.push({ x: end, y: last[last.length - 1].y });
+  }
+  return lines;
+}
+
 // A name says most at its end, and its folders tell two of the same name apart.
 export function splitName(name: string): { last: string; folder: string } {
   const at = name.replace(/\/+$/, '').lastIndexOf('/');
@@ -98,8 +122,8 @@ export function lasted(seconds: number): string {
 
 // A recording has the name somebody gave it, or else says what the robot did in it.
 export function recordingTitle(recording: Pick<Recording, 'title' | 'modes'>): string {
-  const modes = (recording.modes ?? []).map(({ mode }) => t.programming.modes[mode as keyof typeof t.programming.modes] ?? mode).filter(Boolean);
-  // Teleop, disabled and teleop again is one word.
+  const modes = (recording.modes ?? []).filter(({ mode }) => mode !== 'disabled').map(({ mode }) => t.programming.modes[mode as keyof typeof t.programming.modes] ?? mode).filter(Boolean);
+  // Teleop, a rest and teleop again is one word.
   const different = [...new Set(modes)];
   const words = different.join(', ');
   return recording.title || (words && words[0].toUpperCase() + words.slice(1)) || t.programming.recording;
@@ -135,14 +159,28 @@ export async function hasProgramming(client: FieldClient, mayRobot: boolean, may
   }
 }
 
+// What letting this computer in sends: with the code and the wishes the person saw, so that the field can refuse if the
+// computer has another code by now, or wants more.
+export function letInBody(computer: WaitingComputer, ends: '' | 'tonight' | 'week') {
+  return { letIn: true, ends, code: computer.code, wants: computer.wants ?? [] };
+}
+
+// Of the computers that ask on the access page, those that are not let in on the page for new computers. A driver station
+// is on both, and the other page has its code, and gives it the robot too.
+export function onlyHere<T extends { key: string }>(asking: T[], computers: RobotComputers | null): T[] {
+  return asking.filter(({ key }) => !(computers?.waiting ?? []).some((one) => one.key === key));
+}
+
 // Letting in needs a code to compare, whatever else the field says.
 export function mayAnswer(computer: Pick<WaitingComputer, 'mayLetIn' | 'code'>): boolean {
   return computer.mayLetIn && computer.code.trim() !== '';
 }
 
+export const isStation = (computer: Pick<WaitingComputer, 'wants' | 'station'>) => computer.station === true || (computer.wants ?? []).includes('field_mode');
+
 // How long a computer is let in for, as the person chose it, or as it has to be.
-export function endsOf(computer: Pick<WaitingComputer, 'wants'>, chosen: string | undefined): '' | 'tonight' | 'week' {
-  if ((computer.wants ?? []).includes('field_mode')) {
+export function endsOf(computer: Pick<WaitingComputer, 'wants' | 'station'>, chosen: string | undefined): '' | 'tonight' | 'week' {
+  if (isStation(computer)) {
     return '';
   }
   return chosen === 'tonight' || chosen === '' ? chosen : 'week';

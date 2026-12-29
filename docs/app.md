@@ -74,6 +74,8 @@ app opens there.
 - When a computer begins to wait, the app says so on every screen to those who may let one in. The alert only opens the
   screen. **Compare the code there with the one on the computer's own screen** before you let it in: its name and address
   say nothing about whose it is. Without a code there is no button.
+  A driver station that wants the robot too is let in there as well, and **Who can reach what** leads there.
+- A chart holds each value until the robot says another one, and ends where the robot was last heard.
 - An output that was switched on goes off by itself soon after the screen is closed. Parts that move are not there.
 - While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
 

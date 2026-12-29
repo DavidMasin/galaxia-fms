@@ -495,6 +495,8 @@ export interface RobotNow {
 export interface WaitingComputer {
   key: string; name: string; address: string; code: string; wants: string[] | null; text: string; since: string;
   mayLetIn: boolean; why: string;
+  // Another one that waits has the same name.
+  sameName?: boolean; station?: boolean;
 }
 export interface RobotComputer {
   key: string; name: string; here: boolean; robot: boolean; address: string; robotAddress: string; list: string;
@@ -510,7 +512,7 @@ export interface BenchSensor {
 }
 export interface BenchOutput {
   device: string; channel: string; deviceName: string; name: string; type: string; online: boolean; shows: unknown;
-  byHand: boolean; until: string | null; robot: boolean; robotAsks: string; problem: string;
+  byHand: boolean; until: string | null; robot: boolean; robotAsks: string | number | boolean | null; problem: string;
 }
 export interface Stopwatch {
   id: string; name: string; startText: string; stopText: string; longestSec: number; since: string | null; count: number;

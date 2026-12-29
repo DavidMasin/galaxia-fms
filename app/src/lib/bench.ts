@@ -42,3 +42,11 @@ export function seconds(value: number | null): string {
 }
 
 export const triggerKey = ({ device, channel, off }: { device: string; channel: string; off: boolean }) => `${device}/${channel}/${off ? 'off' : 'on'}`;
+
+// What the robot code asks of an output now, as it wrote it: on or off, a level, or words.
+export function askedText(asks: unknown): string {
+  if (asks === null || asks === undefined || asks === '') {
+    return '';
+  }
+  return t.bench.robotAsks(typeof asks === 'boolean' ? (asks ? t.devices.on : t.devices.off) : String(asks));
+}

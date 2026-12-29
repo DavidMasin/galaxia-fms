@@ -1,5 +1,5 @@
 import type { RobotNow } from '@/api/types';
-import { batteryNow, endsOf, found, hasProgramming, ifThere, isFresh, lasted, mayAnswer, recordingTitle, robotState, seenRobot, seriesQuery, splitName, valueText } from '@/lib/programming';
+import { batteryNow, endsOf, found, hasProgramming, heldLine, ifThere, isFresh, lasted, letInBody, mayAnswer, onlyHere, recordingTitle, robotState, seenRobot, seriesQuery, splitName, valueText } from '@/lib/programming';
 
 const robot = (values: Partial<RobotNow> = {}) => ({
   team: 5987, address: '', connected: true, problem: '', age: 0.1, enabled: true, mode: 'teleop', eStop: false, battery: 12, code: null,
@@ -85,4 +85,23 @@ test('the row is there when the field has one of the two', async () => {
   await expect(hasProgramming(client({ [robotPath]: 200 }), true, false)).resolves.toBe(true);
   await expect(hasProgramming(client({ [robotPath]: 404, [benchPath]: 404, [computersPath]: 502 }), true, true)).resolves.toBe(true);
   await expect(hasProgramming(client({ [benchPath]: 404 }), false, false)).resolves.toBe(false);
+});
+
+test('letting in sends back what the person saw', () => {
+  const computer = { key: 'k', name: 'DS', address: '', code: 'ABCD-EFGH', wants: ['robot', 'field_mode'], text: '', since: '', mayLetIn: true, why: '' };
+  expect(letInBody(computer, '')).toEqual({ letIn: true, ends: '', code: 'ABCD-EFGH', wants: ['robot', 'field_mode'] });
+  expect(endsOf({ wants: ['robot'], station: true }, 'week')).toBe('');
+});
+
+test('a driver station that asks for the robot is let in on one page only', () => {
+  const asking = [{ key: 'station' }, { key: 'guard' }];
+  const waiting = { key: 'station', name: '', address: '', code: 'A', wants: null, text: '', since: '', mayLetIn: true, why: '' };
+  expect(onlyHere(asking, { waiting: [waiting], computers: null, simulated: false })).toEqual([{ key: 'guard' }]);
+  expect(onlyHere(asking, null)).toEqual(asking);
+});
+
+test('a value holds until the robot says another one, and no longer than the robot was heard', () => {
+  expect(heldLine([0, 5], [1, 3], 8)).toEqual([[{ x: 0, y: 1 }, { x: 5, y: 1 }, { x: 5, y: 3 }, { x: 8, y: 3 }]]);
+  expect(heldLine([0, 5, 6], [1, null, 2], 6)).toEqual([[{ x: 0, y: 1 }, { x: 5, y: 1 }], [{ x: 6, y: 2 }]]);
+  expect(heldLine([], [], 6)).toEqual([]);
 });

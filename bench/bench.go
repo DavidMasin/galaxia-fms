@@ -24,8 +24,6 @@ const (
 	eventBuffer = 4096
 	// HandTime is how long an output stays as a person switched it, if nobody switches it back.
 	HandTime = 30 * time.Minute
-	// UnsureHandTime is the same for an output that a motor may hang on without anybody having marked it as moving.
-	UnsureHandTime = 30 * time.Second
 	// WatchTime is how long it stays so with no page or phone open that shows it.
 	WatchTime = 20 * time.Second
 	// The pseudo devices of stopwatch triggers.
@@ -250,7 +248,30 @@ func (b *Bench) output(ref device.ChannelRef) (*device.Channel, error) {
 			return nil, fmt.Errorf("%s moves something: move it with its button on the Field control page", part.Name)
 		}
 	}
+	if device.CouldDrive(channel.Type) && !slices.Contains(info.NothingMoves, ref.Channel) {
+		return nil, fmt.Errorf(
+			"%s may be a motor: somebody who sets up devices says first, on the Programming page, that nothing moves on it",
+			channel.DisplayName(),
+		)
+	}
 	return channel, nil
+}
+
+// SetNothingMoves takes down what a person says about an output that could drive a motor. Until somebody is sure, it
+// stays off here, for a hand and for robot code.
+func (b *Bench) SetNothingMoves(ref device.ChannelRef, sure bool) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err := b.devices.SetNothingMoves(ref, sure); err != nil {
+		return err
+	}
+	if !sure {
+		delete(b.hands, ref)
+	}
+	if asked := b.asks[ref]; asked != nil {
+		b.weigh(ref, asked)
+	}
+	return b.apply(ref)
 }
 
 // Switch keeps an output as a person says until it is given nil, a match is about to start, or its time is over.
@@ -273,18 +294,9 @@ func (b *Bench) Switch(ref device.ChannelRef, command *device.Command) error {
 	}
 	if channel.Type != device.TypeSound {
 		b.watched = b.now()
-		b.hands[ref] = hand{command: command.Clone(), until: b.now().Add(handTime(channel.Type))}
+		b.hands[ref] = hand{command: command.Clone(), until: b.now().Add(HandTime)}
 	}
 	return nil
-}
-
-// handTime is short for the types of output that can drive a motor: only a person can tell what hangs on a relay.
-func handTime(channelType string) time.Duration {
-	switch channelType {
-	case device.TypeDigital, device.TypeRelay, device.TypePWM:
-		return UnsureHandTime
-	}
-	return HandTime
 }
 
 // apply gives an output what a person's hand says, or else what the robot's program asks, or else gives it back. The

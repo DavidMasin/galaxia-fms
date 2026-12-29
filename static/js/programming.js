@@ -9,6 +9,7 @@ $(function () {
   let status = null;
   let clockOffset = 0; // The FMS's clock minus this browser's, in milliseconds.
   let editing = null;
+  let setsUpDevices = false;
   const drawn = {};
 
   const seconds = function (value, digits) {
@@ -150,9 +151,6 @@ $(function () {
     });
   };
 
-  // Types of output that a motor may hang on without anybody having marked it as moving.
-  const mayMove = function (output) { return ["digital", "relay", "pwm"].includes(output.type); };
-
   const showing = function (output) {
     const shows = output.shows;
     if (!output.online) { return "Not connected"; }
@@ -208,30 +206,45 @@ $(function () {
     return row.append(button("As usual", function () { set(null); }).addClass("release"));
   };
 
+  // A box that is ticked by the feed and not by the click, since the feed says whether it is so.
+  const box = function (output, kind, label, change) {
+    const id = kind + "-" + output.device + "-" + output.channel;
+    const tick = $("<input type='checkbox' class='form-check-input'>").addClass(kind).attr("id", id)
+      .on("change", function () {
+        const on = this.checked;
+        this.checked = !on;
+        change(on);
+      });
+    return $("<div class='form-check'>").append(tick,
+      $("<label class='form-check-label'>").attr("for", id).text(label));
+  };
+
   const drawOutputs = function () {
     boxes("outputs", status.outputs, channelKey, function (output) {
-      return [nameOf(output), output.type, output.topic];
+      return [nameOf(output), output.type, output.topic, output.nothingMoves, setsUpDevices];
     }, function (element, output) {
-      const id = "robot-" + output.device + "-" + output.channel;
-      const tick = $("<input type='checkbox' class='form-check-input'>").attr("id", id).on("change", function () {
-        // The feed says whether it is so.
-        const may = this.checked;
-        this.checked = !may;
-        post(pathOf(output) + "/robot", {may: may});
-      });
+      const lamp = output.nothingMoves === null ? null : box(output, "lamp",
+        "It is a lamp or the like. Nothing on it moves.",
+        function (sure) { post(pathOf(output) + "/nothing_moves", {sure: sure}); });
+      if (lamp !== null) { lamp.find("input").prop({checked: output.nothingMoves, disabled: !setsUpDevices}); }
+      if (output.nothingMoves === false) {
+        element.append($("<div class='name'>").text(nameOf(output)), $("<div class='value'>"),
+          line("Is it a motor? Galaxia cannot tell, so it stays off here until somebody who sets up devices is sure."),
+          lamp, $("<div class='small-line asks'>"), $("<code>").text(output.topic));
+        return;
+      }
       element.append($("<div class='name'>").text(nameOf(output)), $("<div class='value'>"),
         $("<div class='small-line hand'>"), controls(output),
-        $("<div class='form-check may-change'>").append(tick,
-          $("<label class='form-check-label'>").attr("for", id).text(
-            mayMove(output) ? "Robot code may switch it. Nothing that moves is on it." : "Robot code may switch it")),
+        box(output, "robot", "Robot code may switch it", function (may) {
+          post(pathOf(output) + "/robot", {may: may});
+        }).addClass("may-change"), lamp,
         $("<div class='small-line asks'>"), $("<code>").text(output.topic));
     }, function (element, output) {
       element.toggleClass("on", output.byHand).toggleClass("away", !output.online);
       element.find(".value").text(showing(output));
-      element.find(".hand").text(!output.byHand ? "" :
-        mayMove(output) ? "Switched by hand, for 30 seconds" : "Switched by hand");
+      element.find(".hand").text(output.byHand ? "Switched by hand" : "");
       element.find(".release").prop("disabled", !output.byHand);
-      element.find("input[type=checkbox]").prop("checked", output.robot);
+      element.find(".robot").prop("checked", output.robot);
       element.find(".asks").toggleClass("text-warning", output.problem !== "").text(
         output.robotAsks === null || output.robotAsks === undefined ? "" :
           "Robot code asks for " + JSON.stringify(output.robotAsks) + (output.problem ? ": " + output.problem : ""));
@@ -345,7 +358,10 @@ $(function () {
 
   setInterval(drawClocks, 100);
   new CheesyWebsocket("/programming/websocket", {
-    may: function (event) { $("#programming").toggleClass("may-change-it", event.data.change); },
+    may: function (event) {
+      setsUpDevices = event.data.devices;
+      $("#programming").toggleClass("may-change-it", event.data.change);
+    },
     bench: function (event) {
       status = event.data.status;
       clockOffset = Date.parse(event.data.now) - Date.now();

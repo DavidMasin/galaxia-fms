@@ -322,7 +322,7 @@ func applyDevices(
 		stored := model.Device{
 			DeviceId: saved.Id, Name: saved.Name, State: saved.State, Required: saved.Required, Notes: saved.Notes,
 			Place: saved.Place, MapX: saved.MapX, MapY: saved.MapY, CounterTotals: saved.CounterTotals,
-			Checks: saved.Checks, CreatedAt: saved.CreatedAt, TokenHash: secrets.Devices[saved.Id],
+			Checks: saved.Checks, NothingMoves: saved.NothingMoves, CreatedAt: saved.CreatedAt, TokenHash: secrets.Devices[saved.Id],
 		}
 		if len(saved.Manifest) > 0 {
 			var manifest bytes.Buffer

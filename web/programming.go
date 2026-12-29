@@ -29,6 +29,9 @@ var benchApiRoutes = []apiRoute{
 	{"POST", "/api/v1/bench/robot", benchChange((*Web).apiBenchRobotHandler)},
 	{"POST", "/api/v1/bench/outputs/{device}/{channel}", benchChange((*Web).apiBenchOutputHandler)},
 	{"POST", "/api/v1/bench/outputs/{device}/{channel}/robot", benchChange((*Web).apiBenchOutputRobotHandler)},
+	{"POST", "/api/v1/bench/outputs/{device}/{channel}/nothing_moves", func(web *Web) http.HandlerFunc {
+		return web.jsonOnly(deviceRoute((*Web).apiBenchNothingMovesHandler, model.PermDevices)(web))
+	}},
 	{"POST", "/api/v1/bench/zero", benchChange((*Web).apiBenchZeroHandler)},
 	{"POST", "/api/v1/bench/stopwatches", benchChange((*Web).apiBenchStopwatchHandler)},
 	{"DELETE", "/api/v1/bench/stopwatches/{id}", deviceRoute((*Web).apiBenchStopwatchDeleteHandler, benchPermissions...)},
@@ -68,7 +71,9 @@ func (web *Web) programmingWebsocketHandler(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	defer closeWebsocket(ws)
-	if ws.Write("may", map[string]bool{"change": may}) != nil {
+	if ws.Write("may", map[string]bool{
+		"change": may, "devices": web.requestMay(r, model.PermDevices),
+	}) != nil {
 		return
 	}
 	done := make(chan struct{})
@@ -196,6 +201,23 @@ func (web *Web) apiBenchOutputRobotHandler(w http.ResponseWriter, r *http.Reques
 	ref := benchChannelOf(r)
 	web.writeBenchDone(w, r, "bench.robot_output", fmt.Sprintf("%s: %t", ref, *request.May),
 		web.arena.Bench.LetRobotSwitch(ref, *request.May))
+}
+
+// apiBenchNothingMovesHandler is only for who sets up devices: they know what hangs on an output.
+func (web *Web) apiBenchNothingMovesHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Sure *bool `json:"sure"`
+	}
+	if !readApiRequest(w, r, &request) {
+		return
+	}
+	if request.Sure == nil {
+		writeJsonError(w, http.StatusBadRequest, `say {"sure": true} or {"sure": false}`)
+		return
+	}
+	ref := benchChannelOf(r)
+	web.writeBenchDone(w, r, "bench.nothing_moves", fmt.Sprintf("%s: %t", ref, *request.Sure),
+		web.arena.Bench.SetNothingMoves(ref, *request.Sure))
 }
 
 func (web *Web) apiBenchZeroHandler(w http.ResponseWriter, r *http.Request) {

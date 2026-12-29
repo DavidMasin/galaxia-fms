@@ -147,7 +147,7 @@ func collectDevices(db *model.Database, contents *Contents, secrets *Secrets, wh
 			device.Manifest = json.RawMessage(stored.Manifest)
 		}
 		if whole {
-			device.Checks = stored.Checks
+			device.Checks, device.NothingMoves = stored.Checks, stored.NothingMoves
 		}
 		if stored.TokenHash != "" {
 			secrets.Devices[stored.DeviceId] = stored.TokenHash

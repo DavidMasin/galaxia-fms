@@ -3088,7 +3088,7 @@ paths:
       summary: Switch an output by hand
       description: >
         For lamps, LEDs, displays and sounds. What moves something, stops and outputs during a match are refused with
-        409. It ends by itself after 30 minutes (digital, relay and pwm outputs after 30 seconds), 20 seconds after
+        409. It ends by itself after 30 minutes, 20 seconds after
         nobody looks any more, and when a match starts. Needs the devices or robot_code permission.
       requestBody:
         required: true
@@ -3136,6 +3136,35 @@ paths:
               required: [may]
               properties:
                 may: {type: boolean}
+      responses:
+        "200":
+          description: How everything stands now
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Bench"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "415": {$ref: "#/components/responses/Error"}
+  /api/v1/bench/outputs/{device}/{channel}/nothing_moves:
+    parameters:
+      - {name: device, in: path, required: true, schema: {type: string}}
+      - {name: channel, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Say that nothing moves on an output
+      description: >
+        An output of the type digital, relay or pwm may drive a motor. It stays off here until somebody says that it is a
+        lamp or the like. False takes that back and switches it off. Needs the devices permission.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sure]
+              properties:
+                sure: {type: boolean}
       responses:
         "200":
           description: How everything stands now
@@ -4161,7 +4190,8 @@ components:
           type: array
           items:
             type: object
-            required: [device, channel, deviceName, name, type, online, shows, byHand, until, robot, robotAsks, problem, topic]
+            required: [device, channel, deviceName, name, type, online, shows, byHand, until, robot, robotAsks, problem, nothingMoves,
+              topic]
             properties:
               device: {type: string}
               channel: {type: string}
@@ -4175,6 +4205,9 @@ components:
               robot: {type: boolean, description: Robot code may switch it}
               robotAsks: {description: What robot code asks for now, or null}
               problem: {type: string}
+              nothingMoves:
+                type: [boolean, "null"]
+                description: False keeps it off here until somebody is sure. null for what cannot drive a motor
               topic: {type: string, description: Where robot code asks for it}
         stopwatches:
           type: array

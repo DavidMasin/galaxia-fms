@@ -59,7 +59,9 @@ type OutputStatus struct {
 	Robot      bool            `json:"robot"`     // The robot's program may switch it.
 	RobotAsks  any             `json:"robotAsks"` // What the program asks for now, or null.
 	Problem    string          `json:"problem"`
-	Topic      string          `json:"topic"`
+	// NothingMoves is null for an output that cannot drive a motor. False keeps it off here until a person is sure.
+	NothingMoves *bool  `json:"nothingMoves"`
+	Topic        string `json:"topic"`
 }
 
 // Trigger is a moment a stopwatch can be started or stopped by.
@@ -169,6 +171,10 @@ func (b *Bench) outputStatus(info device.Info, channel *device.Channel, ref devi
 		Device: info.ID, Channel: channel.ID, DeviceName: info.Name, Name: channel.DisplayName(), Type: channel.Type,
 		Online: info.Online, Shows: info.Outputs[channel.ID], Robot: slices.Contains(b.set.RobotOutputs, ref.String()),
 		Topic: askRoot + ref.String(),
+	}
+	if device.CouldDrive(channel.Type) {
+		sure := slices.Contains(info.NothingMoves, channel.ID)
+		status.NothingMoves = &sure
 	}
 	if hand, ok := b.hands[ref]; ok {
 		until := hand.until

@@ -4124,7 +4124,8 @@ The first release with the setup programs and signed updates; notes in `docs/rel
 Most evenings are for robot code, not for matches. **Run → Programming** shows the sensors, times the robot with them,
 switches lights by hand and shares the sensors with robot code over NetworkTables (`bench/`, `docs/programming.md`).
 
-**Decided:** nothing there moves a part of the field, and robot code may switch only the lights that a person ticked. The link to the
+**Decided:** nothing there moves a part of the field, and robot code may switch only the lights that a person ticked. A relay, digital or pwm output may drive
+a motor, so it stays off until somebody who sets up devices says that nothing moves on it. The link to the
 robot is off until somebody turns it on, and rests while a match of a tournament is loaded.
 **Checked** with the real program, virtual devices and a robot program on WPILib 2027's own NetworkTables (alpha 6, Linux):
 sensors, counts, lights, stopwatch, the field stop, a match, a robot that restarts, closing Galaxia.

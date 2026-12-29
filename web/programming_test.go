@@ -38,6 +38,10 @@ func TestBenchApi(t *testing.T) {
 	}
 
 	assert.Contains(t, call(200, "GET", "", "").Body.String(), `"topic":"/Galaxia/Field/goal/beam"`)
+	call(409, "POST", "/outputs/goal/lamp", `{"value":true}`)
+	call(400, "POST", "/outputs/goal/lamp/nothing_moves", `{}`)
+	call(409, "POST", "/outputs/goal/gate/nothing_moves", `{"sure":true}`)
+	call(200, "POST", "/outputs/goal/lamp/nothing_moves", `{"sure":true}`)
 	call(200, "POST", "/outputs/goal/lamp", `{"value":true}`)
 	assert.Equal(t, 1.0, *goal.Output("lamp").V)
 	assert.Contains(t, call(200, "GET", "", "").Body.String(), `"byHand":true`)
@@ -109,6 +113,8 @@ func TestWhoMayUseTheBench(t *testing.T) {
 			code, _ = web.callApi(t, change.method, "/api/v1/bench"+change.path, token, change.body)
 			assert.Equal(t, may, code != 403, "%s %s: %d", role, change.path, code)
 		}
+		code, _ = web.callApi(t, "POST", "/api/v1/bench/outputs/goal/lamp/nothing_moves", token, fields{"sure": false})
+		assert.Equal(t, role.Can(model.PermDevices), code == 200, role)
 	}
 	for _, change := range changes {
 		assert.Equal(t, 403, web.request(change.method, "/api/v1/bench"+change.path, "{}", map[string]string{
@@ -128,7 +134,7 @@ func TestProgrammingPageFollows(t *testing.T) {
 	require.Nil(t, err)
 	defer dialled.Close()
 	conn := websocket.NewTestWebsocket(dialled)
-	assert.Equal(t, map[string]any{"change": true}, readWebsocketType(t, conn, "may"))
+	assert.Equal(t, map[string]any{"change": true, "devices": true}, readWebsocketType(t, conn, "may"))
 	readWebsocketType(t, conn, "bench")
 	require.Nil(t, goal.SetInput("beam", 1))
 	require.Eventually(t, func() bool {
@@ -143,6 +149,7 @@ func TestBenchLeavesTheStopsAlone(t *testing.T) {
 	startTestDevices(t, web)
 	goal := connectGoal(t, web, "goal")
 	require.Nil(t, web.arena.Devices.Approve("goal"))
+	require.Nil(t, web.arena.Devices.SetNothingMoves(device.ChannelRef{Device: "goal", Channel: "lamp"}, true))
 	on, lamp, gate := 1.0, device.ChannelRef{Device: "goal", Channel: "lamp"},
 		device.ChannelRef{Device: "goal", Channel: "gate"}
 	for _, official := range []bool{false, true} {

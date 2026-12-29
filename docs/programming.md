@@ -9,9 +9,10 @@ and every stop works as always.
 
 ![The Programming page](images/programming.jpg)
 
-**Mark every motor first.** Galaxia knows that an output moves something only if its board says so or somebody marked it under
-Setup → Automation. A motor on a relay that nobody marked looks like a lamp here, and robot code could run it once its box is
-ticked.
+**Lamp or motor?** Galaxia cannot tell what hangs on an output of the type relay, digital or pwm. It stays off here, for a
+hand and for robot code, until somebody who may set up devices ticks **It is a lamp or the like. Nothing on it moves.** Mark
+a motor under Setup → Automation instead. The tick belongs to the device: a replacement and a field moved to another computer
+are asked again.
 
 ## What you can do
 
@@ -21,8 +22,7 @@ ticked.
   the robot being enabled, or a mark that robot code sets. The same moment twice times laps. It shows the last run, the
   best, the average and the spread, which tells whether a change of the code made the robot faster or only luckier.
 - **Switch lamps, LEDs, displays and sounds** by hand. **As usual** gives one back. It also goes back by itself: 20 seconds
-  after the last such page is closed, before a match, and after 30 minutes. An output of the type digital, relay or pwm goes
-  back after 30 seconds.
+  after the last such page is closed, before a match, and after 30 minutes.
 - **Share with the robot.** Robot code then reads the sensors, and may switch the lights you tick with **Robot code may
   switch it**.
 

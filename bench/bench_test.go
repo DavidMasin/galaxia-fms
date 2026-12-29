@@ -74,6 +74,7 @@ func newFixture(t *testing.T) *fixture {
 	}})
 	require.NoError(t, err)
 	require.NoError(t, f.m.Approve("box"))
+	require.NoError(t, f.m.SetNothingMoves(ref("lamp"), true))
 	f.b = New(Options{Devices: f.m, Database: db, Bus: events, Robot: fixedRobot(f.robot.Address()), Now: f.clock})
 	require.NoError(t, f.b.SetDatabase(db))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -277,14 +278,41 @@ func TestWhatAHandSwitchedOnEndsByItself(t *testing.T) {
 	assert.True(t, lit("strip"))
 	watch(10 * time.Second)
 	assert.False(t, lit("strip"), "on for too long")
+}
 
-	// Somebody may have forgotten to mark a motor on such an output.
-	on := 1.0
-	require.NoError(t, f.b.Switch(ref("lamp"), &device.Command{V: &on}))
-	watch(UnsureHandTime - 10*time.Second)
-	assert.True(t, lit("lamp"))
-	watch(10 * time.Second)
-	assert.False(t, lit("lamp"))
+// Only a person can tell whether a relay drives a lamp or a motor.
+func TestAnOutputThatMayBeAMotorStaysOff(t *testing.T) {
+	f := newFixture(t)
+	on := &device.Command{V: new(float64)}
+	*on.V = 1
+	require.NoError(t, f.b.SetNothingMoves(ref("lamp"), false))
+	assert.ErrorContains(t, f.b.Switch(ref("lamp"), on), "may be a motor")
+	assert.ErrorContains(t, f.b.LetRobotSwitch(ref("lamp"), true), "may be a motor")
+	assert.ErrorContains(t, f.m.KeepOutput(ref("lamp"), on), "may be a motor")
+	require.NoError(t, f.b.change(func(set *model.BenchSet) error {
+		set.RobotOutputs = append(set.RobotOutputs, "box/lamp")
+		return nil
+	}))
+	code := f.connectRobotCode()
+	require.NoError(t, f.publish(code, "/Galaxia/Ask/box/lamp", "boolean").Set(true))
+	f.eventually(func() bool { return outputOf(f.b.Status(), "lamp").Problem != "" }, "not refused")
+	assert.Nil(t, f.box.Output("lamp"))
+	assert.False(t, *outputOf(f.b.Status(), "lamp").NothingMoves)
+	assert.Nil(t, outputOf(f.b.Status(), "strip").NothingMoves)
+
+	require.NoError(t, f.b.SetNothingMoves(ref("lamp"), true))
+	assert.True(t, isOn(f.box.Output("lamp")), "what the robot asks for already")
+	require.NoError(t, f.b.Switch(ref("lamp"), on))
+	require.NoError(t, f.b.SetNothingMoves(ref("lamp"), false))
+	assert.False(t, isOn(f.box.Output("lamp")), "it goes off at once")
+	assert.False(t, outputOf(f.b.Status(), "lamp").ByHand)
+	stored, err := f.db.GetDeviceByDeviceId("box")
+	require.NoError(t, err)
+	assert.Empty(t, stored.NothingMoves)
+
+	for _, channel := range []string{"gate", "strip", "beam", "none"} {
+		assert.Error(t, f.b.SetNothingMoves(ref(channel), true), channel)
+	}
 }
 
 func TestStopwatch(t *testing.T) {

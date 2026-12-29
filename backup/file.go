@@ -123,7 +123,8 @@ type Device struct {
 	MapX          *float64                     `json:"mapX,omitempty"`
 	MapY          *float64                     `json:"mapY,omitempty"`
 	CounterTotals map[string]float64           `json:"counterTotals,omitempty"`
-	Checks        map[string]model.DeviceCheck `json:"checks,omitempty"` // Only in the copy that stays.
+	Checks        map[string]model.DeviceCheck `json:"checks,omitempty"`       // Only in the copy that stays.
+	NothingMoves  []string                     `json:"nothingMoves,omitempty"` // Like Checks: what is wired again is asked again.
 	CreatedAt     time.Time                    `json:"createdAt"`
 }
 

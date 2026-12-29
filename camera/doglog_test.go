@@ -62,6 +62,7 @@ func (team *pretendTeam) parts() dogLogParts {
 		room:    func(context.Context, string, int64) error { return nil },
 		link:    func(id string) string { return "link to " + id },
 		forget:  func(string) {},
+		connect: func(*DogLog) {},
 		storage: team, cloud: team,
 	}
 }

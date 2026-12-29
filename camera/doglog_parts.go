@@ -21,6 +21,8 @@ type dogLogParts struct {
 	room    func(ctx context.Context, id string, bytes int64) error
 	link    func(id string) string
 	forget  func(id string) // A person deleted the recording: whatever was made of it to be sent goes too.
+	// connect tells the rest of this program about DogLog, before anything runs.
+	connect func(sender *DogLog)
 	storage dogsync.Storage
 	cloud   dogsync.Cloud
 }
@@ -34,5 +36,6 @@ func newDogLogParts(*Recorder) dogLogParts {
 		version:  func(string) string { return "" },
 		link:     func(string) string { return "" },
 		forget:   func(string) {},
+		connect:  func(*DogLog) {},
 	}
 }

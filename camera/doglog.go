@@ -74,6 +74,7 @@ func newDogLog(recorder *Recorder, follower *FmsFollower, parts dogLogParts) (*D
 	recorder.mutex.Lock()
 	recorder.dogLog = sender
 	recorder.mutex.Unlock()
+	parts.connect(sender)
 	return sender, nil
 }
 

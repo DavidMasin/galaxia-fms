@@ -4671,3 +4671,24 @@ has not exactly the film's picture times is not used. Copies are made
 only from the file that `Room.Share` gives, which is the blurred one where a camera has blur.
 
 **Not tried:** real cameras, Windows, a real bucket. The lowest priority on Windows was only built, not run.
+
+## 2026-12-29: Every recording goes to DogLog by itself
+
+Thread "Send every recording to DogLog" of the round of logs with video. `doglog/sync` is a queue on the disk with one worker:
+it brings a finished recording's log and films into the team's storage and then tells DogLog's Cloud, as one run. The camera
+program feeds it (`camera/doglog*.go`), and fetches the robot's logs from the FMS. **Nothing is connected in this change
+alone**: the storage, the Cloud, the names, the offsets and the page to set it up are other pull requests, and
+`camera/doglog_parts.go` is where they come together. Until then the program sends nothing to anybody.
+
+**How it holds together:** each round compares what was sent, as written down, with what there is now, and sends the
+difference. A late log, a corrected offset, a mark in a log and the first sending are the same thing. Everything is written down
+before and after it is done; a test ends the program between any two steps and finds everything there once.
+
+**Decided:** recordings that end after DogLog was turned on go by themselves, older ones when somebody asks. The newest goes first.
+Films wait ten minutes at most for the FMS to say which log is theirs. The PC's disk limit changes nothing in DogLog;
+a person's Delete takes a recording out everywhere, later if there is no internet. Taking away goes from the storage first,
+as Studio looks through the storage by itself. A full storage gets the log without the films.
+What somebody deletes in Studio stays deleted, and nothing new goes into a run that was deleted there, until a person presses
+"send again". What Cloud is about to be told is written down first, so that our own change is never taken for a person's.
+
+**Not tried:** the real DogLog, a real storage, a real robot.

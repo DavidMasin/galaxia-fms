@@ -175,6 +175,9 @@ func receive(ctx context.Context, arguments []string) error {
 			go receiver.Practice.Run(ctx)
 		}
 	}
+	if err := camera.StartDogLog(ctx, receiver.Recorder, receiver.Fms); err != nil {
+		log.Printf("No recording goes to DogLog: %v", err) // The recordings go on all the same.
+	}
 	recorded := make(chan struct{})
 	go func() {
 		receiver.Recorder.Run(ctx.Done())

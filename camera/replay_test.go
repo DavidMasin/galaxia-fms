@@ -24,6 +24,8 @@ type pretendRobot struct {
 	recordings []map[string]any // The newest first.
 	flood      string           // A value that changes too often for one answer.
 	asked      []string
+	files      map[string]string // Logs, by their address after the recordings'.
+	own        any               // What a recording says of the robot's own log.
 }
 
 func (robot *pretendRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -58,6 +60,10 @@ func (robot *pretendRobot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		answerJson(w, 200, map[string]any{"series": series})
+	case robot.files[path] != "":
+		_, _ = w.Write([]byte(robot.files[path]))
+	case isRecording && strings.Count(path, "/") == 1:
+		answerJson(w, 200, map[string]any{"id": path[1:], "ownLog": robot.own})
 	default:
 		http.NotFound(w, r)
 	}

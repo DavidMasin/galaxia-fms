@@ -25,6 +25,7 @@ def driver_practice(phone, simulated):
     try:
         galaxia.ask(simulated, "PUT", "/api/v1/field-use", {"use": "practice"})
         galaxia.ask(simulated, "POST", "/api/v1/practice/setup", {"teams": {"R1": 5987}, "driver": "Noa"})
+        galaxia.ask(simulated, "POST", "/api/v1/practice/next", {})
         run_one(phone, simulated)
     finally:
         if practice(simulated)["state"] in ("countdown", "running"):

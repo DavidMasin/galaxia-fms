@@ -3,7 +3,12 @@
 **Setup → First evening** (`/first-try`) leads through the first try with the real field, robot, laptops and phone. It opens on a
 computer or a phone, and everybody who has it open sees the same answers.
 
-**The page only tells you what to do.** It switches, starts and stops nothing. The space bar of the Driver Station is the stop.
+**The page only tells you what to do.** It switches, starts and stops nothing.
+
+- **Normal mode:** the space bar of the Driver Station is the stop. Galaxia stops nothing in it.
+- **A match in FMS mode:** the Driver Station ignores its space bar and Enter
+  ([WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)). The stops are
+  **Abort match**, **E-STOP** in Galaxia Driver Station, and pulling the driver station computer's network cable.
 
 ![A step of the page, with what the field sees and the three answers](images/first-evening.jpg)
 
@@ -17,7 +22,7 @@ computer or a phone, and everybody who has it open sees the same answers.
 4. Answer **Worked**, **Did not** or **Skipped**, and write a few words. The same press again takes an answer back.
 5. At the end press **Save the report** and send us that file.
 
-The first three parts are one evening in normal mode. FMS mode and its stops are another evening, with a second person.
+The first three parts are one evening in normal mode. FMS mode and its stops are another evening, with two more people.
 
 ## When something did not work
 
@@ -39,7 +44,7 @@ The page needs an account that may change the settings or set up devices.
 
 ## On paper
 
-**On paper** gives one A4 page with a line for each step. **With every step in full** adds all of them, on about nine pages.
+**On paper** gives one A4 page with a line for each step. **With every step in full** adds all of them, on about eight pages.
 
 ## For developers
 

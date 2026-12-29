@@ -4201,7 +4201,8 @@ what to do, what to see, an answer, a note and what the field sees by itself. Th
 There is a page to print. The page only tells; it switches nothing.
 
 **Decided:** normal mode comes first, as most evenings are in it, and FMS mode with its stops is another evening. The robot's
-wheels turn only after the space bar was seen to stop them. A stop that did not work holds every step with a robot that is on,
+wheels turn only after the space bar was seen to stop them. In a match with FMS the Driver Station ignores its space bar and Enter
+(WPILib's pages say so), so there the first stops are Abort match, E-STOP in Galaxia Driver Station and the pulled cable. A stop that did not work holds every step with a robot that is on,
 until it worked: skipping it or taking the answer back does not help. A step for a page that this Galaxia does not have is not
 shown, so the steps can be written before their part is merged.
 **Checked** in a browser with a simulated field and a pretended robot. **Not checked:** the real field, for which it is made.

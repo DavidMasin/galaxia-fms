@@ -333,7 +333,7 @@ parts:
           - "One does not open: open it from its icon, and write down which one it was."
   - id: fms
     title: Another evening, FMS mode and the stops
-    about: Galaxia holds the robot in FMS mode, so its stops must work. Take a second person with you, for the field computer.
+    about: In a match the Driver Station does not listen to its space bar. Galaxia's stops and the network cable are what stops the robot, so they must work. Take two people with you, one for the field computer and one beside the robot.
     steps:
       - id: mode-fms
         title: Change to FMS mode
@@ -370,46 +370,60 @@ parts:
           - "Read the check that says **Do this next**."
           - "**DS** is not green on Match play: close the Driver Station and open it again."
           - "**Radio** is not green: in Galaxia Field, tab **Radio**, look at **Where it is set now**."
-      - id: stop-space
-        title: "Stop A: the space bar"
-        minutes: 5
-        where: driver_station
+      - id: stop-abort
+        title: "Stop A: Abort match"
+        minutes: 10
+        where: field
         robot: blocks
         no_go: true
         after: [station]
         open: /match_play
-        careful: Wheels in the air, nobody touches the robot, the driver at the space bar and the second person at the field computer. The match runs your autonomous, so choose one that does nothing. The same for stops B, C and D.
+        careful: "In a match with FMS the Driver Station does not listen to its **space bar** and **Enter**. Wheels in the air, nobody touches the robot. The second person has the mouse on **Abort match**, the driver a hand on the driver station computer's network cable, and somebody stands at the robot's side for its switch. The match runs your autonomous, so choose one that does nothing. The same for stops B, C and D."
         do:
           - "On Match play press **Start match**. Touch nothing in the autonomous part."
-          - In driver control turn the wheels **slowly** and keep holding the stick.
-          - Press the **space bar**.
-          - Let go of the stick, press **Abort match**, then **Discard results** twice. Switch the robot off and on, and wait two minutes.
+          - In driver control the driver turns the wheels **slowly** and keeps holding the stick.
+          - The second person presses **Abort match**. Let go of the stick after that, and press **Discard results** twice.
         see:
-          - The wheels stop at once, with the stick still held.
+          - The wheels stop at once, with the stick still held, and the match ends. The robot needs no restart.
         if_not:
-          - "A wheel still turns: let go of the stick, press the space bar, press Enter, and the second person presses **Abort match**. Still? Wait until the match is over, then switch the robot off from the side. **No driving today.**"
+          - "A wheel still turns: let go of the stick, press **E-STOP** in Galaxia Driver Station and pull the driver station computer's network cable. Still? Switch the robot off from the side. **No driving today.**"
           - "It stopped, but you could count \"one\": that is **did not work**. Write it down."
-      - id: stop-abort
-        title: "Stop B: Abort match"
+      - id: stop-app
+        title: "Stop B: E-STOP in Galaxia Driver Station"
         minutes: 5
-        where: field
+        where: driver_station
         robot: blocks
         no_go: true
-        after: [stop-space]
-        open: /match_play
+        after: [stop-abort]
         do:
-          - Start the match again and turn the wheels slowly in driver control, as before.
-          - The second person presses **Abort match**, with the stick still held.
+          - "Look first: it must say **Stops go through Galaxia FMS to R1**. If it speaks of the space bar, do not start: that button would stop nothing in a match. Write it down."
+          - Start the match again and turn the wheels slowly in driver control. Press **E-STOP** in Galaxia Driver Station, with the stick still held.
+          - Press **Abort match**, then **Discard results** twice. Switch the robot off and on, and wait two minutes.
         see:
-          - The wheels stop at once and the match ends. The robot needs no restart.
+          - The wheels stop at once. The robot stays stopped until it was switched off and on.
         if_not:
-          - "A wheel still turns: the **space bar**, then switch the robot off from the side. **No driving today.**"
+          - "A wheel still turns: **Abort match**, then pull the network cable, then switch the robot off from the side. **No driving today.**"
+      - id: stop-cable
+        title: "Stop C: the cable falls out"
+        minutes: 5
+        where: driver_station
+        robot: blocks
+        no_go: true
+        after: [stop-abort, stop-app]
+        do:
+          - Start the match again and turn the wheels slowly in driver control.
+          - Pull the driver station computer's network cable, with the stick still held.
+          - Press **Abort match**, then **Discard results** twice. Only then put the cable back.
+        see:
+          - The wheels stop within a second.
+        if_not:
+          - "A wheel still turns: **Abort match**, then switch the robot off from the side. **No driving today.**"
       - id: stop-phone
-        title: "Stop C: the phone"
+        title: "Stop D: the phone"
         minutes: 5
         where: phone
         robot: blocks
-        after: [stop-space, stop-abort]
+        after: [stop-abort, stop-app, stop-cable]
         do:
           - Start the match again and turn the wheels slowly in driver control.
           - "On the phone tap the red **Stop**, then **STOP THE MATCH**."
@@ -418,43 +432,15 @@ parts:
           - The wheels stop at once, and the phone says **Stopped. The field confirmed it.**
           - Without Wi-Fi it says **NOT STOPPED**, and never "Stopped".
         if_not:
-          - "The phone did not stop it: use the **space bar**. The phone is never the only stop, so you may go on without it."
-      - id: stop-app
-        title: "Stop D: E-STOP in Galaxia Driver Station"
-        minutes: 5
-        where: driver_station
-        robot: blocks
-        no_go: true
-        after: [stop-space, stop-abort]
-        do:
-          - "Look first: it must say **Stops go through Galaxia FMS to R1**. If it speaks of the space bar, wait, and write it down."
-          - Start the match again and turn the wheels slowly in driver control. Press **E-STOP** in Galaxia Driver Station.
-        see:
-          - The wheels stop at once. The robot stays stopped. Switch it off and on after this.
-        if_not:
-          - "A wheel still turns: the **space bar**. **No driving today.**"
-      - id: stop-cable
-        title: "Stop E: the cable falls out"
-        minutes: 5
-        where: driver_station
-        robot: blocks
-        no_go: true
-        after: [stop-space, stop-abort]
-        do:
-          - Start the match again and turn the wheels slowly in driver control.
-          - Pull the driver station computer's network cable, with the stick still held.
-        see:
-          - The wheels stop within a second.
-        if_not:
-          - "A wheel still turns: switch the robot off from the side. **No driving today.**"
+          - "The phone did not stop it: press **Abort match**. The phone is never the only stop, so you may go on without it."
       - id: match
         title: One test match on the floor
         minutes: 5
         where: driver_station
         robot: floor
-        after: [stop-space, stop-abort, stop-app, stop-cable]
+        after: [stop-abort, stop-app, stop-cable]
         open: /match_play
-        careful: Space around the robot, nobody on the field, one person at the space bar.
+        careful: "Space around the robot, nobody on the field. The second person has the mouse on **Abort match**, and somebody sits beside the driver at **E-STOP** in Galaxia Driver Station. The space bar does not stop a robot in a match."
         do:
           - "When Match play says **Ready to start.**, press **Start match**."
           - Drive slowly at first, then as normal, until the match ends by itself. Press **Discard results** twice.
@@ -462,7 +448,7 @@ parts:
           - The robot drives only while the clock runs, and stands still by itself at the end.
         if_not:
           - "It stops for a moment and drives again: note the time on the clock. Afterwards look in **Run**, **Match logs**."
-          - "It drives after the end: the **space bar**, robot off, stop for today."
+          - "It drives after the end: **E-STOP** in Galaxia Driver Station, **Abort match**, then pull the driver station computer's network cable. Nobody goes to it while it moves. Stop for today."
       - id: back
         title: Back to normal mode
         minutes: 10

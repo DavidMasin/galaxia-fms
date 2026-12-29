@@ -6,6 +6,7 @@
 //	galaxia-camera card            makes a Raspberry Pi's SD card into a field camera's
 //	galaxia-camera check           says what works on this computer and what does not
 //	galaxia-camera demo            a receiver with simulated cameras, for trying things out
+//	galaxia-camera doglog check    whether the recordings, the team's storage and DogLog are in step; see doglog.go
 //
 // And the parts by themselves:
 //
@@ -68,6 +69,8 @@ func main() {
 		err = check(ctx)
 	case "demo":
 		err = demo(ctx, os.Args[2:])
+	case "doglog":
+		err = dogLog(ctx, os.Args[2:], os.Stdin, os.Stdout)
 	case "receive":
 		err = receive(ctx, os.Args[2:])
 	case "send":
@@ -105,7 +108,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list|compare [options]   "+
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|doglog|receive|send|list|compare [options]   "+
 		"(-h after a command shows its options)")
 	os.Exit(2)
 }

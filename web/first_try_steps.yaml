@@ -1,0 +1,479 @@
+# The steps of the first evening on the real field, for the page /first-try (first_try.go), its paper version and the
+# report. They are done in this order, so what can hurt somebody comes after what makes it safe.
+#
+# For each step:
+#   id       kept in the answers: do not change it, and do not use one again for something else
+#   title, minutes
+#   where    the computer to stand at: field, driver_station, laptop, phone, robot
+#   robot    off, blocks, floor, or any
+#   page     a route of this program that the step needs, such as "GET /robot": without it the step is not shown
+#   open     a page of this program to open for it
+#   fact     what the field sees by itself, a name from firstTryFacts in first_try_facts.go
+#   careful  a warning on top
+#   do, see  what to do, and what then shows that it works
+#   if_not   what is probably wrong, and what to do about it
+#   after    steps that must have worked before this one. If one did not, the page says to stop
+#   no_go    this step does not depend on the machines alone: if it does not work, the robot does not drive today
+# **Bold** is for the words on the screen.
+parts:
+  - id: before
+    title: Before anybody drives
+    about: The robot is off. You can do these the day before.
+    steps:
+      - id: update-field
+        title: Update the field computer
+        minutes: 10
+        where: field
+        robot: "off"
+        fact: version
+        do:
+          - Close Galaxia FMS and Galaxia Field.
+          - Run **galaxia-field-setup.exe**. If Windows says "Windows protected your PC", press **More info**, then **Run anyway**, then **Yes**.
+          - Under **Settings and data**, check that the folder you used until now is chosen. Press **Install**.
+          - Open **Galaxia FMS** from the new icon on the desktop. Delete the old shortcuts.
+        see:
+          - Your teams and your settings are there.
+        if_not:
+          - "The folder is not in the list: type it under **Another folder with Galaxia in it** and press **Add**."
+          - "Teams or settings are missing: stop here. The old folder was not changed, so the old Galaxia still works from there."
+      - id: update-ds
+        title: Update the driver station computer
+        minutes: 10
+        where: driver_station
+        robot: "off"
+        after: [update-field]
+        do:
+          - Close Galaxia Driver Station. Run **galaxia-ds-setup.exe** and press **Install**.
+        see:
+          - Galaxia Driver Station opens, and shows the field's mode.
+        if_not:
+          - "It does not find the field: open **Field app address**, type `10.0.100.5:8770` and press **Use**."
+          - "Still not: in Galaxia Field, on the **Field** tab, press **Open the firewall** if it is there."
+      - id: account
+        title: Make your account
+        minutes: 5
+        where: field
+        robot: "off"
+        open: /setup/users
+        fact: account
+        do:
+          - "On the field computer, in Galaxia FMS: **Setup**, **Accounts**."
+          - Fill in **Make the first account** and press **Make the account**. Write the password down.
+        see:
+          - Your name is in the menu at the top.
+        if_not:
+          - "It says that only the field's own computer can do this: open `http://localhost:8080/setup/users` on the field computer."
+      - id: ports
+        title: Check the switch ports, before any mode change
+        minutes: 5
+        where: field
+        robot: "off"
+        careful: A mode change sets every port of the switch from this list. A wrong list can cut off a driver station, or join the school's network to the field.
+        do:
+          - "In Galaxia Field: **Setup**, **Switch ports**. Compare each number with the real cable."
+          - On the same tab, **Internet**. If the school's cable is in the switch, the router's address, the **Internet VLAN** and both port numbers must be filled in.
+          - "Tab **Field**: under the mode that is not in use, press **What changes?**. It only shows, and changes nothing."
+        see:
+          - Your station ports are the ones you drive from.
+          - The two internet ports are together in a VLAN of their own, or the page says that they stay where they are.
+        if_not:
+          - "Nothing there speaks of the internet's VLAN: **do not change the mode.** Fill in **Internet** first and look again."
+  - id: normal
+    title: The robot in normal mode
+    about: Normal mode is what programmers and drivers use on most evenings. Galaxia cannot stop a robot in it. The space bar of the Driver Station can.
+    steps:
+      - id: mode-normal
+        title: See that the field is in normal mode
+        minutes: 5
+        where: field
+        robot: "off"
+        after: [ports]
+        fact: mode_normal
+        do:
+          - "In Galaxia Field, tab **Field**. If **Normal mode** does not say **In use now**, hold its button for a second."
+          - Wait. The radio may get new firmware, which can take six minutes. **Do not unplug anything.**
+        see:
+          - "**In use now** under Normal mode, and **Nothing is wrong**."
+        if_not:
+          - "It stops at the switch: the step lists what to click on the switch's own page. It goes on by itself after that."
+          - "It stops somewhere else: take a photo of the step and its **Log**, then press **Put it back to ...**."
+      - id: space-bar
+        title: The space bar stops the robot
+        minutes: 10
+        where: driver_station
+        robot: blocks
+        no_go: true
+        after: [mode-normal]
+        careful: Wheels in the air, nobody touches the robot, and one person sits at the Driver Station's keyboard. Use code without an autonomous that moves.
+        do:
+          - Switch the robot on, open the Driver Station and wait until it is connected.
+          - Enable teleop and turn the wheels **slowly** with the stick. Keep holding the stick.
+          - Press **Enter**. The wheels must stop at once.
+          - Let go, enable again, turn the wheels, and press the **space bar**. The wheels must stop at once.
+          - Switch the robot off and on. It stays emergency stopped until then.
+        see:
+          - Both times the wheels stand still at once, with the stick still held.
+        if_not:
+          - "A wheel still turns: let go of the stick, press the space bar again, and switch the robot off from the side. **No driving today.**"
+          - "It does not connect: look at the robot's radio, and in Galaxia Field at **Connections**."
+      - id: robot-page
+        title: Galaxia reads the robot
+        minutes: 10
+        where: field
+        robot: blocks
+        page: GET /robot
+        open: /robot
+        fact: robot
+        do:
+          - "In Galaxia FMS: **Run**, **Robot**. The robot is on, and disabled."
+          - "If it says **Not connected**, the field computer has no address on the robot's network. If Galaxia Field has a button **Reach the robot** on its **Field** tab, press it. If not, open **It is on, and the field is in normal mode** on the Robot page and do what it says."
+        see:
+          - "**Disabled, says the robot**, and the battery's voltage. Compare it with the Driver Station."
+          - A long list under **All values**.
+        if_not:
+          - "**No team**: press **Settings** there and enter 5987, or your own team's number."
+          - "Still not connected: on the field computer, open the address the page names in a browser, or ping it, and write down what happens."
+      - id: robot-check
+        title: The check before driving
+        minutes: 5
+        where: field
+        robot: blocks
+        page: GET /api/v1/robot/check
+        open: /robot
+        after: [space-bar, robot-page]
+        careful: The check only reads. A good result does not mean that the robot cannot move.
+        do:
+          - "On the Robot page press **Check the robot** and read each line."
+          - Unplug one joystick or put in a weak battery, and press it again.
+        see:
+          - The lines agree with what you know of the robot, and the second time it finds what you did.
+          - What it cannot know, it says is not known.
+        if_not:
+          - "Write down each line that is wrong, and what is true."
+      - id: recording
+        title: A recording of the robot
+        minutes: 5
+        where: driver_station
+        robot: blocks
+        page: GET /robot
+        open: /robot
+        fact: recording
+        after: [space-bar, robot-page]
+        do:
+          - "On the Robot page, press **Pin** beside a value that changes when the wheels turn."
+          - Enable the robot for ten seconds, turn the wheels slowly, and disable it.
+          - Wait five seconds, and open the new line under the recordings.
+        see:
+          - The graph shows the wheels turning, at the right times.
+          - "**Download for AdvantageScope** gives a file that AdvantageScope opens."
+        if_not:
+          - "No recording: the robot was enabled for less than a second, or the page lost it. Note what the page said while the robot was enabled."
+      - id: join
+        title: A new laptop reaches the robot
+        minutes: 15
+        where: laptop
+        robot: blocks
+        page: GET /join
+        fact: computers
+        after: [space-bar]
+        careful: A laptop that is let in can put code on the robot, and it can drive it. Look at the code before you say yes.
+        do:
+          - "On a laptop that was never here: join the field's Wi-Fi and open `http://10.0.100.5:8770/join`."
+          - Press **Download Galaxia Join** and open it. Windows warns because it is not signed. **More info**, **Run anyway**, **Yes**.
+          - "On the field computer, in Galaxia Field, tab **Access**: compare the code with the one on the laptop, choose **Tonight, until 5:00**, press **Let it in**."
+          - On the laptop press **Yes, the same code**.
+          - Put the same robot code on the robot from the laptop, over the Wi-Fi.
+        see:
+          - "**You can put code on the robot** on the laptop, and the deploy works."
+        if_not:
+          - "The page does not open: the laptop is not on the field's Wi-Fi, or its VPN is on."
+          - "It keeps saying that every address is another computer's: write that down, it is a fault we look for."
+          - "The page says the one thing that is missing. Write its words down here."
+  - id: use
+    title: What the field does for you
+    about: Still in normal mode. In any order, and any of them can be skipped.
+    steps:
+      - id: practice
+        title: A practice run
+        minutes: 10
+        where: driver_station
+        robot: blocks
+        page: GET /practice
+        open: /practice
+        fact: practice
+        after: [space-bar]
+        careful: In normal mode a practice run is only a clock. Its Stop does not stop the robot.
+        do:
+          - "In Galaxia FMS open **Practice**. Choose your team, and **Free driving** of one minute."
+          - "Press **Start the clock**. Then enable the robot on the Driver Station and turn the wheels slowly."
+          - Press **Mark this moment** once, and disable the robot before the clock ends.
+        see:
+          - The page says **This is only a clock.**
+          - The run is in the list, with the mark and a link to the robot's recording.
+        if_not:
+          - "**Start the clock** is grey: read the line above it."
+      - id: device
+        title: A lamp or sensor of the field
+        minutes: 10
+        where: field
+        robot: "off"
+        page: GET /programming
+        open: /programming
+        fact: device
+        careful: Try a lamp or a sensor first, and nothing with a motor.
+        do:
+          - "Have a real device? Plug it in and let it in under **Setup**, **Field electronics**. If not, make one: **Setup**, **Devices**, **Virtual devices**."
+          - "Open **Run**, **Programming**. Trip the sensor and watch its line."
+          - "Lamp: tick **It is a lamp or the like. Nothing on it moves.**, and switch it on and off."
+          - Pull the device's plug while the lamp is on, and plug it in again.
+        see:
+          - The sensor's line changes at once, and its count goes up.
+          - The lamp follows, and does not come on by itself after the plug was out.
+        if_not:
+          - "The device is not there: is it on the field's Wi-Fi? Note what its own light does."
+      - id: phone
+        title: The phone
+        minutes: 10
+        where: phone
+        robot: "off"
+        fact: phone
+        after: [account]
+        do:
+          - "Join the field's Wi-Fi and open the Galaxia app, from TestFlight. When iOS asks about the local network: **Allow**."
+          - "Tap **Scan the field's code** and scan the code from **Setup**, **Accounts**, **Add this field to the app**. Sign in."
+          - Look at the Practice and Programming screens.
+        see:
+          - The field's name, and in normal mode the words that Stop does nothing from here.
+        if_not:
+          - "The scan does not work: type `10.0.100.5:8080`, and compare the check code with the one on the Accounts page. Not the same? Do not sign in."
+          - "\"The field does not answer\": turn off any VPN on the phone, and in its Settings, Galaxia, turn on **Local Network**."
+      - id: robot-code
+        title: Which code ran
+        minutes: 5
+        where: field
+        robot: blocks
+        page: GET /robot/code
+        open: /robot/code
+        after: [space-bar, robot-page]
+        do:
+          - Put new code on the robot, with one small change that you know.
+          - Wait until the robot is back, and look at the page.
+        see:
+          - One new line at the time of the deploy, and none for a robot that was only switched off and on.
+        if_not:
+          - "It says that the program does not say which code it is: that is right for code without build facts. Note it."
+      - id: battery
+        title: The robot's batteries
+        minutes: 5
+        where: field
+        robot: "off"
+        page: GET /batteries
+        open: /batteries
+        after: [robot-page]
+        do:
+          - Add the battery that is in the robot, and say that it is in.
+          - Switch the robot off, put in another battery, and switch it on.
+        see:
+          - The page asks which battery is in now.
+        if_not:
+          - "It does not ask: note the voltage of both batteries."
+      - id: drill
+        title: A practice drill
+        minutes: 10
+        where: driver_station
+        robot: blocks
+        page: GET /practice/drills
+        open: /practice/drills
+        after: [space-bar, practice]
+        careful: In normal mode a drill is only a clock, as every practice run. It does not stop the robot.
+        do:
+          - Make a drill in which a press counts, and give the driver a name.
+          - Do it twice, with the wheels turning slowly.
+        see:
+          - The count goes up with each press, and the second time it says how it was against the first.
+        if_not:
+          - "Note what the page said, and how many times you pressed."
+      - id: notices
+        title: The notices
+        minutes: 5
+        where: field
+        robot: "off"
+        page: GET /api/v1/notices
+        after: [robot-page]
+        do:
+          - Switch the robot off, and wait half a minute.
+          - Press the bell at the top of the page.
+        see:
+          - One line that the robot is gone, and not several.
+        if_not:
+          - "Nothing there: was the robot connected on the Robot page before you switched it off?"
+      - id: workshop
+        title: The screen on the wall
+        minutes: 5
+        where: laptop
+        robot: any
+        page: GET /displays/workshop
+        open: /displays/workshop
+        do:
+          - Open the page on the TV or a laptop, and walk to the other side of the room.
+        see:
+          - You can read it from there, and no person's name is on it.
+        if_not:
+          - "A photo of the screen helps most."
+      - id: close-normal
+        title: Restart both computers
+        minutes: 5
+        where: field
+        robot: "off"
+        do:
+          - Robot off. Restart the field computer and the driver station computer.
+        see:
+          - Galaxia Field and Galaxia Driver Station open by themselves, and the answers on this page are still here.
+        if_not:
+          - "One does not open: open it from its icon, and write down which one it was."
+  - id: fms
+    title: Another evening, FMS mode and the stops
+    about: Galaxia holds the robot in FMS mode, so its stops must work. Take a second person with you, for the field computer.
+    steps:
+      - id: mode-fms
+        title: Change to FMS mode
+        minutes: 10
+        where: field
+        robot: "off"
+        after: [ports, space-bar]
+        fact: mode_fms
+        careful: If you gave the field computer an address on the robot's network, take it off first. The Robot page has the command. If the button **Reach the robot** gave it, Galaxia Field takes it off by itself. Look that it did.
+        do:
+          - "In Galaxia Field, tab **Field**: hold **FMS mode** for a second. If a list opens, fix what it names and press **Check again**."
+          - Wait. The radio may get new firmware, which can take six minutes. **Do not unplug anything.**
+        see:
+          - "**FMS mode is ready**, then **Nothing is wrong**."
+        if_not:
+          - "It stops at the switch: do the clicks it lists on the switch's own page. It goes on by itself."
+          - "It stops somewhere else: photo of the step and its **Log**, then **Put it back to Normal mode**."
+      - id: station
+        title: Connect the driver station
+        minutes: 10
+        where: driver_station
+        robot: blocks
+        after: [mode-fms]
+        open: /match_play
+        fact: station
+        do:
+          - "In Galaxia FMS: **Tournament**, **Match play**, **Load test match**. Type your team at Red 1, press Enter, press **Bypass empty stations**."
+          - Put the driver station computer's cable into the switch port of Red 1. In Galaxia Driver Station choose **R1**.
+          - "It says that the fixed address is in the way: press **Get the address by itself**, then **Yes**."
+          - Open the Driver Station and switch the robot on. Wait two minutes.
+        see:
+          - "**Ready to drive at R1**, and **Stops go through Galaxia FMS to R1**. On Match play: **Ready to start.**"
+        if_not:
+          - "Read the check that says **Do this next**."
+          - "**DS** is not green on Match play: close the Driver Station and open it again."
+          - "**Radio** is not green: in Galaxia Field, tab **Radio**, look at **Where it is set now**."
+      - id: stop-space
+        title: "Stop A: the space bar"
+        minutes: 5
+        where: driver_station
+        robot: blocks
+        no_go: true
+        after: [station]
+        open: /match_play
+        careful: Wheels in the air, nobody touches the robot, the driver at the space bar and the second person at the field computer. The same for stops B, C and D.
+        do:
+          - "On Match play press **Start match**. Touch nothing in the autonomous part."
+          - In driver control turn the wheels **slowly** and keep holding the stick.
+          - Press the **space bar**.
+          - Let go of the stick, press **Abort match**, then **Discard results** twice. Switch the robot off and on, and wait two minutes.
+        see:
+          - The wheels stop at once, with the stick still held.
+        if_not:
+          - "A wheel still turns: let go of the stick, press the space bar, press Enter. Still? Wait until the match is over, then switch the robot off from the side. **No driving today.**"
+          - "It stopped, but you could count \"one\": that is **did not work**. Write it down."
+      - id: stop-abort
+        title: "Stop B: Abort match"
+        minutes: 5
+        where: field
+        robot: blocks
+        no_go: true
+        after: [stop-space]
+        open: /match_play
+        do:
+          - Start the match again and turn the wheels slowly in driver control, as before.
+          - The second person presses **Abort match**, with the stick still held.
+        see:
+          - The wheels stop at once and the match ends. The robot needs no restart.
+        if_not:
+          - "A wheel still turns: the **space bar**, then switch the robot off from the side. **No driving today.**"
+      - id: stop-phone
+        title: "Stop C: the phone"
+        minutes: 5
+        where: phone
+        robot: blocks
+        after: [stop-space, stop-abort]
+        do:
+          - Start the match again and turn the wheels slowly in driver control.
+          - "On the phone tap the red **Stop**, then **STOP THE MATCH**."
+          - Do it once more with the phone's Wi-Fi off, and then press **Abort match**.
+        see:
+          - The wheels stop at once, and the phone says **Stopped. The field confirmed it.**
+          - Without Wi-Fi it says **NOT STOPPED**, and never "Stopped".
+        if_not:
+          - "The phone did not stop it: use the **space bar**. The phone is never the only stop, so you may go on without it."
+      - id: stop-app
+        title: "Stop D: E-STOP in Galaxia Driver Station"
+        minutes: 5
+        where: driver_station
+        robot: blocks
+        no_go: true
+        after: [stop-space, stop-abort]
+        do:
+          - "Look first: it must say **Stops go through Galaxia FMS to R1**. If it speaks of the space bar, wait, and write it down."
+          - Start the match again and turn the wheels slowly in driver control. Press **E-STOP** in Galaxia Driver Station.
+        see:
+          - The wheels stop at once. The robot stays stopped. Switch it off and on after this.
+        if_not:
+          - "A wheel still turns: the **space bar**. **No driving today.**"
+      - id: stop-cable
+        title: "Stop E: the cable falls out"
+        minutes: 5
+        where: driver_station
+        robot: blocks
+        no_go: true
+        after: [stop-space, stop-abort]
+        do:
+          - Start the match again and turn the wheels slowly in driver control.
+          - Pull the driver station computer's network cable, with the stick still held.
+        see:
+          - The wheels stop within a second.
+        if_not:
+          - "A wheel still turns: switch the robot off from the side. **No driving today.**"
+      - id: match
+        title: One test match on the floor
+        minutes: 5
+        where: driver_station
+        robot: floor
+        after: [stop-space, stop-abort, stop-app, stop-cable]
+        open: /match_play
+        careful: Space around the robot, nobody on the field, one person at the space bar.
+        do:
+          - "When Match play says **Ready to start.**, press **Start match**."
+          - Drive slowly at first, then as normal, until the match ends by itself. Press **Discard results** twice.
+        see:
+          - The robot drives only while the clock runs, and stands still by itself at the end.
+        if_not:
+          - "It stops for a moment and drives again: note the time on the clock. Afterwards look in **Run**, **Match logs**."
+          - "It drives after the end: the **space bar**, robot off, stop for today."
+      - id: back
+        title: Back to normal mode
+        minutes: 10
+        where: field
+        robot: "off"
+        after: [mode-fms]
+        fact: mode_normal
+        do:
+          - "In Galaxia Field hold **Normal mode** and wait until it is ready."
+          - "In Galaxia Driver Station press **Put ... back**, with its old address in the middle."
+        see:
+          - "**Normal mode is ready**, and the driver station computer has its internet again."
+        if_not:
+          - "The address did not come back: write down what Galaxia Driver Station says."

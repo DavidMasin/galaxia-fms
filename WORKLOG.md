@@ -4193,3 +4193,15 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: A page for the first evening on the real field
+
+**Setup → First evening** (`/first-try`): the steps to try the field for real, in an order in which nobody gets hurt, each with
+what to do, what to see, an answer, a note and what the field sees by itself. The answers end in one text file to send.
+There is a page to print. The page only tells; it switches nothing.
+
+**Decided:** normal mode comes first, as most evenings are in it, and FMS mode with its stops is another evening. The robot's
+wheels turn only after the space bar was seen to stop them. A stop that did not work holds every step with a robot that is on,
+until it worked: skipping it or taking the answer back does not help. A step for a page that this Galaxia does not have is not
+shown, so the steps can be written before their part is merged.
+**Checked** in a browser with a simulated field and a pretended robot. **Not checked:** the real field, for which it is made.

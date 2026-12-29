@@ -61,6 +61,9 @@ type Web struct {
 	teamInfo teamInfoFetcher
 	// The computers that ask to work on the robot; see api_computers.go.
 	waitingComputers waitingComputers
+	// The first evening on the real field; see first_try.go.
+	firstTry      firstTryStore
+	firstTryLooks firstTryLooks
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -378,6 +381,7 @@ func (web *Web) newRoutes() *routeMux {
 	web.addSetupGuideRoutes(mux)
 	web.addBackupRoutes(mux)
 	web.addProgrammingRoutes(mux)
+	web.addFirstTryRoutes(mux)
 	web.pages = mux.patterns
 	return mux
 }

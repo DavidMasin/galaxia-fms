@@ -75,11 +75,14 @@ func (link *RadioLinkState) UnmarshalJSON(data []byte) error {
 		*plain
 		SignalNoiseRatio  radioNumber `json:"signalNoiseRatio"`
 		BandwidthUsedMbps radioFloat  `json:"bandwidthUsedMbps"`
+		RxRateMbps        radioFloat  `json:"rxRateMbps"`
+		TxRateMbps        radioFloat  `json:"txRateMbps"`
 	}{plain: (*plain)(link)}
 	if err := json.Unmarshal(data, &lenient); err != nil {
 		return err
 	}
 	link.SignalNoiseRatio, link.BandwidthUsedMbps = int(lenient.SignalNoiseRatio), float64(lenient.BandwidthUsedMbps)
+	link.RxRateMbps, link.TxRateMbps = float64(lenient.RxRateMbps), float64(lenient.TxRateMbps)
 	return nil
 }
 
@@ -109,6 +112,8 @@ type RadioLinkState struct {
 	IsLinked          bool    `json:"isLinked"`
 	SignalNoiseRatio  int     `json:"signalNoiseRatio"`
 	BandwidthUsedMbps float64 `json:"bandwidthUsedMbps"`
+	RxRateMbps        float64 `json:"rxRateMbps"`
+	TxRateMbps        float64 `json:"txRateMbps"`
 	ConnectionQuality string  `json:"connectionQuality"`
 	// The radio never shows a WPA key, only its SHA-256 with a salt after it, so a known key can be checked.
 	HashedWpaKey string `json:"hashedWpaKey"`

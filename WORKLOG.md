@@ -4193,3 +4193,17 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: Check the robot before driving
+
+**Run > Robot** has a strip that is always live and a button **Check the robot**: battery, brownouts, CAN, loop time, joysticks, the
+radio link, the delay, the robot's clock and disk, each with what to do. **Why does my robot lag?** draws the connection over
+the evening. Also `GET /api/v1/robot/check` and `/connection`, and the event `robot.check`.
+
+**Decided:** it only reads. What the robot does not publish is "not known", never well, and nothing says "safe". What the robot
+wrote is only quoted, never in Galaxia's own words. The radio's numbers come from the question that Galaxia Field asks it anyway,
+and only a program on the field's computer gets them. The delay is measured with NetworkTables' own time question, since a ping
+does not go through the robot's program; not closely during a match. Packets are counted only in FMS mode.
+A recording can also hold marks of the field's sensors, for the field's own measurements.
+**Checked** with a pretend robot, well and ill, and a simulated field radio. **Not checked:** a real robot, whose limits may need
+other numbers, and a real VH-109. AdvantageKit's names were read in its source.

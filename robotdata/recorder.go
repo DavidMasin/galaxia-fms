@@ -47,6 +47,7 @@ const (
 	clockJump = 2 * time.Second
 
 	mostTopics       = 5000
+	fewTopics        = 5 // With fewer nothing can be told from their age.
 	mostParts4Robot  = 8000
 	mostPoints       = 3100
 	leastFreeBytes   = 1 << 30
@@ -72,6 +73,7 @@ type link interface {
 	Hurry(names []string, period time.Duration) error
 	LocalTime(timestampUs int64) time.Time
 	ServerTimeUs() int64
+	TakeRoundTrips() []time.Duration
 	SubscribeAllEvery(prefix string, period time.Duration, handle func(nt4.Value)) error
 }
 
@@ -93,6 +95,8 @@ type topicValue struct {
 	kind  string
 	atUs  int64
 	value any
+	// The time of the first value that came.
+	firstUs int64
 }
 
 type limitState struct {
@@ -136,40 +140,45 @@ type Recorder struct {
 	teamFrom    string // Where defaultTeam comes from.
 	holder      Holder
 
-	client    link
-	host      string // The one that answered last.
-	connected time.Time
-	heardOnce time.Time
-	problem   string
-	units     map[string]string
-	topics    map[string]*topicValue
-	parts     map[string]*known
-	control   controlState
-	direct    bool // The control state is WPILib's own, not a copy in a log.
-	logged    loggedControl
-	battery   float64
-	batteryAt time.Time
-	rank      int // How much the topic of the battery is to be believed.
-	code      Code
-	hasCode   bool
-	alerts    alertBoard
-	console   []ConsoleLine
-	limits    []*limitState
+	client       link
+	host         string // The one that answered last.
+	connected    time.Time
+	heardOnce    time.Time
+	problem      string
+	units        map[string]string
+	topics       map[string]*topicValue
+	parts        map[string]*known
+	control      controlState
+	direct       bool // The control state is WPILib's own, not a copy in a log.
+	logged       loggedControl
+	battery      float64
+	batteryAt    time.Time
+	batteryTopic string
+	rank         int // How much the topic of the battery is to be believed.
+	code         Code
+	hasCode      bool
+	alerts       alertBoard
+	console      []ConsoleLine
+	limits       []*limitState
 
-	zeroAt    time.Time // When the robot's clock was zero.
-	codeKnown Code      // The program that was last told about.
-	newCodeAt time.Time // A program started; it is told about once it had time to say what it is.
+	zeroAt      time.Time // When the robot's clock was zero.
+	heardBefore time.Time // When the connection before was last heard, until it is known if the program started since.
+	codeKnown   Code      // The program that was last told about.
+	newCodeAt   time.Time // A program started; it is told about once it had time to say what it is.
 
-	list      []*Recording          // Oldest first.
-	session   *session              // The recording that goes on.
-	field     map[string]fieldValue // What the field's devices last saw and did.
-	run       string                // The practice run that goes on in the field, and
-	driver    string                // who drives in it.
-	ending    []*session            // Those whose last bytes are still to be written.
-	fullDisk  bool
-	statusKey string
-	toldAt    time.Time
-	told      map[string][]time.Time
+	list       []*Recording          // Oldest first.
+	session    *session              // The recording that goes on.
+	field      map[string]fieldValue // What the field's devices last saw and did.
+	run        string                // The practice run that goes on in the field, and
+	driver     string                // who drives in it.
+	ending     []*session            // Those whose last bytes are still to be written.
+	fullDisk   bool
+	statusKey  string
+	vitals     vitals
+	connection connection
+	radio      *Radio // The newest, or nil.
+	toldAt     time.Time
+	told       map[string][]time.Time
 }
 
 // New makes a recorder that keeps its files in folder. It reads its settings, and nothing else happens until Run.
@@ -192,8 +201,10 @@ func (recorder *Recorder) forget() {
 	recorder.units, recorder.topics, recorder.parts = map[string]string{}, map[string]*topicValue{}, map[string]*known{}
 	recorder.control, recorder.direct, recorder.logged = controlState{}, false, loggedControl{}
 	recorder.battery, recorder.batteryAt, recorder.rank = 0, time.Time{}, 0
+	recorder.batteryTopic = ""
 	recorder.code, recorder.hasCode, recorder.alerts = Code{}, false, alertBoard{}
 	recorder.newCodeAt = time.Time{}
+	recorder.vitals.forget()
 	recorder.setLimits()
 }
 
@@ -218,6 +229,7 @@ func (recorder *Recorder) setLimits() {
 func (recorder *Recorder) Run(ctx context.Context) {
 	recorder.files.Lock()
 	recorder.loadRecordings()
+	recorder.loadConnection()
 	recorder.files.Unlock()
 
 	written := make(chan struct{})
@@ -231,6 +243,20 @@ func (recorder *Recorder) Run(ctx context.Context) {
 			case <-ticker.C:
 			}
 			recorder.write()
+		}
+	}()
+	sampled := make(chan struct{})
+	go func() {
+		defer close(sampled)
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				recorder.sample()
+			}
 		}
 	}()
 	for ctx.Err() == nil {
@@ -247,7 +273,11 @@ func (recorder *Recorder) Run(ctx context.Context) {
 		}
 	}
 	<-written
+	<-sampled
 	recorder.write()
+	recorder.files.Lock()
+	recorder.writeConnection(true)
+	recorder.files.Unlock()
 }
 
 func (recorder *Recorder) wake() {
@@ -342,13 +372,19 @@ func (recorder *Recorder) targets() []string {
 	return recorder.addresses()
 }
 
-// address is the one for Address. The mutex is held.
-func (recorder *Recorder) address() string {
+// addressesNow are the hosts of addresses. The mutex is held.
+func (recorder *Recorder) addressesNow() []string {
 	hosts := []string{}
 	for _, address := range recorder.addresses() {
 		host, _, _ := net.SplitHostPort(address)
 		hosts = append(hosts, host)
 	}
+	return hosts
+}
+
+// address is the one for Address. The mutex is held.
+func (recorder *Recorder) address() string {
+	hosts := recorder.addressesNow()
 	if slices.Contains(hosts, recorder.host) {
 		return recorder.host
 	}
@@ -478,32 +514,68 @@ func (recorder *Recorder) begin(client link, host string) {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 	recorder.forget()
+	if host != recorder.host {
+		recorder.heardBefore = time.Time{} // Another robot.
+	}
 	recorder.client, recorder.host, recorder.problem = client, host, ""
 	recorder.connected = recorder.now()
 	recorder.publish()
 	recorder.setLimits()
 	zeroAt := client.LocalTime(0)
 	if jump := zeroAt.Sub(recorder.zeroAt).Abs(); !recorder.zeroAt.IsZero() && jump > clockJump {
-		recorder.newCodeAt = recorder.connected
-		if recorder.session == nil && len(recorder.list) > 0 {
-			// The recording before ended because the program did, not because the radio did.
-			if last := recorder.list[len(recorder.list)-1]; last.End == EndLost && !last.GoingOn &&
-				recorder.connected.Sub(last.endedAt()) < time.Minute {
-				last.End = EndRestarted
-				last.unsaved = true
-			}
-		}
+		recorder.codeStarted()
 	}
 	recorder.zeroAt = zeroAt
 	recorder.tell("robot.connected", map[string]any{})
 }
 
+// codeStarted notes that the robot's program is another run of it than before. The mutex is held.
+func (recorder *Recorder) codeStarted() {
+	recorder.newCodeAt, recorder.heardBefore = recorder.connected, time.Time{}
+	recorder.vitals.starts.add(1, recorder.connected)
+	if point := recorder.connection.current; point != nil {
+		point.Started = true
+	}
+	if recorder.session == nil && len(recorder.list) > 0 {
+		// The recording before ended because the program did, not because the radio did.
+		if last := recorder.list[len(recorder.list)-1]; last.End == EndLost && !last.GoingOn &&
+			recorder.connected.Sub(last.endedAt()) < time.Minute {
+			last.End = EndRestarted
+			last.unsaved = true
+		}
+	}
+}
+
+// lookForStart finds a new run of the program where the clock does not start anew with it, as may be on a SystemCore:
+// there everything that the robot says is newer than what it said before the connection broke. After a mere loss of the
+// radio, what never changes is older. The mutex is held.
+func (recorder *Recorder) lookForStart(now time.Time) {
+	if recorder.heardBefore.IsZero() || recorder.client == nil || now.Sub(recorder.connected) <= knowCode {
+		return
+	}
+	before := recorder.heardBefore
+	recorder.heardBefore = time.Time{}
+	if len(recorder.topics) < fewTopics {
+		return
+	}
+	for name, topic := range recorder.topics {
+		if name != systemBattery && !recorder.client.LocalTime(topic.firstUs).After(before) {
+			return
+		}
+	}
+	recorder.codeStarted()
+}
+
 func (recorder *Recorder) lost() {
 	recorder.mutex.Lock()
+	recorder.heardBefore = recorder.client.HeardAt()
 	if recorder.control.enabled {
 		recorder.tell("robot.disabled", map[string]any{"reason": EndLost, "at": recorder.now().UTC()})
 	}
 	recorder.stopSession(EndLost, recorder.now())
+	if !recorder.resting.Load() && slices.Contains(recorder.addressesNow(), recorder.host) {
+		recorder.connection.drops.add(1, recorder.now()) // And not because nobody wants to read it any more.
+	}
 	recorder.forget()
 	recorder.tell("robot.disconnected", map[string]any{})
 	recorder.mutex.Unlock()
@@ -555,7 +627,7 @@ func (recorder *Recorder) received(client link, value nt4.Value) {
 		if len(recorder.topics) >= mostTopics {
 			return
 		}
-		topic = &topicValue{}
+		topic = &topicValue{firstUs: atUs}
 		recorder.topics[value.Topic] = topic
 	}
 	topic.kind, topic.atUs, topic.value = value.Type, atUs, value.Value
@@ -629,6 +701,7 @@ var controlNames = []string{"/DriverStation/ControlWord", "/FMSInfo/ControlWord"
 
 // takeMeaning looks for what a value says about the robot as a whole.
 func (recorder *Recorder) takeMeaning(value nt4.Value, atUs int64, at, now time.Time) {
+	recorder.vitals.take(value.Topic, value.Value, at, now)
 	switch typed := value.Value.(type) {
 	case bool:
 		if recorder.logged.take(value.Topic, typed) && !recorder.direct {
@@ -651,8 +724,11 @@ func (recorder *Recorder) takeMeaning(value nt4.Value, atUs int64, at, now time.
 	if rank := batteryRank(value.Topic); rank > 0 && rank >= recorder.rank {
 		if volts, ok := asFloat(value.Value); ok && volts > 0 && volts < 30 {
 			recorder.rank, recorder.battery, recorder.batteryAt = rank, volts, now
+			recorder.batteryTopic = value.Topic
+			recorder.vitals.volted(volts, recorder.control, now)
 			if recorder.session != nil {
 				recorder.session.battery(volts)
+				recorder.session.recording.BatteryTopic = value.Topic
 			}
 		}
 	}
@@ -688,6 +764,11 @@ func (recorder *Recorder) setControl(state controlState, atUs int64, at, now tim
 	}
 	before := recorder.control
 	recorder.control = state
+	if state.enabled {
+		recorder.vitals.disabledAt = time.Time{}
+	} else if !before.known || before.enabled {
+		recorder.vitals.disabledAt = now
+	}
 	switch {
 	case state.enabled && (!before.enabled || before.mode != state.mode):
 		event := recorder.tell("robot.enabled", map[string]any{"mode": state.mode, "at": at.UTC()})
@@ -733,6 +814,7 @@ func (recorder *Recorder) tick() {
 			}
 		}
 	}
+	recorder.lookForStart(now)
 	if !recorder.newCodeAt.IsZero() && now.Sub(recorder.newCodeAt) > knowCode {
 		recorder.newCodeAt = time.Time{}
 		recorder.codeKnown = recorder.code

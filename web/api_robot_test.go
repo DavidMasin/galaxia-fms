@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"github.com/DavidMasin/galaxia-fms/field"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/nt4"
@@ -206,6 +207,113 @@ func TestWhoMaySeeTheRobot(t *testing.T) {
 	for _, action := range []string{"robot.settings", "robot.holder", "robot.recording.notes"} {
 		assert.True(t, actions[action], action)
 	}
+}
+
+// The check of the robot and its connection: for whom the robot is, and as docs/openapi.yaml describes them.
+func TestRobotCheck(t *testing.T) {
+	web := setupTestWeb(t)
+	description := loadApiDescription(t)
+	addTestUsers(t, web, false)
+	admin := web.appLogin(t, personOf(model.RoleAdmin), "password-of-person")
+	team := web.appLogin(t, personOf(model.RoleTeam), "password-of-person")
+	reader := web.appLogin(t, personOf(model.RoleReadOnly), "password-of-person")
+	get := func(status int, path, token string) map[string]any {
+		described, _, _ := strings.Cut("/api/v1/robot"+path, "?")
+		recorder := appRequest(t, web, description, "GET", "/api/v1/robot"+path, described, "", token)
+		require.Equal(t, status, recorder.Code, "%s: %s", path, recorder.Body.String())
+		answer := map[string]any{}
+		_ = json.Unmarshal(recorder.Body.Bytes(), &answer)
+		return answer
+	}
+	// Without a robot nothing is well, and measuring does not wait for one.
+	asked := time.Now()
+	assert.NotEqual(t, "ok", get(200, "/check?measure=1", admin)["state"])
+	assert.Less(t, time.Since(asked), 2*time.Second)
+
+	robot := readPretendRobot(t, web, admin)
+	for _, path := range []string{"/check", "/check?measure=1", "/connection"} {
+		get(401, path, "")
+		get(403, path, reader)
+	}
+	linesOf := func(answer map[string]any) map[string]map[string]any {
+		lines := map[string]map[string]any{}
+		for _, line := range answer["lines"].([]any) {
+			lines[line.(map[string]any)["id"].(string)] = line.(map[string]any)
+		}
+		return lines
+	}
+	assert.Equal(t, "ok", linesOf(get(200, "/check", team))["robot"]["state"])
+	robot.Set("/Robot/SystemStats/BrownedOut", "boolean", "", true)
+	require.Eventually(t, func() bool {
+		return linesOf(get(200, "/check", team))["brownouts"]["state"] == "bad"
+	}, 5*time.Second, 20*time.Millisecond)
+
+	// Several who press at once share one measurement.
+	asked = time.Now()
+	answers := make(chan string, 4)
+	handler := web.newHandler()
+	for range cap(answers) {
+		go func() {
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest("GET", "/api/v1/robot/check?measure=1", nil)
+			request.Header.Set("Authorization", "Bearer "+team)
+			handler.ServeHTTP(recorder, request)
+			answers <- recorder.Body.String()
+		}()
+	}
+	first := <-answers
+	for range cap(answers) - 1 {
+		assert.Equal(t, first, <-answers)
+	}
+	assert.GreaterOrEqual(t, time.Since(asked), measureFor)
+	assert.Less(t, time.Since(asked), 2*measureFor)
+	var measured map[string]any
+	require.NoError(t, json.Unmarshal([]byte(first), &measured))
+	assert.Equal(t, "ok", linesOf(measured)["delay"]["state"])
+
+	// In a match it only looks.
+	web.arena.Do(func() { web.arena.MatchState = field.InMatch })
+	asked = time.Now()
+	get(200, "/check?measure=1", team)
+	assert.Less(t, time.Since(asked), time.Second)
+	web.arena.Do(func() { web.arena.MatchState = field.PreMatch })
+
+	get(200, "/connection?minutes=30", team)
+	assert.Empty(t, robot.Writes(), "something was written to the robot")
+	code, _ := web.callApi(t, "PATCH", "/api/v1/robot/settings", admin, fields{"team": 1114})
+	require.Equal(t, 200, code)
+	get(403, "/check", team)
+	get(403, "/connection", team)
+}
+
+func TestAskRobotRadio(t *testing.T) {
+	before := fieldAppUrl
+	defer func() { fieldAppUrl = before }()
+	checked := time.Now().Add(-time.Minute).Truncate(time.Second)
+	links := fieldctl.RobotLinks{Reachable: true, Checked: checked, Links: []fieldctl.RobotLink{{Team: 254, Linked: true, SignalDb: 33}}}
+	known := true
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "GET /api/robot-link", r.Method+" "+r.URL.Path)
+		if !known {
+			http.NotFound(w, r) // An older field app.
+			return
+		}
+		writeJson(w, http.StatusOK, links)
+	}))
+	defer server.Close()
+	fieldAppUrl = server.URL
+	radio, err := askRobotRadio(254)
+	require.NoError(t, err)
+	assert.Equal(t, 33, radio.SignalDb)
+	assert.True(t, checked.Equal(radio.At), "an old answer of the radio stays old")
+	_, err = askRobotRadio(1114)
+	assert.Error(t, err)
+	links.Reachable = false
+	_, err = askRobotRadio(254)
+	assert.Error(t, err, "the radio does not answer, so its last word is old")
+	known = false
+	_, err = askRobotRadio(254)
+	assert.Error(t, err)
 }
 
 // The phone hears of the robot on its live connection, but not one whose account may not see it.

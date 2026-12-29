@@ -52,10 +52,7 @@ $(function () {
     }
     $("#robotProblem").toggleClass("d-none", !problem);
     $("#robotProblemText").text(problem);
-    const network = "10." + Math.floor(status.team / 100) + "." + status.team % 100;
     $("#robotAddressHelp").toggleClass("d-none", status.connected || status.resting || !status.team);
-    $("#robotAddressAdd").text("netsh interface ipv4 add address \"Ethernet\" " + network + ".250 255.255.255.0");
-    $("#robotAddressRemove").text("netsh interface ipv4 delete address \"Ethernet\" " + network + ".250");
     $("#robotCode").text(codeOf(status.code) || (status.connected ? "The program does not say" : "–"));
     const recording = status.recording;
     $("#robotRecording").text(recording ? "Now, " + length(recording.seconds) : status.connected ?

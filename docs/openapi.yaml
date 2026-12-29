@@ -3842,6 +3842,45 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/check:
+    get:
+      summary: What is wrong with the robot, and what to do
+      description: >
+        It only reads. The answer is what the robot and the field's radio say, and never means that the robot cannot move.
+        What nobody told is in notKnown. Programs that check often leave measure out, and ask once a second at most.
+      parameters:
+        - name: measure
+          in: query
+          schema: {type: string, enum: ["1"]}
+          description: Measure the link closely for 3 seconds first. During a match it is left out
+      responses:
+        "200":
+          description: The check
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotCheck"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/connection:
+    get:
+      summary: The connection to the robot over the last hours
+      parameters:
+        - {name: minutes, in: query, schema: {type: integer}, description: "At most 1440, 240 without it"}
+      responses:
+        "200":
+          description: A point for every 10 seconds, oldest first. While the robot is away there is only the first one
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, every, points, words]
+                properties:
+                  now: {type: string, format: date-time}
+                  every: {type: number, description: Seconds that a point stands for}
+                  points: {type: array, items: {$ref: "#/components/schemas/RobotLinkPoint"}}
+                  words: {type: array, items: {type: string}, description: What the bad moments have in common}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5045,7 +5084,8 @@ components:
     RobotRecording:
       type: object
       required: [id, team, started, seconds, goingOn, run, match, byHand, modes, end, title, note, result, starred, code,
-        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs, driver]
+        batteryStart, batteryLow, alerts, limits, marks, incomplete, bytes, startUs, runs, driver,
+        batteryTopic, fieldMarks]
       properties:
         id: {type: string}
         team: {type: integer}
@@ -5102,6 +5142,18 @@ components:
               at: {type: number}
               text: {type: string}
               by: {type: string}
+        fieldMarks:
+          type: array
+          description: What the field's own sensors saw
+          items:
+            type: object
+            required: [at, text, source, exactMs]
+            properties:
+              at: {type: number}
+              text: {type: string}
+              source: {type: string}
+              exactMs: {type: number, description: How far off the moment may be}
+        batteryTopic: {type: string, description: "The value that says the voltage over time, or empty"}
         incomplete: {type: boolean, description: "Some values are missing, as the disk was too slow"}
         bytes: {type: integer}
         startUs: {type: integer, description: "The start by the robot's clock, which the log's times are in"}
@@ -5124,3 +5176,53 @@ components:
               topic: {type: string}
               kind: {type: string, enum: [above, below, "on", "off"]}
               value: {type: number}
+    RobotCheck:
+      type: object
+      required: [at, team, state, words, lines, notKnown]
+      properties:
+        at: {type: string, format: date-time}
+        team: {type: integer}
+        state: {type: string, enum: [ok, warn, bad, ""], description: "That of the worst line, or empty if nothing was looked at"}
+        words: {type: string}
+        lines:
+          type: array
+          items:
+            type: object
+            required: [id, name, state, words, fix, quote]
+            properties:
+              id: {type: string, description: "Such as battery. More may come: show one you do not know by its name"}
+              name: {type: string}
+              state: {type: string, enum: [ok, warn, bad]}
+              words: {type: string}
+              fix: {type: string, description: "What to do, empty when it is ok"}
+              quote: {type: string, description: "What the robot's program itself said, or empty. Show it as plain text"}
+        notKnown:
+          type: array
+          items:
+            type: object
+            required: [id, name, words, fix]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              words: {type: string}
+              fix: {type: string}
+    RobotLinkPoint:
+      type: object
+      description: What is not known is null.
+      required: [at, team, state, delayMs, worstMs, asked, late, signalDb, rxMbps, txMbps, usedMbps, lost, battery, enabled, started]
+      properties:
+        at: {type: string, format: date-time}
+        team: {type: integer}
+        state: {type: string, enum: [connected, silent, away, resting]}
+        delayMs: {type: [number, "null"], description: "To the robot, through its program, and back, as a rule"}
+        worstMs: {type: [number, "null"]}
+        asked: {type: integer, description: Times that the robot was asked}
+        late: {type: integer, description: Answers that took more than 100 ms}
+        signalDb: {type: [integer, "null"], description: "The lowest above the noise, says the field's radio"}
+        rxMbps: {type: [number, "null"], description: "The speed of the link, not what is used"}
+        txMbps: {type: [number, "null"]}
+        usedMbps: {type: [number, "null"]}
+        lost: {type: [integer, "null"], description: "Packets, which only FMS mode counts"}
+        battery: {type: [number, "null"], description: The lowest}
+        enabled: {type: [boolean, "null"]}
+        started: {type: boolean, description: The robot's program started}

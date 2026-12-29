@@ -100,6 +100,7 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("POST /api/automation/remove", s.local(s.automationRemoveHandler))
 	mux.HandleFunc("POST /api/ds/join", s.guard(s.dsJoinHandler))
 	mux.HandleFunc("GET /api/network", s.control(s.networkHandler))
+	mux.HandleFunc("GET /api/robot-link", s.local(s.robotLinkHandler))
 	mux.HandleFunc("GET /api/health", s.control(s.healthHandler))
 	mux.HandleFunc("POST /api/health/reset", s.local(s.healthResetHandler))
 	mux.HandleFunc("PUT /api/network/port/{port}", s.local(s.networkPortHandler))

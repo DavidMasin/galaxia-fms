@@ -91,10 +91,12 @@ type Arena struct {
 	Obs                   *obs.Director
 	Robot                 *robotdata.Recorder // Reads what the robot says of itself; see arena_robot.go.
 	AskFieldAppTeam       func() (int, error) // The team that the field app has for normal mode; set before Run.
-	AllianceStations      map[string]*AllianceStation
-	Displays              map[string]*Display
-	displayRevision       uint64
-	TeamSigns             *TeamSigns
+	// What the field's radio says of a team's robot, asked of the field app; set before Run.
+	AskRobotRadio    func(team int) (*robotdata.Radio, error)
+	AllianceStations map[string]*AllianceStation
+	Displays         map[string]*Display
+	displayRevision  uint64
+	TeamSigns        *TeamSigns
 	ScoringPanelRegistry
 	ArenaNotifiers
 	arenaAutomation
@@ -1143,6 +1145,8 @@ func (arena *Arena) Run() {
 	arena.Obs.Start()
 	go arena.Robot.Run(context.Background())
 	go arena.noteFieldForRobot()
+	go arena.watchRobotLink()
+	go arena.watchRobotCheck()
 
 	for {
 		// The warning is about the pass's own work. Time spent waiting for the arena's lock is someone else's, and

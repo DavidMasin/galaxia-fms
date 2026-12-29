@@ -147,6 +147,7 @@ var EventTypes = []EventType{
 	{Type: "robot.alert", Group: "Robot", Description: "The robot's program warned of something."},
 	{Type: "robot.alert_cleared", Group: "Robot", Description: "A warning of the robot's program went away."},
 	{Type: "robot.limit", Group: "Robot", Description: "A value went beyond a limit of the Robot page, or came back."},
+	{Type: "robot.check", Group: "Robot", Description: "A line of the robot's check became better or worse."},
 	{Type: "robot.recording_saved", Group: "Robot", Description: "A recording of the robot ended."},
 	{Type: "system.started", Group: "System",
 		Description: "The FMS started. Sequence numbers begin again from here."},

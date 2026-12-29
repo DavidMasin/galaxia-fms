@@ -61,11 +61,12 @@ type Web struct {
 	teamInfo teamInfoFetcher
 	// The computers that ask to work on the robot; see api_computers.go.
 	waitingComputers waitingComputers
+	robotMeasuring   robotMeasuring
 }
 
 func NewWeb(arena *field.Arena) *Web {
 	web := &Web{arena: arena, webTickets: map[string]webTicket{}, queueLeaveKeys: map[int]string{}}
-	arena.AskFieldAppTeam = askFieldAppTeam
+	arena.AskFieldAppTeam, arena.AskRobotRadio = askFieldAppTeam, askRobotRadio
 	var err error
 	if web.setupCode, err = model.NewCode(); err != nil {
 		log.Fatalf("Failed to make a setup code: %v", err)

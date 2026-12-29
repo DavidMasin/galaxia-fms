@@ -163,6 +163,8 @@ type Controller struct {
 	held              bool // The programs are about to close for an update; see hold.go.
 	// What the field is trying to reach; see links.go.
 	links links
+	// What the field radio said last of the robots' links; see linkquality.go.
+	robotLinks RobotLinks
 	// What takes a while to find out about what is wrong; see problems.go.
 	problems problemWatch
 	// How that went over the whole event; see health.go.
@@ -446,6 +448,7 @@ func (controller *Controller) Refresh(ctx context.Context) {
 	controller.trackCameras(clients)
 	controller.mutex.Lock()
 	lastSwitchMode := controller.lastSwitchMode
+	controller.robotLinks = robotLinksOf(radioStatus, time.Now())
 	controller.mutex.Unlock()
 	controller.update(func(state *FieldState) {
 		state.FieldName = profile.FieldName

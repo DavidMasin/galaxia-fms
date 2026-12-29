@@ -81,6 +81,9 @@ type Status struct {
 	Why     string     `json:"why"`
 	List    string     `json:"list"`
 	Until   *time.Time `json:"until"`
+	Ending  *Ending    `json:"ending"`
+	// Asking for more time: "" while there is nothing to ask for, "can", or "asked" once the field has the wish.
+	More string `json:"more"`
 	// The robot takes code, and its program answers dashboards.
 	Deploy    bool `json:"deploy"`
 	Dashboard bool `json:"dashboard"`
@@ -130,7 +133,11 @@ type Computer struct {
 	// What a person confirmed and the next step takes.
 	confirmed []byte
 	again     bool
-	status    Status
+	// The end that somebody here was shown; see ending.go.
+	sawEnd time.Time
+	// The end past which somebody here asked to stay.
+	moreThan time.Time
+	status   Status
 }
 
 // New reads what the program keeps in a folder, and makes its key the first time. The folder must be closed to everybody
@@ -204,6 +211,7 @@ func (computer *Computer) Confirm(key []byte) error {
 func (computer *Computer) AskAgain() {
 	computer.mutex.Lock()
 	defer computer.mutex.Unlock()
+	computer.askForMore()
 	computer.again = true
 	select {
 	case computer.hurry <- struct{}{}:
@@ -292,7 +300,7 @@ func (computer *Computer) step(ctx context.Context) Status {
 	}
 	hello := Hello{Name: status.Name, System: runtime.GOOS, Mac: adapter.HardwareAddr.String(), Address: last.Address,
 		Robot: last.Deploy, Problem: last.Problem, Confirmed: len(computer.kept.Field) > 0, Taken: computer.taken,
-		Station: computer.kept.Station}
+		Station: computer.kept.Station, EndSeen: computer.endSeen(), More: computer.wishForMore()}
 	computer.mutex.Lock()
 	hello.Again, computer.again = computer.again, false
 	computer.mutex.Unlock()
@@ -329,6 +337,7 @@ func (computer *Computer) step(ctx context.Context) Status {
 	case err == nil && status.Confirmed:
 		computer.answered = time.Now()
 		status.Network, status.Why, status.List, status.Until = answer.Network, answer.Why, answer.List, answer.Until
+		status.Ending, status.More = answer.Ending, answer.Ending.more()
 	case err == nil && status.Replaced:
 		// Another computer has the field computer's address, as may be at home: nothing of the field's stays.
 		computer.giveBack("another field answers")
@@ -345,13 +354,13 @@ func (computer *Computer) step(ctx context.Context) Status {
 		status.Confirmed, status.Replaced = last.Confirmed, last.Replaced
 		status.Field, status.Team = last.Field, last.Team
 		if time.Since(computer.answered) > quietLimit || last.Address == "" ||
-			last.Until != nil && !time.Now().Before(*last.Until) {
+			last.stopsAt() != nil && !time.Now().Before(*last.stopsAt()) {
 			computer.giveBack("the field does not answer")
 			return computer.note(status)
 		}
 		// Its own field said this last.
 		status.State, status.Network = In, Unknown
-		status.List, status.Until = last.List, last.Until
+		status.List, status.Until, status.Ending, status.More = last.List, last.Until, last.Ending, last.More
 	}
 	address := last.Address
 	if status.Network != Unknown || err == nil && status.Confirmed {

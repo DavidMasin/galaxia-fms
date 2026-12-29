@@ -3283,7 +3283,11 @@ paths:
                 wants: {type: array, items: {type: string}, description: "What it asks for as it was shown; without it, robot"}
                 ends:
                   type: string
-                  description: Until when, as "tonight", "week" or a time; empty for until it is taken off. A driver station has no end.
+                  description: >
+                    Until when, as "tonight", "week" or a time; empty for until it is taken off; "own", with an owner, for as long as
+                    the admin has somebody's own laptop remembered. An admin's yes to a driver station has no end. Anybody else gives a
+                    week at most, or "own"
+                owner: {type: string, description: "The username of whose own computer it is, one of people in the answer"}
                 confirm: {type: boolean}
       responses:
         "200": {$ref: "#/components/responses/Computers"}
@@ -3842,6 +3846,113 @@ paths:
         "400": {$ref: "#/components/responses/Error"}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/access/ending:
+    get:
+      summary: What ends soon and concerns whoever asks
+      description: >
+        From a quarter of an hour before the end: one's own account and laptop, and those of others for whoever may give them more
+        time. A computer stays in it past its end while the robot may be driving. See docs/access.md.
+      responses:
+        "200":
+          description: What ends, the soonest first
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [now, ending]
+                properties:
+                  now: {type: string, format: date-time}
+                  ending: {type: array, items: {$ref: "#/components/schemas/AccessEnding"}}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/computers/{key}/extend:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Give a computer that was let in more time at the robot
+      description: From its end, or from now when that is over. For whoever may let it in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours: {type: integer, minimum: 1, maximum: 12}
+      responses:
+        "200": {$ref: "#/components/responses/Computers"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "502": {$ref: "#/components/responses/Error"}
+  /api/v1/accounts/{id}/extend:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: integer}}
+    post:
+      summary: Give an account that ends more time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [hours]
+              properties:
+                hours: {type: integer, minimum: 1, maximum: 12}
+      responses:
+        "200":
+          description: The account now
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [account]
+                properties:
+                  account: {$ref: "#/components/schemas/Account"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/invites/team:
+    post:
+      summary: Make an invite for each name on a list
+      description: All of them, or none. Each is for one person. Not for admins.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role, names]
+              properties:
+                role: {$ref: "#/components/schemas/Role"}
+                team: {type: integer, description: Needed for the team role}
+                names: {type: array, maxItems: 60, items: {type: string}}
+                hours: {type: integer, default: 24, description: How long the codes work}
+                ends: {type: string, description: When their accounts stop by themselves, as in /api/v1/invites}
+      responses:
+        "201":
+          description: The invites in the order of the names; codes and links are shown this once
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [invites]
+                properties:
+                  invites:
+                    type: array
+                    items:
+                      type: object
+                      required: [invite, code, link]
+                      properties:
+                        invite: {$ref: "#/components/schemas/Invite"}
+                        code: {type: string}
+                        link: {type: string}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -4004,7 +4115,7 @@ components:
         marks: {type: array, items: {type: number}, description: Seconds since the start}
     Role:
       type: string
-      enum: [admin, operator, technician, scorer, referee, team, read-only]
+      enum: [admin, mentor, programmer, driver, operator, technician, scorer, referee, team, read-only]
     Permissions:
       type: array
       items: {type: string}
@@ -4795,7 +4906,7 @@ components:
         safeToEnter: {type: boolean}
     Computers:
       type: object
-      required: [waiting, computers, page, sum, free, simulated]
+      required: [waiting, computers, page, sum, free, simulated, people, ownLaptops, noEnd]
       properties:
         waiting:
           type: array
@@ -4823,7 +4934,7 @@ components:
           description: Those that were let in
           items:
             type: object
-            required: [key, name, here, robot, address, robotAddress, list, until, station, state]
+            required: [key, name, here, robot, address, robotAddress, list, until, station, state, owner, ownerName, ending]
             properties:
               key: {type: string}
               name: {type: string}
@@ -4835,6 +4946,27 @@ components:
               until: {type: [string, "null"], format: date-time}
               station: {type: boolean}
               state: {type: string, description: How it stands, in words}
+              owner: {type: string, description: "The username of whose own it is, or empty"}
+              ownerName: {type: string}
+              ending:
+                anyOf: [{$ref: "#/components/schemas/ComputerEnding"}, {type: "null"}]
+        people:
+          type: array
+          description: The accounts a computer can be the own one of
+          items:
+            type: object
+            required: [username, name]
+            properties:
+              username: {type: string}
+              name: {type: string}
+        ownLaptops:
+          type: object
+          description: How long the admin has somebody's own laptop remembered
+          required: [id, name]
+          properties:
+            id: {type: string, enum: ["", week, month, season, always]}
+            name: {type: string}
+        noEnd: {type: boolean, description: Whether whoever asks may let one in without an end or for longer than a week}
         page: {type: string, description: "The page a new computer opens; empty when the field app does not have the program"}
         sum: {type: string, description: The SHA-256 of that program}
         free: {type: string, description: "A free address on the robot's network, for a computer set up by hand"}
@@ -5124,3 +5256,28 @@ components:
               topic: {type: string}
               kind: {type: string, enum: [above, below, "on", "off"]}
               value: {type: number}
+    ComputerEnding:
+      type: object
+      description: There from a quarter of an hour before a computer's time ends
+      required: [at, latest, over, seen, asked, text]
+      properties:
+        at: {type: string, format: date-time}
+        latest: {type: string, format: date-time, description: When it ends whatever the robot does}
+        over: {type: boolean, description: "Its time is over, and it keeps the robot until that is disabled"}
+        seen: {type: boolean, description: The warning was on the computer's own screen}
+        asked: {type: boolean, description: Somebody at the computer asked for more time}
+        text: {type: string}
+    AccessEnding:
+      type: object
+      required: [kind, id, name, at, latest, over, asked, mine, mayExtend, text]
+      properties:
+        kind: {type: string, enum: [computer, account]}
+        id: {type: string, description: The computer's key or the account's id}
+        name: {type: string}
+        at: {type: string, format: date-time}
+        latest: {type: string, format: date-time}
+        over: {type: boolean}
+        asked: {type: boolean}
+        mine: {type: boolean}
+        mayExtend: {type: boolean, description: Whether whoever asks may give it more time}
+        text: {type: string}

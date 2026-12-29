@@ -5,15 +5,20 @@ comes from /api/v1/access; setup_access.js draws it.
 {{define "title"}}Who can reach what{{end}}
 {{define "body"}}
 <link href="/static/css/setup_access.css" rel="stylesheet">
-<div id="accessPage">
-  <h3 class="mb-1">Who can reach what</h3>
+<div id="accessPage" data-everything="{{.Everything}}">
+  <h3 class="mb-1">{{if .Everything}}Who can reach what{{else}}Computers and the robot{{end}}</h3>
+  {{if .Everything}}
   <p class="text-secondary">
     People get what their account allows, on every device. Computers and phones can have rules of their own on top.
     Press a line to change it.
   </p>
+  {{else}}
+  <p class="text-secondary">Which computers work on the robot. People and the other devices are for whoever manages the accounts.</p>
+  {{end}}
   <div id="problem" class="alert alert-danger d-none" role="alert"></div>
   <div id="notes"></div>
 
+  {{if .Everything}}
   <div class="d-flex flex-wrap gap-2 mb-4">
     <input type="search" id="search" class="form-control access-search" placeholder="Find a person or a device"
       aria-label="Find a person or a device" autocomplete="off">
@@ -31,12 +36,16 @@ comes from /api/v1/access; setup_access.js draws it.
     <div id="people"><p class="text-secondary mb-0">Reading&hellip;</p></div>
   </section>
 
+  {{end}}
+
   <section class="card card-body bg-body-tertiary mb-4 d-none" id="computersPart">
     <h5>Computers that work on the robot</h5>
     <p id="joiningHow" class="small text-secondary"></p>
     <div id="joining"></div>
     <div id="computers"></div>
   </section>
+
+  {{if .Everything}}
 
   <section class="card card-body bg-body-tertiary mb-4">
     <h5>Computers, phones and devices</h5>
@@ -74,6 +83,7 @@ comes from /api/v1/access; setup_access.js draws it.
     <summary>Who changed what</summary>
     <div id="history" class="pt-3"></div>
   </details>
+  {{end}}
 </div>
 
 <div class="offcanvas offcanvas-end" tabindex="-1" id="panel" aria-labelledby="panelTitle">

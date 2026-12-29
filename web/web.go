@@ -61,6 +61,7 @@ type Web struct {
 	teamInfo teamInfoFetcher
 	// The computers that ask to work on the robot; see api_computers.go.
 	waitingComputers waitingComputers
+	endingComputers  endingComputers
 }
 
 func NewWeb(arena *field.Arena) *Web {
@@ -160,6 +161,7 @@ func (web *Web) ServeWebInterface(port int) {
 	}
 	web.renewFieldAppToken()
 	go web.watchEnds(context.Background())
+	go web.watchOwners(context.Background())
 	go web.announceField(context.Background(), port)
 	web.arena.Do(web.fetchMissingTeamInfo)
 
@@ -371,6 +373,8 @@ func (web *Web) newRoutes() *routeMux {
 	web.addCameraRoutes(mux)
 	web.addUserRoutes(mux)
 	web.addAccessRoutes(mux)
+	web.addEndingRoutes(mux)
+	web.addTeamInviteRoutes(mux)
 	web.addAppApiRoutes(mux)
 	web.addPracticeRoutes(mux)
 	web.addAuthRoutes(mux)

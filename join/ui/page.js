@@ -62,7 +62,7 @@ function render() {
         s.station ? "Go on in Galaxia Driver Station on this computer." : letIn ? "Say here that the code is the same." : out ? "Ask again above." : "Somebody at the field says yes once."));
       steps.push(step("later", robot));
     } else {
-      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + ". From then on this computer loses the robot, also while somebody drives from it." : "Until somebody at the field takes it off."));
+      steps.push(step("done", "Let in", s.until ? "Until " + when(s.until) + ". This page says so 15 minutes before, and whoever runs the field can give it longer." : "Until somebody at the field takes it off."));
       if (s.deploy) {
         title = "You can put code on the robot";
         steps.push(step("done", robot, (s.dashboard ? "It answers, and its program is running." : "It answers, but no robot program is running on it yet. Deploy one.")));

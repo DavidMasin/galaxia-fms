@@ -62,16 +62,19 @@ type RobotComputer struct {
 	Host int `yaml:"host,omitempty" json:"host"`
 	// When it ends by itself, as 2027-01-31T18:00:00Z; empty for never.
 	Until string `yaml:"until,omitempty" json:"until"`
-	// It has the driver station app, so it never ends by itself.
+	// It has the driver station app. It has no end when an admin let it in.
 	Station bool `yaml:"station,omitempty" json:"station"`
 	// The adapter it was last here with, and those that were put on the robot's list from here.
 	Mac    string `yaml:"mac,omitempty" json:"mac"`
 	Listed string `yaml:"listed,omitempty" json:"listed"`
+	// Whose own computer it is: the username and name of an account in Galaxia, or "".
+	Owner     string `yaml:"owner,omitempty" json:"owner"`
+	OwnerName string `yaml:"owner_name,omitempty" json:"ownerName"`
 }
 
 func (computer *RobotComputer) over(now time.Time) bool {
-	until, err := time.Parse(time.RFC3339, computer.Until)
-	return err == nil && !now.Before(until)
+	until := computer.untilTime()
+	return !until.IsZero() && !now.Before(until)
 }
 
 // WaitingComputer is one that waits for a yes, after its code was compared with the one on its own screen.
@@ -86,7 +89,7 @@ type WaitingComputer struct {
 	Since time.Time `json:"since"`
 	// Another one waits under the same name.
 	SameName bool `json:"sameName"`
-	// It drives, so it is let in without an end.
+	// It drives, so an admin lets it in without an end.
 	Station bool `json:"station"`
 
 	// The key of its galaxia-join, when that asks too.
@@ -108,6 +111,11 @@ type ComputerAtRobot struct {
 	Station bool    `json:"station"`
 	// How it stands, in words.
 	State string `json:"state"`
+	// Whose own it is, or "".
+	Owner     string `json:"owner"`
+	OwnerName string `json:"ownerName"`
+	// Its time ends soon or is over; see computerends.go.
+	Ending *join.Ending `json:"ending"`
 }
 
 // RobotComputers is all of them.
@@ -130,6 +138,11 @@ type ComputerAnswer struct {
 	Wants []string `json:"wants"`
 	// "tonight", "week", a time, or "" for until it is taken off; see EndTime.
 	Ends string `json:"ends"`
+	// Whose own computer it is, or "".
+	Owner     string `json:"owner"`
+	OwnerName string `json:"ownerName"`
+	// Whoever says yes is no admin, so it has to end some time.
+	Limited bool `json:"limited"`
 	// Whoever asks knows that it takes the robot from a computer that may be driving.
 	Confirm bool `json:"confirm"`
 }
@@ -166,6 +179,8 @@ type joins struct {
 	wait time.Time
 	// The program's sum; see SetJoinProgram.
 	sum string
+	// See computerends.go.
+	ends computerEnds
 }
 
 // SetJoinProgram says what the program that the page gives out sums up to, for people to compare.
@@ -270,6 +285,9 @@ func (controller *Controller) SaysToJoin(signed guard.Signed, address string) (g
 	if until, err := time.Parse(time.RFC3339, known.Until); err == nil {
 		answer.Until = &until
 	}
+	desk.sawEnding(id, known, hello.EndSeen)
+	desk.askedForMore(id, known, hello.More)
+	answer.Ending = desk.ending(id, known, time.Now())
 	return join.SignAnswer(key, hello, answer), nil
 }
 
@@ -485,7 +503,8 @@ func (controller *Controller) RobotComputers() (*RobotComputers, error) {
 	given := map[int]bool{}
 	for id, known := range rules.RobotComputers {
 		given[known.Host] = true
-		computer := ComputerAtRobot{Key: id, Name: known.Name, Station: known.Station}
+		computer := ComputerAtRobot{Key: id, Name: known.Name, Station: known.Station, Owner: known.Owner,
+			OwnerName: known.OwnerName, Ending: desk.ending(id, known, time.Now())}
 		if known.Until != "" {
 			computer.Until = &known.Until
 		}
@@ -577,13 +596,9 @@ func (controller *Controller) AnswerComputer(key string, answer ComputerAnswer) 
 	case !slices.Equal(answer.Given(), waiting.Wants):
 		return "", errors.New("this computer asks for something else than a moment ago: look again")
 	}
-	until := ""
-	if answer.Ends != "" && !waiting.Station {
-		end, err := EndTime(answer.Ends, time.Now())
-		if err != nil {
-			return "", err
-		}
-		until = end.UTC().Format(time.RFC3339)
+	until, err := answer.endOf(&waiting)
+	if err != nil {
+		return "", err
 	}
 	if slices.Contains(waiting.Wants, WantsFieldMode) {
 		if err = controller.LetStationIn(key); err != nil {
@@ -592,18 +607,21 @@ func (controller *Controller) AnswerComputer(key string, answer ComputerAnswer) 
 	}
 	said = waiting.Name + ": let in to " + strings.Join(waiting.Wants, " and ")
 	if slices.Contains(waiting.Wants, WantsRobot) {
-		if err = controller.letComputerIn(waiting.join, until, waiting.Station); err != nil {
+		if err = controller.letComputerIn(waiting, until, answer); err != nil {
 			return "", err
 		}
 		if until != "" {
 			said += " until " + until
 		}
+		if answer.Owner != "" {
+			said += ", as the own computer of " + answer.Owner
+		}
 	}
 	return said, nil
 }
 
-func (controller *Controller) letComputerIn(id, until string, station bool) error {
-	profile, desk := controller.Profile, &controller.joins
+func (controller *Controller) letComputerIn(waiting WaitingComputer, until string, answer ComputerAnswer) error {
+	profile, desk, id := controller.Profile, &controller.joins, waiting.join
 	inUse := controller.robotAddressesInUse()
 	desk.mutex.Lock()
 	defer desk.mutex.Unlock()
@@ -619,7 +637,8 @@ func (controller *Controller) letComputerIn(id, until string, station bool) erro
 	if profile.Network.RobotComputers == nil {
 		profile.Network.RobotComputers = map[string]*RobotComputer{}
 	}
-	profile.Network.RobotComputers[id] = &RobotComputer{Name: seen.hello.Name, Until: until, Station: station}
+	profile.Network.RobotComputers[id] = &RobotComputer{Name: seen.hello.Name, Until: until, Station: waiting.Station,
+		Owner: answer.Owner, OwnerName: answer.OwnerName}
 	networkMutex.Unlock()
 	if _, err := controller.settleComputer(id, seen, inUse); err != nil {
 		return err
@@ -692,25 +711,6 @@ func (controller *Controller) takeOff(id string) error {
 	return controller.Profile.Save()
 }
 
-// endComputers takes off those whose time is over, and reports whether there was any.
-func (profile *Profile) endComputers(now time.Time) bool {
-	networkMutex.Lock()
-	defer networkMutex.Unlock()
-	ended := false
-	for id, known := range profile.Network.RobotComputers {
-		if known == nil || known.over(now) {
-			if known != nil {
-				log.Printf("The time of %s at the robot is over", known.Name)
-			}
-			// It may ask again by itself: nobody said no to it.
-			profile.Network.forget(id, false)
-			delete(profile.Network.RobotComputers, id)
-			ended = true
-		}
-	}
-	return ended
-}
-
 // robotComputerAt says whether the computer with an adapter was let in and is here.
 func (controller *Controller) robotComputerAt(mac string) bool {
 	rules := controller.Profile.NetworkRules()
@@ -759,7 +759,7 @@ func (controller *Controller) watchRobotComputers(ctx context.Context) {
 			return
 		case <-time.After(robotListTick):
 		}
-		if controller.Profile.endComputers(time.Now()) {
+		if controller.endComputers(ctx, time.Now()) {
 			if err := controller.Profile.Save(); err != nil {
 				log.Printf("Could not keep whose time is over: %v", err)
 			}

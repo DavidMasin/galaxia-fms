@@ -23,6 +23,7 @@ type FieldInfo struct {
 	PagesOpen bool
 	// While signing in is needed, what only shows the event is open without it.
 	OpenReading bool
+	OwnLaptops  OwnLaptops // How long somebody's own laptop is remembered at the robot.
 	CreatedAt   time.Time
 	Guide       SetupGuide
 }

@@ -47,6 +47,8 @@ func (computer *Computer) Page() http.Handler {
 		}
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})
 	})
+	mux.HandleFunc("GET /ending.js", file("ending.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("POST /api/end-seen", computer.endSeenHandler)
 	mux.HandleFunc("POST /api/ask", func(w http.ResponseWriter, r *http.Request) {
 		computer.AskAgain()
 		writeJson(w, http.StatusOK, map[string]bool{"ok": true})

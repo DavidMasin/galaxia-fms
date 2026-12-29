@@ -31,9 +31,10 @@ one **Let it in** covers switching the field's mode, the address and the robot's
 | Galaxia, Setup → **Who can reach what**, from any computer or phone | an account that may **let computers in** |
 
 Compare the code with the laptop's own screen. Any computer can ask under any name, and only the code tells them apart. Then choose for
-how long: tonight, a week, or until you take it off. "Tonight" and "a week" end at 5:00 in the morning.
+how long: tonight, a week, or, as an admin, until you take it off. "Tonight" and "a week" end at 5:00 in the morning. On Who can reach what you can
+also say **whose own laptop** it is: then it is remembered as long as the admin chose for everybody's (Setup → Accounts).
 
-Only admins may let computers in. To allow it to one more person, tick **Let computers in to the robot** for them on Who can reach
+Admins and mentors may let computers in. To allow it to one more person, tick **Let computers in to the robot** for them on Who can reach
 what. They also need what they give: reaching the robot and putting code on it, and for a driver station changing the field's mode. A team's account
 never can. While Galaxia has no accounts, it is done on the field computer only.
 
@@ -55,8 +56,9 @@ to stop that.
 
 ## Good to know
 
-- When its time ends, a laptop loses the robot. If somebody drives from it at 5:00, the robot stops. The laptop's page always shows the
-  end. A computer with Galaxia Driver Station has no end.
+- A quarter of an hour before a laptop's time ends, its page and the field say so, and one press at the field gives one more hour. If somebody
+  drives from it then, it keeps the robot until the robot is disabled, and an hour at most
+  ([when a computer's time ends](access.md#when-a-computers-time-ends)). A computer with Galaxia Driver Station that an admin let in has no end.
 - If Galaxia Field is closed, a laptop keeps its address for up to 30 minutes, so that an update of Galaxia Field stops nobody's work.
 - The laptop follows only the field whose code was confirmed on it. At home, at school or on another field it changes nothing.
 - An address on the robot's network that was set by hand is used and left alone. By hand, take a number below 200: the field gives out

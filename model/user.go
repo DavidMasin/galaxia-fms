@@ -26,6 +26,9 @@ type Role string
 
 const (
 	RoleAdmin      Role = "admin"      // Everything.
+	RoleMentor     Role = "mentor"     // Runs an evening of the team, and lets computers in to the robot.
+	RoleProgrammer Role = "programmer" // Works on the robot's code.
+	RoleDriver     Role = "driver"     // Practises driving.
 	RoleOperator   Role = "operator"   // Runs matches, the practice queue and the displays.
 	RoleTechnician Role = "technician" // Field devices, lights and the field's mode.
 	RoleScorer     Role = "scorer"     // Scoring panels and match review edits.
@@ -36,7 +39,8 @@ const (
 
 // Roles lists every role, most powerful first. What each may do is in permission.go.
 var Roles = []Role{
-	RoleAdmin, RoleOperator, RoleTechnician, RoleScorer, RoleReferee, RoleTeam, RoleReadOnly,
+	RoleAdmin, RoleMentor, RoleProgrammer, RoleDriver, RoleOperator, RoleTechnician, RoleScorer, RoleReferee, RoleTeam,
+	RoleReadOnly,
 }
 
 // AdminUsername is the login of the admin password in the event settings. No user may take it.

@@ -130,6 +130,41 @@ func (s *server) robotComputerHandler(w http.ResponseWriter, r *http.Request) {
 	writeJson(w, http.StatusOK, map[string]any{"computers": computers, "said": said})
 }
 
+// extendComputerHandler gives a computer that was let in more hours: {"hours": 1}.
+func (s *server) extendComputerHandler(w http.ResponseWriter, r *http.Request) {
+	var request struct {
+		Hours int `json:"hours"`
+	}
+	if err := readJson(r, &request); err != nil {
+		writeError(w, http.StatusBadRequest, "the request does not read")
+		return
+	}
+	s.changeComputer(w, func() (string, error) {
+		return s.controller.ExtendComputer(r.PathValue("key"), request.Hours)
+	})
+}
+
+// endComputerHandler ends the time of a computer soon, with a warning: Galaxia asks it when its owner's account ends.
+func (s *server) endComputerHandler(w http.ResponseWriter, r *http.Request) {
+	s.changeComputer(w, func() (string, error) { return s.controller.EndComputerSoon(r.PathValue("key")) })
+}
+
+func (s *server) changeComputer(w http.ResponseWriter, change func() (said string, err error)) {
+	s.mutex.Lock()
+	defer s.mutex.Unlock()
+	said, err := change()
+	if err != nil {
+		writeError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	computers, err := s.controller.RobotComputers()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJson(w, http.StatusOK, map[string]any{"computers": computers, "said": said})
+}
+
 func (s *server) registerJoining(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+join.Path, s.joinHelloHandler)
 	mux.HandleFunc("GET "+join.PagePath, s.joinPageHandler)
@@ -137,4 +172,6 @@ func (s *server) registerJoining(mux *http.ServeMux) {
 	look.Handle(mux, "/join/")
 	mux.HandleFunc("GET /api/robot-computers", s.local(s.robotComputersHandler))
 	mux.HandleFunc("POST /api/robot-computers/{key}", s.local(s.robotComputerHandler))
+	mux.HandleFunc("POST /api/robot-computers/{key}/extend", s.local(s.extendComputerHandler))
+	mux.HandleFunc("POST /api/robot-computers/{key}/end-soon", s.local(s.endComputerHandler))
 }

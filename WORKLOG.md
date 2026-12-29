@@ -4193,3 +4193,16 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: Ready roles, remembered laptops, and access that warns before it ends
+
+**Setup → Accounts** has the roles mentor, programmer and driver, each filled in with one press, and makes a sheet of invites from
+a list of names. A programmer's laptop can be let in as their own and is then remembered as long as the admin chose. A quarter of
+an hour before a computer's or an account's time ends, those it concerns are told, and one press gives one more hour. Guides:
+`docs/accounts.md`, `docs/access.md`.
+
+**Decided:** at its end a computer keeps the robot while that is enabled, ten minutes at most after a warning somebody saw and an
+hour at most otherwise, because "enabled" is only the robot's own word. An own laptop asks again every evening until an admin
+chooses longer. A mentor may let computers in for a week at most, and cannot make accounts. A programmer has no `devices`
+permission, which moves parts of the field. Driver practice got a permission of its own, `practice`.
+**Not checked:** a real laptop, robot or field.

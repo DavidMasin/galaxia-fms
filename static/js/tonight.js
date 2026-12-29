@@ -40,7 +40,8 @@ $(function () {
     list("#tonightNotes", evening.notes.map((note) => make("li").append(make("span", "num", clock(note.started)),
       make("a", "", [{good: "Worked", bad: "Did not work"}[note.result], note.title, note.note].filter(Boolean).join(". "))
         .attr("href", "/robot/recordings/" + encodeURIComponent(note.recording)),
-      FilmLinks.place("robot", note.recording, "recording of " + clock(note.started)))), "Nobody wrote any.");
+      FilmLinks.place("robot", note.recording, "recording of " + clock(note.started),
+        {started: note.started}))), "Nobody wrote any.");
     $("#tonightLetInBox").toggleClass("d-none", !evening.letIn);
     list("#tonightLetIn", (evening.letIn || []).map((one) => row(one.at, one.text + ", by " + one.by)),
       "None in Galaxia. Those from before may still have been there.");

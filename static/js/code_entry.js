@@ -74,7 +74,8 @@ const CodeEntry = (function () {
       make("a", "", clock(recording.started) + (recording.title ? " " + recording.title : " recording") +
         ({good: ", worked", bad: ", did not work"}[recording.result] || ""))
         .attr("href", "/robot/recordings/" + encodeURIComponent(recording.id)),
-      FilmLinks.place("robot", recording.id, "recording of " + clock(recording.started)))));
+      FilmLinks.place("robot", recording.id, "recording of " + clock(recording.started),
+        {started: recording.started}))));
     if (entry.recordings.length > mostRecordings) {
       links.append(make("span", "text-secondary", "and " + (entry.recordings.length - mostRecordings) + " older ones"));
     }

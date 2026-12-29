@@ -50,6 +50,7 @@ type Client struct {
 	subscribers []subscriber
 	announced   []func(Topic)
 	nextUid     int
+	heardAt     time.Time
 	err         error
 	done        chan struct{}
 	closeOnce   sync.Once
@@ -147,6 +148,25 @@ func (client *Client) ServerTimeUs() int64 {
 	return nowUs() + client.offsetUs
 }
 
+// LocalTime is the moment by this computer's clock at which the server's clock showed timestampUs.
+func (client *Client) LocalTime(timestampUs int64) time.Time {
+	client.lock.Lock()
+	defer client.lock.Unlock()
+	return time.UnixMicro(timestampUs - client.offsetUs)
+}
+
+// HeardAt is when the server last said anything.
+func (client *Client) HeardAt() time.Time {
+	client.lock.Lock()
+	defer client.lock.Unlock()
+	return client.heardAt
+}
+
+// AskTime asks the server for its time out of turn. The answer shows that it is still there; see HeardAt.
+func (client *Client) AskTime() error {
+	return client.sendValue(-1, 0, typeCodes["int"], nowUs())
+}
+
 func (client *Client) write(kind int, data []byte) error {
 	client.writeLock.Lock()
 	defer client.writeLock.Unlock()
@@ -199,6 +219,9 @@ func (client *Client) read() {
 			client.fail(err)
 			return
 		}
+		client.lock.Lock()
+		client.heardAt = time.Now()
+		client.lock.Unlock()
 		if kind == websocket.TextMessage {
 			var messages []message
 			if err := json.Unmarshal(data, &messages); err != nil {
@@ -301,6 +324,22 @@ func (client *Client) Subscribe(names []string, prefix bool, handle func(Value))
 // robot's network than Subscribe. handle runs on the connection's reading goroutine, so it must not block.
 func (client *Client) SubscribeEvery(names []string, period time.Duration, handle func(Value)) error {
 	return client.subscribe(names, handle, map[string]any{"periodic": period.Seconds()})
+}
+
+// SubscribeAllEvery is SubscribeEvery for every topic whose name starts with prefix, also those that come later.
+func (client *Client) SubscribeAllEvery(prefix string, period time.Duration, handle func(Value)) error {
+	return client.subscribe([]string{prefix}, handle, map[string]any{"prefix": true, "periodic": period.Seconds()})
+}
+
+// Hurry asks for every change of the named topics, for one that another subscription hands on already but slower.
+func (client *Client) Hurry(names []string, period time.Duration) error {
+	client.lock.Lock()
+	client.nextUid++
+	uid := client.nextUid
+	client.lock.Unlock()
+	return client.send("subscribe", map[string]any{
+		"topics": names, "subuid": uid, "options": map[string]any{"all": true, "periodic": period.Seconds()},
+	})
 }
 
 // Browse tells handle which topics the server has whose names start with prefix, now and as they come, without their

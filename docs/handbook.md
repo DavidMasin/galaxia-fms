@@ -307,6 +307,12 @@ In both, only the drivers can stop the robots. Somebody has to be at each Driver
 If a driver station cannot reach its robot, look at **Ready to drive** in Galaxia Driver Station. It says what is missing, and can give
 the computer the address it needs with one press. Disable the robot before you press it.
 
+### Work on the robot's code
+
+Open **Run**, **Robot** in Galaxia FMS while you try new code. It shows the robot's battery, code version, warnings and any value as a
+graph, and it records every time the robot is enabled. Afterwards two recordings can be laid over each other, to see what a change did.
+The page only reads, so the robot is stopped at its Driver Station as always. More is in [The robot page](robot-data.md).
+
 ### Choose which computers reach the robot
 
 Without this, every computer on the field's network can drive your robot in Normal mode. A list on the robot itself can limit that. It
@@ -397,6 +403,7 @@ These open on GitHub, so they need internet.
 [Driver practice](practice.md) ·
 [Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·
+[The robot page and its recordings](robot-data.md) ·
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·

@@ -33,6 +33,7 @@ type ArenaNotifiers struct {
 	PracticeQueueNotifier              *websocket.Notifier
 	RealtimeScoreNotifier              *websocket.Notifier
 	ReloadDisplaysNotifier             *websocket.Notifier
+	RobotNotifier                      *websocket.Notifier
 	ScoreChangeNotifier                *websocket.Notifier
 	ScorePostedNotifier                *websocket.Notifier
 	ScoringStatusNotifier              *websocket.Notifier

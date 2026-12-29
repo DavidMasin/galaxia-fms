@@ -68,7 +68,8 @@ func (arena *Arena) robotMode() (auto, enabled bool) {
 	switch arena.MatchState {
 	case PreMatch, Countdown:
 		phases := arena.Game.Match.Phases
-		return len(phases) > 0 && phases[0].Robots == gamedef.RobotsAuto, false
+		first := arena.firstPhase()
+		return len(phases) > first && phases[first].Robots == gamedef.RobotsAuto, false
 	case InMatch:
 		phase := arena.CurrentPhase()
 		return phase.Robots == gamedef.RobotsAuto, phase.Robots != gamedef.RobotsDisabled
@@ -82,7 +83,7 @@ func (arena *Arena) robotMode() (auto, enabled bool) {
 // length of the first such stretch.
 func (arena *Arena) modeRemainingSec() float64 {
 	phases := arena.Game.Match.Phases
-	index, elapsed := 0, 0.0
+	index, elapsed := arena.firstPhase(), 0.0
 	switch arena.MatchState {
 	case PreMatch, Countdown:
 	case InMatch:
@@ -94,8 +95,8 @@ func (arena *Arena) modeRemainingSec() float64 {
 		return 0
 	}
 	remaining := -elapsed
-	for i := index; i < len(phases) && phases[i].Robots == phases[index].Robots; i++ {
-		remaining += phases[i].Duration
+	for i := index; i <= arena.lastPhase() && phases[i].Robots == phases[index].Robots; i++ {
+		remaining += arena.phaseDuration(i)
 	}
 	return math.Max(0, remaining)
 }
@@ -106,7 +107,7 @@ func (arena *Arena) phaseRemainingSec() float64 {
 	if phase == nil {
 		return 0
 	}
-	return math.Max(0, phase.Duration-arena.PhaseTimeSec())
+	return math.Max(0, arena.phaseDuration(arena.PhaseIndex)-arena.PhaseTimeSec())
 }
 
 // gracePhase returns the phase that input arriving right now may still be credited to: the latest phase before the
@@ -119,7 +120,7 @@ func (arena *Arena) gracePhase() *gamedef.Phase {
 	}
 	phases := arena.Game.Match.Phases
 	matchTimeSec := arena.MatchTimeSec()
-	for i := arena.PhaseIndex - 1; i >= 0; i-- {
+	for i := arena.PhaseIndex - 1; i >= arena.firstPhase(); i-- {
 		if matchTimeSec-arena.phaseStartSec(i+1) >= arena.Game.Match.ScoreGrace {
 			break
 		}
@@ -135,8 +136,8 @@ func (arena *Arena) gracePhase() *gamedef.Phase {
 func (arena *Arena) stretchDurationSec(index int) float64 {
 	phases := arena.Game.Match.Phases
 	duration := 0.0
-	for i := index; i >= 0 && i < len(phases) && phases[i].Robots == phases[index].Robots; i++ {
-		duration += phases[i].Duration
+	for i := index; i >= 0 && i <= arena.lastPhase() && phases[i].Robots == phases[index].Robots; i++ {
+		duration += arena.phaseDuration(i)
 	}
 	return duration
 }
@@ -155,14 +156,14 @@ func (arena *Arena) dsSecondsRemaining() int {
 		if phase := arena.CurrentPhase(); phase != nil && phase.Robots != gamedef.RobotsDisabled {
 			return int(math.Ceil(arena.modeRemainingSec()))
 		}
-		for i := arena.PhaseIndex + 1; i < len(phases); i++ {
+		for i := arena.PhaseIndex + 1; i <= arena.lastPhase(); i++ {
 			if phases[i].Robots != gamedef.RobotsDisabled {
 				return int(math.Ceil(arena.stretchDurationSec(i)))
 			}
 		}
 		return 0
 	}
-	return int(math.Ceil(arena.stretchDurationSec(0)))
+	return int(math.Ceil(arena.stretchDurationSec(arena.firstPhase())))
 }
 
 // clock returns the match clock as the game's live expressions see it.
@@ -170,7 +171,9 @@ func (arena *Arena) clock() scoring.Clock {
 	switch arena.MatchState {
 	case InMatch:
 		if phase := arena.CurrentPhase(); phase != nil {
-			return scoring.ClockAt(arena.Game, phase.ID, arena.PhaseTimeSec())
+			clock := scoring.ClockAt(arena.Game, phase.ID, arena.PhaseTimeSec())
+			arena.stretchClock(&clock)
+			return clock
 		}
 	case PostMatch:
 		return scoring.Clock{
@@ -187,18 +190,21 @@ func (arena *Arena) clock() scoring.Clock {
 	return scoring.Clock{State: "idle", MatchRemaining: arena.Game.Duration()}
 }
 
-// beginMatch starts the clock at the given moment, which is now or a moment ago, and enters the first phase.
+// beginMatch starts the clock at the given moment, which is now or a moment ago, and enters the first phase. Practice of
+// a part of the match starts with the clock where that part begins, so that everything which goes by the match time, the
+// score included, finds the phase it would find in a whole match.
 func (arena *Arena) beginMatch(startTime time.Time) {
-	arena.MatchStartTime = startTime
+	first := arena.firstPhase()
+	arena.MatchStartTime = startTime.Add(-time.Duration(arena.phaseStartSec(first) * float64(time.Second)))
 	arena.LastMatchTimeSec = -1
 	arena.MatchState = InMatch
 	arena.matchAborted = false
 	// lateMs is how long after its moment the match started: the time the arena loop took to get to it.
 	arena.matchStartedLate = time.Since(startTime)
 	lateMs := float64(arena.matchStartedLate.Microseconds()) / 1000
-	arena.Bus.Publish("match.started", map[string]any{"time": arena.MatchStartTime.UTC(), "lateMs": lateMs})
+	arena.Bus.Publish("match.started", map[string]any{"time": startTime.UTC(), "lateMs": lateMs})
 	arena.recordDeviceEvent(device.EventMatchStart)
-	arena.enterPhase(0)
+	arena.enterPhase(first)
 }
 
 // advancePhases moves the match on to wherever the clock says it is: it fires the cues of the current phase that
@@ -211,14 +217,14 @@ func (arena *Arena) advancePhases(matchTimeSec float64) bool {
 		phase := arena.CurrentPhase()
 		phaseTimeSec := matchTimeSec - arena.phaseStartSec(arena.PhaseIndex)
 		arena.fireCues(phase, phaseTimeSec)
-		if phaseTimeSec < phase.Duration {
+		if phaseTimeSec < arena.phaseDuration(arena.PhaseIndex) {
 			break
 		}
 
 		arena.runTriggers(scoring.TriggerEvent{PhaseEnd: phase.ID})
 		arena.recordDeviceEvent("phase." + phase.ID + ".end")
 		changed = true
-		if arena.PhaseIndex+1 < len(arena.Game.Match.Phases) {
+		if arena.PhaseIndex < arena.lastPhase() {
 			arena.enterPhase(arena.PhaseIndex + 1)
 		} else {
 			arena.endMatch(false)
@@ -237,7 +243,8 @@ func (arena *Arena) enterPhase(phaseIndex int) {
 	arena.runTriggers(scoring.TriggerEvent{PhaseStart: phase.ID})
 	arena.Bus.Publish(
 		"match.phase_changed",
-		map[string]any{"phase": phase.ID, "index": phaseIndex, "robots": phase.Robots, "duration": phase.Duration},
+		map[string]any{"phase": phase.ID, "index": phaseIndex, "robots": phase.Robots,
+			"duration": arena.phaseDuration(phaseIndex)},
 	)
 
 	// Companion's "teleop start" button is pressed when the drivers first take control.
@@ -255,15 +262,16 @@ func (arena *Arena) enterPhase(phaseIndex int) {
 // fireCues fires the cues of the given phase whose moment has come and that have not fired yet, earliest first.
 func (arena *Arena) fireCues(phase *gamedef.Phase, phaseTimeSec float64) {
 	var due []*gamedef.Cue
+	duration := arena.phaseDuration(arena.PhaseIndex)
 	for _, cue := range phase.Cues {
-		if !arena.cuesFired[cue] && cue.Offset(phase.Duration) <= phaseTimeSec {
+		if !arena.cuesFired[cue] && cue.Offset(duration) <= phaseTimeSec {
 			due = append(due, cue)
 		}
 	}
 	sort.SliceStable(
 		due,
 		func(i, j int) bool {
-			return due[i].Offset(phase.Duration) < due[j].Offset(phase.Duration)
+			return due[i].Offset(duration) < due[j].Offset(duration)
 		},
 	)
 	for _, cue := range due {
@@ -326,7 +334,8 @@ func (arena *Arena) endMatch(aborted bool) {
 		arena.matchStopTime = time.Now()
 	} else {
 		// The match ended when its time ran out, which is a moment before the arena loop noticed.
-		arena.matchEndTimeSec = arena.Game.Duration()
+		last := arena.lastPhase()
+		arena.matchEndTimeSec = arena.phaseStartSec(last) + arena.phaseDuration(last)
 		arena.matchStopTime = arena.MatchStartTime.Add(time.Duration(arena.matchEndTimeSec * float64(time.Second)))
 	}
 	arena.MatchState = PostMatch
@@ -348,4 +357,5 @@ func (arena *Arena) endMatch(aborted bool) {
 	if arena.rehearsing && !aborted {
 		arena.noteRehearsal()
 	}
+	arena.recordPracticeRun(aborted)
 }

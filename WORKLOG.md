@@ -4119,6 +4119,60 @@ the computer again. Both are in `docs/installing.md`. **Not checked:** opening i
 The first release with the setup programs and signed updates; notes in `docs/releases/v1.2.0.md`. The whole build of
 `release.yml` was run by hand first, without publishing. The Update button offers it only once David has signed it.
 
+## 2026-12-29: Driver practice without a schedule
+
+**Practice** runs a whole match, one part of it or free driving for one team or more, keeps a list of the runs, and starts the next one
+with one press (`field/practice.go`, [docs/practice.md](docs/practice.md)). A run is a test match, so the stops and the checks before a
+start are the same. The first page and the menu go by what the field is used for; what belongs to a tournament is under **Tournament**.
+Galaxia Field has a practice card, Galaxia Driver Station a link.
+
+**Decided:** free driving ends after at most 15 minutes, since a robot must not stay enabled after everybody left. Nothing is loaded
+when Galaxia starts, because that sets up the access point. Other computers start a run on Galaxia's page and not in Galaxia Field,
+where changing the mode is allowed to people who may not run matches.
+**Not checked:** the real field, a robot, Windows.
+## 2026-12-29: A new computer reaches the robot with one yes
+
+A programmer's laptop used to need a hand-made address on the robot's network and a line on the robot's list. Now it gets
+`galaxia-join` from the field app's `/join` page or from the driver station app, shows a code, and somebody lets it in: at the field
+computer, on Who can reach what, or over the API. The guide is `docs/joining.md`.
+
+**Decided:** letting in is a permission of its own, for admins only by default and never for a team or by address; for a week unless
+another end is chosen, and for a driver station without an end; normal mode only; the robot's list is never switched on or off by it; the
+laptop keeps its address for 30 minutes when the field app is closed.
+**Checked** with the real programs on a played network (`cmd/galaxia-join/network_linux_test.go`), and in a browser against the simulated
+field. **Not checked:** a real laptop, the real radios and robot, antivirus programs, Windows' warning for the unsigned file.
+## 2026-12-29: The field's devices work for the programmers
+
+Most evenings are for robot code, not for matches. **Run → Programming** shows the sensors, times the robot with them,
+switches lights by hand and shares the sensors with robot code over NetworkTables (`bench/`, `docs/programming.md`).
+
+**Decided:** nothing there moves a part of the field, and robot code may switch only the lights that a person ticked. A relay, digital or pwm output may drive
+a motor, so it stays off until somebody who sets up devices says that nothing moves on it. The link to the
+robot is off until somebody turns it on, and rests while a match of a tournament is loaded.
+**Checked** with the real program, virtual devices and a robot program on WPILib 2027's own NetworkTables (alpha 6, Linux):
+sensors, counts, lights, stopwatch, the field stop, a match, a robot that restarts, closing Galaxia.
+**Not checked:** a real board, a real robot, Windows.
+## 2026-12-29: A page for the people who program the robot
+
+**Run > Robot** shows what the robot says of itself (battery, code version, warnings, any value as a graph) and records every
+time it is enabled. Two recordings can be laid over each other, and each opens in AdvantageScope. The API `/api/v1/robot`
+serves the page and the iPhone app. The guide is `docs/robot-data.md`.
+
+**Decided:** Galaxia only reads the robot; the reader's connection has no way to publish, and a test fails if anything is
+written. It gives the field computer no address on the robot's network and says instead which one is missing. A scheduled
+match leaves the robots alone. Recording is on by itself, with at most 5 GB, and the oldest without a star go first. Notes,
+marks, pins and limits need the permission to reach the robot; choosing the robot and deleting need the one to put code on it.
+
+**Not checked:** a real robot. It was tried with `tools/pretend-robot`, which speaks NetworkTables 4 as WPILib does. The
+downloaded log was read with WPILib's own log reader, not yet in AdvantageScope itself. The names of the topics come from the
+sources of WPILib, AdvantageKit and DogLog.
+
+**Second round, together with the other work of the day (2026-12-29):** a recording belongs to the practice runs that went on
+in it and says who drove, and it holds the field's sensors, outputs and stopwatches from its first moment. When the robot does
+not answer, the page has the command that gives the field computer an address on the robot's network, and the one that takes it
+off, which has to come before FMS mode. The live stream (`stream/robot.go`) sees with a 2027 robot program too that an FMS is
+attached; it knew only the older name. Tried against pretended robots.
+
 ## 2026-12-29: The programming team's screens in the iPhone app
 
 **More → Programming**: the robot as it says itself, its values with charts, its recordings with a note, marking a moment, who

@@ -109,6 +109,7 @@ func (m *Manager) PrepareForMatch() {
 	defer m.unlock()
 	m.endChecks()
 	m.endManualTests(time.Time{})
+	m.releaseKept()
 }
 
 // observeCheck looks at an input for the check that is going on, if there is one. The caller holds mu.

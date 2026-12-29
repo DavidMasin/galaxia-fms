@@ -66,7 +66,12 @@ var appApiRoutes = []appApiRoute{
 }
 
 func (web *Web) addAppApiRoutes(mux *routeMux) {
-	for _, route := range appApiRoutes {
+	web.addPermittedRoutes(mux, appApiRoutes)
+}
+
+// addPermittedRoutes adds API routes that each take one of the permissions named with them.
+func (web *Web) addPermittedRoutes(mux *routeMux, routes []appApiRoute) {
+	for _, route := range routes {
 		handler, permissions := route.handler(web), route.permissions
 		mux.HandleFunc(route.method+" "+route.path, func(w http.ResponseWriter, r *http.Request) {
 			if web.userMay(w, r, permissions...) {
@@ -89,12 +94,19 @@ func readAppRequest(w http.ResponseWriter, r *http.Request, target any) bool {
 // appLiveHandler streams all there is to know about the match, in the same messages that the pages get. It only
 // tells: what the app wants done, it asks for in a request, which has an answer.
 func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
+	// While the arena's lock is still held.
+	letsIn := web.mayGive(r, web.requestIdentity(r))
 	ws, err := websocket.NewWebsocket(w, r)
 	if err != nil {
 		log.Printf("The app's websocket could not be opened: %v", err)
 		return
 	}
 	defer closeWebsocket(ws)
+	seesRobot := false
+	web.arena.Do(func() { seesRobot = web.seesRobotLive(r) })
+	if seesRobot {
+		go ws.HandleNotifiers(web.arena.RobotNotifier)
+	}
 	go ws.HandleNotifiers(
 		web.arena.GameNotifier,
 		web.arena.AllianceStationDisplayModeNotifier,
@@ -107,10 +119,16 @@ func (web *Web) appLiveHandler(w http.ResponseWriter, r *http.Request) {
 		web.arena.RealtimeScoreNotifier,
 		web.arena.ScorePostedNotifier,
 		web.arena.ScoringStatusNotifier,
+		web.arena.PracticeNotifier,
 	)
 	deviceEvents := web.arena.Bus.Subscribe([]string{"device.fault", "device.fault_cleared"}, 64)
 	defer deviceEvents.Close()
 	go web.sendDeviceFaults(ws, deviceEvents)
+	if letsIn {
+		done := make(chan struct{})
+		defer close(done)
+		go web.sendWaitingComputers(ws, done)
+	}
 
 	for {
 		messageType, _, err := ws.Read()

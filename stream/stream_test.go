@@ -3,6 +3,7 @@ package stream
 import (
 	"bytes"
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"github.com/DavidMasin/galaxia-fms/nt4"
 	"github.com/DavidMasin/galaxia-fms/obs"
@@ -418,6 +419,39 @@ func TestOldValuesOfTheRobotsLogAreNotShown(t *testing.T) {
 	robot.logAt = time.Now().Add(-time.Minute)
 	receive(controlWord, int64(0x20))
 	assert.Equal(t, "number text ", kinds(), "the FMS is gone")
+}
+
+// A robot program of 2027 says in another word that an FMS is attached.
+func TestRobotLogStopsWithTheFmsOf2027(t *testing.T) {
+	for _, topic := range newControlWords {
+		server := nt4.NewServer()
+		listener := httptest.NewServer(server)
+		robot := newRobot()
+		robot.configure(RobotConfig{Address: strings.TrimPrefix(listener.URL, "http://"), Tiles: []Tile{{Topic: "/Robot/Speed"}}})
+		ctx, cancel := context.WithCancel(context.Background())
+		done := make(chan struct{})
+		go func() {
+			robot.run(ctx)
+			close(done)
+		}()
+		problem := func() string {
+			robot.lock.Lock()
+			robot.logAt = time.Now().Add(-time.Minute)
+			robot.lock.Unlock()
+			_, _, problem := robot.readings()
+			return problem
+		}
+		word := func(bits uint64) []byte { return binary.LittleEndian.AppendUint64(nil, bits) }
+		server.Set("/Robot/Speed", "double", "", 4.5)
+		server.Set(topic, "struct:ControlWord", "", word(1<<60|1<<61))
+		assert.Eventually(t, func() bool { return strings.Contains(problem(), "withNtPublish") }, 5*time.Second,
+			10*time.Millisecond, topic)
+		server.Set(topic, "struct:ControlWord", "", word(1<<61))
+		assert.Eventually(t, func() bool { return problem() == "" }, 5*time.Second, 10*time.Millisecond, topic)
+		cancel()
+		<-done
+		listener.Close()
+	}
 }
 
 func TestFmsEventsReachTheBus(t *testing.T) {

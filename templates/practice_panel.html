@@ -1,0 +1,95 @@
+{{/*
+Driver practice, without a schedule: what is practised, the clock, one button that starts and stops, and the runs there
+have been. Drawn by static/js/practice.js on its own page and on the home page of a field that is used for practice.
+Works with the data of web.practicePageData.
+*/}}
+{{define "practicePanel"}}
+<div class="practice" id="practice" data-may-run="{{.MayRun}}" data-may-stop="{{.MayStop}}" data-may-mark="{{.MayMark}}">
+  <section class="card card-body practice-run" aria-label="The run">
+    <div id="practiceClockOnly" class="alert alert-warning mb-0 d-none">
+      <b>This is only a clock.</b> The driver stations are in control: enable and stop the robot on its own Driver
+      Station. Nothing on this page stops it.
+    </div>
+    <div class="practice-now">
+      <div>
+        <h2 id="practiceState" role="status">Connecting&hellip;</h2>
+        <div id="practiceDetail" class="text-secondary"></div>
+      </div>
+      <div id="practiceClock" class="num" aria-label="Time left">&ndash;</div>
+    </div>
+    <ul id="practiceRobots" class="practice-robots"></ul>
+    <div id="practiceWaiting" class="practice-waiting d-none"></div>
+    {{if or .MayRun .MayStop}}
+    <button type="button" id="practiceGo" class="btn btn-primary practice-go" disabled>Start</button>
+    {{else}}
+    <div class="text-secondary">You can watch. Starting a run needs an account that may run matches.</div>
+    {{end}}
+    <div id="practiceMessage" class="text-danger" role="alert"></div>
+    <div class="practice-tools">
+      {{if .MayMark}}
+      <button type="button" id="practiceMark" class="btn btn-secondary" disabled><i class="bi bi-bookmark-plus"></i>
+        Mark this moment</button>
+      <button type="button" id="practiceUnmark" class="btn btn-secondary d-none">Take the last mark back</button>
+      {{end}}
+      <div class="form-check form-switch practice-sounds">
+        <input class="form-check-input" type="checkbox" role="switch" id="practiceSounds">
+        <label class="form-check-label" for="practiceSounds">Match sounds on this device</label>
+      </div>
+    </div>
+  </section>
+
+  <section class="card card-body" aria-label="What is practised">
+    <h2 class="h5">What to practise</h2>
+    <form id="practiceSetup" autocomplete="off">
+      <fieldset {{if not .MayRun}}disabled{{end}}>
+        <div class="practice-fields">
+          <div>
+            <label class="form-label" for="practiceTeam">Team</label>
+            <input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" class="form-control" id="practiceTeam"
+              placeholder="Number">
+          </div>
+          <div>
+            <label class="form-label" for="practiceStation">Station</label>
+            <select class="form-select" id="practiceStation"></select>
+          </div>
+        </div>
+        <label class="form-label" for="practicePart">Part of the match</label>
+        <select class="form-select" id="practicePart"></select>
+        <div id="practiceFree" class="d-none">
+          <label class="form-label" for="practiceMinutes">Ends by itself after</label>
+          <select class="form-select" id="practiceMinutes"></select>
+        </div>
+        <label class="form-label" for="practiceDriver">Driver (optional)</label>
+        <input type="text" class="form-control" id="practiceDriver" maxlength="40" list="practiceDrivers">
+        <datalist id="practiceDrivers"></datalist>
+        <details id="practiceMore">
+          <summary>More robots</summary>
+          <div id="practiceStations" class="practice-stations"></div>
+        </details>
+      </fieldset>
+    </form>
+    <div id="practiceSetupMessage" class="mt-2" role="status"></div>
+  </section>
+
+  <section class="card card-body practice-runs" aria-label="Runs">
+    <div class="practice-runs-head">
+      <h2 class="h5">Runs</h2>
+      <label class="visually-hidden" for="practiceFilter">Driver</label>
+      <select class="form-select" id="practiceFilter"></select>
+    </div>
+    <div id="practiceSummary" class="text-secondary"></div>
+    <table class="table table-stack practice-table">
+      <thead>
+        <tr><th>When</th><th>Driver</th><th>Part</th><th>Ran</th><th>Marks</th><th>Score</th><th>Robot</th><th>Note</th><th></th></tr>
+      </thead>
+      <tbody id="practiceRuns"></tbody>
+    </table>
+    <button type="button" id="practiceOlder" class="btn btn-secondary d-none">Show older runs</button>
+  </section>
+</div>
+{{end}}
+{{define "practiceScripts"}}
+<script src="/static/js/game_view.js"></script>
+<script src="/static/js/practice_recordings.js"></script>
+<script src="/static/js/practice.js"></script>
+{{end}}

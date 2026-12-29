@@ -134,6 +134,9 @@ func (database *Database) DeleteFieldProfile(id int) error {
 	if err = database.DeleteAutomationsOfProfile(profile.Id); err != nil {
 		return err
 	}
+	if err = database.DeleteBenchSet(profile.Id); err != nil {
+		return err
+	}
 	return database.fieldProfileTable.delete(id)
 }
 

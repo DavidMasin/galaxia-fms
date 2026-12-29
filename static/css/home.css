@@ -118,6 +118,56 @@
 .home-next time {
   color: var(--gx-muted);
 }
+.home-heading {
+  margin: var(--gx-s5) 0 0;
+  font-size: 1.0625rem;
+}
+.home-practice {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gx-s4);
+  margin-top: var(--gx-s4);
+  padding: 20px;
+}
+.home-practice h2 {
+  margin: 0;
+}
+.home-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--gx-s5);
+  margin-top: var(--gx-s2);
+}
+.home-more a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.home-use {
+  margin-top: var(--gx-s5);
+  padding-top: var(--gx-s4);
+  border-top: 1px solid var(--gx-line);
+}
+.home-use legend {
+  font-size: 1.0625rem;
+}
+.home-use .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.home-use .btn-check:checked + .btn {
+  background-color: var(--gx-brand-soft);
+  border-color: var(--gx-brand);
+}
+#homeUseMessage {
+  margin-top: var(--gx-s2);
+}
+.home-title + .home-links {
+  margin-top: 0;
+}
 .home-links {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));

@@ -62,6 +62,8 @@ type KnownStation struct {
 // StationHello is what a driver station app says of itself.
 type StationHello struct {
 	Name string `json:"name"`
+	// The key of galaxia-join on the same computer, or "": the two are then let in as one (joining.go).
+	Join string `json:"join,omitempty"`
 }
 
 // StationAnswer is what it gets back. The app only shows it, and does nothing by it but sign with the word.
@@ -112,6 +114,9 @@ type seenStation struct {
 	made, at           time.Time
 	name, address, mac string
 	works              bool
+	// Its computer's galaxia-join, and when somebody refused it.
+	join    string
+	refused time.Time
 }
 
 // word returns the word for the next signatures. It is another one only when the last has some age, so that nobody who
@@ -208,7 +213,8 @@ func (controller *Controller) StationSaysHello(proof *StationProof, hello Statio
 		// It may be an old one that somebody recorded, so nothing is learned from it.
 		return answer, nil
 	}
-	seen.at, seen.address, seen.mac, seen.name = time.Now(), address, mac, guardName(hello.Name)
+	seen.at, seen.address, seen.mac, seen.name, seen.join = time.Now(), address, mac, guardName(hello.Name),
+		hello.Join
 	answer.State = StationAsking
 	if rules.DriverStations[proof.Id] != nil {
 		answer.State = StationIn
@@ -416,6 +422,9 @@ func LoadStationKey() (*StationKey, error) {
 	}
 	return &StationKey{key: ed25519.NewKeyFromSeed(seed)}, nil
 }
+
+// Id is how the field names this key.
+func (key *StationKey) Id() string { return guard.KeyId(key.key.Public().(ed25519.PublicKey)) }
 
 // Sign returns the StationHeader of a request to the field app at an address, or "" while that has not given its word:
 // the request then goes as one from an app of before. A hello is signed without the word, too, to get it.

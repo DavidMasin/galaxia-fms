@@ -1,6 +1,9 @@
 # Running matches with few presses
 
-Everything here is on **Match play** unless it says otherwise. Starting a match is always a press by a person, and
+For your own driver, without teams to call and scores to post, use **Practice** ([Driver practice](practice.md)).
+
+Everything here is on **Match play** unless it says otherwise. It is in the menu itself while the field is used for an event,
+and under **Tournament** otherwise. Starting a match is always a press by a person, and
 **Abort match** never asks anything.
 
 ![Match play right after Commit, same teams again: ready to start](images/running-matches.jpg)

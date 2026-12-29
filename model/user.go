@@ -99,6 +99,9 @@ func CheckEnd(role Role, endsAt time.Time) error {
 func (user *User) Permissions() []Permission {
 	var permissions []Permission
 	for _, permission := range Permissions {
+		if user.Role == RoleTeam && permission.Id == PermLetIn {
+			continue // Also when it was given before the account became a team's.
+		}
 		if (user.Role.Can(permission.Id) || slices.Contains(user.Extra, permission.Id)) &&
 			!(user.Role != RoleAdmin && slices.Contains(user.Withheld, permission.Id)) {
 			permissions = append(permissions, permission.Id)
@@ -123,6 +126,8 @@ func (user *User) SetPermission(permission Permission, allow bool) error {
 		return fmt.Errorf("%q is not a permission", permission)
 	case user.Role == RoleAdmin:
 		return fmt.Errorf("an admin can do everything: choose another role first")
+	case allow && user.Role == RoleTeam && permission == PermLetIn:
+		return fmt.Errorf("a team account cannot let computers in to the robot: choose another role first")
 	}
 	without := func(list []Permission) []Permission {
 		return slices.DeleteFunc(slices.Clone(list), func(other Permission) bool { return other == permission })

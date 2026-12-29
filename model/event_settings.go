@@ -20,6 +20,14 @@ const (
 	CountdownOff   = "off"
 )
 
+// What the field is used for, which decides what is shown first. Nothing is taken away for it. Empty until somebody
+// chooses.
+const (
+	UseProgramming = "programming"
+	UsePractice    = "practice"
+	UseEvent       = "event"
+)
+
 // Where OBS is looked for, and how long a match's recording goes on after the match, unless the settings say
 // otherwise.
 const (
@@ -150,9 +158,14 @@ type EventSettings struct {
 	QueueAutoLoad                    bool               // The practice queue makes and loads the next match itself.
 	QueueAutoTeams                   int                // How many teams it takes for it; 0 is a full match.
 	QueueRejoin                      bool               // Teams go to the back of the queue instead of out of it.
-	StartGateEnabled                 bool               // A start button on the field must be pressed before each match.
-	ObsEnabled                       bool               // The FMS drives OBS Studio through obs-websocket.
-	ObsAddress                       string             // host:port of obs-websocket; never stored empty.
+	FieldUse                         string             // UseProgramming, UsePractice or UseEvent; empty until somebody chooses.
+	PracticeTeams                    map[string]int     // Driver practice: the team at each station.
+	PracticePart                     string             // Which part of a match is practised (see field/practice.go).
+	PracticeDriver                   string
+	PracticeFreeMinutes              int    // How long free driving lasts; 0 is the default.
+	StartGateEnabled                 bool   // A start button on the field must be pressed before each match.
+	ObsEnabled                       bool   // The FMS drives OBS Studio through obs-websocket.
+	ObsAddress                       string // host:port of obs-websocket; never stored empty.
 	ObsPassword                      string
 	ObsRecordMatches                 bool // Each match is recorded to a file named after it.
 	ObsRecordAfterSec                int  // How long a match's recording goes on after it ends.

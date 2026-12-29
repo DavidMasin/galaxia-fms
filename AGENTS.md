@@ -12,7 +12,9 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `games/` | Example game definitions (`<id>/game.yaml`, `<id>/tests.yaml`), embedded in the binary |
 | `bus/` | The internal event bus |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
+| `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
 | `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |
+| `bench/` | The Programming page: devices for robot code without a match, stopwatches, the link to the robot's NetworkTables |
 | `model/` | Stored records (BoltDB) |
 | `tournament/`, `playoff/` | Schedules, rankings, brackets |
 | `partner/`, `network/`, `plc/` | The Blue Alliance, Nexus, access point and switch, PLC |
@@ -26,8 +28,10 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `mock-systemcore/`, `cmd/galaxia-sc-agent/`, `cmd/galaxia-sc-setup/`, `nt4/` | The kit that makes a Raspberry Pi 5 with the SystemCore image a robot controller for this field: setup scripts, the battery voltage program, the program that puts the kit on an SD card or into the image, a small NetworkTables 4 client |
 | `camera/`, `cmd/galaxia-camera/` | Live video from the cameras around the field, collected on one computer, with a picture a second in a folder there. One program for all: it sets itself up in a page, starts with the computer and starts again what stops. It follows the match in the FMS and records it. `camera/page.html` and `camera/static/` are its page, `camera/view.go` what that page asks for |
 | `stream/`, `cmd/galaxia-stream/`, `obs/` | The live stream of the field cameras: sets up and drives OBS, serves the overlays. `obs/` is the OBS client, which the FMS uses too |
+| `robotdata/`, `tools/pretend-robot/` | What the robot says of itself, read over NetworkTables and never written: the Robot page's live values, limits and a recording of every enable ([docs/robot-data.md](docs/robot-data.md)). `tools/pretend-robot` is a robot program to try it with |
 | `field-devices/follow/` | Python on the driver station PC: the field cameras find a person and the robot, and the robot follows, goes where they point, and listens to a few words. `robot/CameraDrive.kt` is the robot's side |
 | `field-devices/kits/`, `cmd/galaxia-device-setup` | Ready-made field devices: the catalog, their one ESP32 firmware, wiring, cases, and the program that loads and tries them. After a change to `firmware/` or `sdk/arduino/src`, run `firmware/build.py` |
+| `join/`, `cmd/galaxia-join/` | Brings a let-in computer to the robot's network, and nothing else ([docs/joining.md](docs/joining.md)) |
 | `guard/`, `cmd/galaxia-guard/` | Keeps other computers of the field out of the computer it runs on, as the field app's list says ([docs/computers.md](docs/computers.md)) |
 | `field-devices/` | Ready-to-run ESP32 and Raspberry Pi devices (button, counter, light) with setup instructions |
 | `app/` | The iPhone and iPad app (Expo, React Native), see `docs/app.md`. `app/modules/field-link` is its native HTTPS to the field. Its words are in `app/src/strings.ts`; run `tsc`, `eslint` and `jest` there |

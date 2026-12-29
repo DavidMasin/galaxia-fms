@@ -46,6 +46,9 @@ An admin can add single permissions to one account, or take single ones of its r
 ([access.md](access.md)). `model/permission.go` is the list that decides. The internet, the shared folder and the field's
 computers are decided for each device instead.
 
+**Let computers in to the robot** is an admin's only, until you tick it for somebody. A team's account cannot have it. See
+[A new computer to the robot](joining.md).
+
 A phone on Wi-Fi is never the only emergency stop: keep a wired button or the driver stations' own stop at hand.
 
 ## Finding the field

@@ -60,6 +60,16 @@ type robotListState struct {
 // robotAccess, which does it. What it learns is kept for the pages.
 func (controller *Controller) RobotAccess(ctx context.Context, request RobotAccessRequest) (*RobotAccessView, error) {
 	before := controller.Profile.RobotLoginSettings()
+	removed := ""
+	controller.mutex.Lock()
+	if view := controller.robotList.view; view != nil && request.Action == "remove" && !request.own {
+		for _, device := range view.Devices {
+			if device.Name == request.Name {
+				removed = device.Mac
+			}
+		}
+	}
+	controller.mutex.Unlock()
 	view, err := controller.robotAccess(ctx, request)
 	controller.mutex.Lock()
 	switch {
@@ -74,6 +84,10 @@ func (controller *Controller) RobotAccess(ctx context.Context, request RobotAcce
 		controller.robotList.at = time.Time{}
 	}
 	controller.mutex.Unlock()
+	if err == nil {
+		controller.noteRobotList(view)
+		controller.takenOffByHand(removed)
+	}
 	if controller.RobotLoginChanged != nil && controller.Profile.RobotLoginSettings() != before {
 		controller.RobotLoginChanged()
 	}

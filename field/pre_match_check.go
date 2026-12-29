@@ -140,7 +140,7 @@ func linked(ok bool) string {
 
 // preMatchCheckConditions are the start conditions the check adds when it is required: one per failing station.
 func (arena *Arena) preMatchCheckConditions() []string {
-	if !arena.EventSettings.PreMatchCheckRequired {
+	if !arena.EventSettings.PreMatchCheckRequired || arena.practiceWithoutRobots() {
 		return nil
 	}
 	var conditions []string

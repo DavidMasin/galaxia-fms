@@ -26,6 +26,9 @@ type Fms struct {
 	Client *http.Client
 }
 
+// ErrNotInThisGalaxia says that the Galaxia that runs is older than what it was asked for.
+var ErrNotInThisGalaxia = errors.New("this version of Galaxia FMS does not have this")
+
 func NewFms(settings FmsSettings) *Fms {
 	return &Fms{Url: strings.TrimRight(settings.Url, "/"), Token: settings.Token,
 		Client: &http.Client{Timeout: 8 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -77,6 +80,9 @@ func (fms *Fms) request(ctx context.Context, method, path string, body any, resu
 	if response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden ||
 		response.StatusCode/100 == 3 && strings.Contains(response.Header.Get("Location"), "/login") {
 		return fms.loginError()
+	}
+	if response.StatusCode == http.StatusNotFound && strings.HasPrefix(path, "/api/v1/practice") {
+		return ErrNotInThisGalaxia
 	}
 	if response.StatusCode/100 != 2 {
 		var problem struct {
@@ -385,4 +391,35 @@ func (fms *Fms) Version(ctx context.Context) string {
 		return ""
 	}
 	return field.Version
+}
+
+// Practice is what the field app shows of driver practice in Galaxia (see Practice in docs/openapi.yaml).
+type Practice struct {
+	State        string         `json:"state"`
+	OnField      string         `json:"onField"`
+	RobotsHeld   bool           `json:"robotsHeld"`
+	Teams        map[string]int `json:"teams"`
+	Part         string         `json:"part"`
+	Driver       string         `json:"driver"`
+	WaitingFor   []string       `json:"waitingFor"`
+	RemainingSec float64        `json:"remainingSec"`
+	Parts        []PracticePart `json:"parts"`
+}
+
+type PracticePart struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+func (fms *Fms) Practice(ctx context.Context) (*Practice, error) {
+	var practice Practice
+	err := fms.request(ctx, http.MethodGet, "/api/v1/practice", nil, &practice)
+	return &practice, err
+}
+
+// PracticePress starts or stops a run, or makes the next one ready: command is start, stop or next.
+func (fms *Fms) PracticePress(ctx context.Context, command string) (*Practice, error) {
+	var practice Practice
+	err := fms.request(ctx, http.MethodPost, "/api/v1/practice/"+command, nil, &practice)
+	return &practice, err
 }

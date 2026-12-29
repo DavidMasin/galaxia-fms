@@ -20,6 +20,9 @@ game manual alone, as on a kickoff day; what that took is in
 [docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
 [docs/game-definition.md](docs/game-definition.md) explains how to write your own.
 
+**Practice** is the page for a driver of your own: a whole match, one part of it or free driving, without a schedule
+([docs/practice.md](docs/practice.md)).
+
 **[The handbook](docs/handbook.md)** goes from installing to an evening of matches and closing up, in simple words with
 pictures. In the FMS it is under **Handbook**, also without internet.
 
@@ -31,7 +34,10 @@ Field electronics are plug-and-play:
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
+- [docs/robot-data.md](docs/robot-data.md): the Robot page for a programming team: live values, graphs, and a recording of
+  every time the robot is enabled.
 - [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
+- [docs/programming.md](docs/programming.md) lets the field's sensors and lights work for people who write robot code.
 - [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
   [docs/devices.md](docs/devices.md) is the full reference.
 
@@ -155,6 +161,7 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
   ([docs/access.md](docs/access.md)).
   `galaxia-guard` keeps other computers out of the one it is put on, as the map says ([docs/computers.md](docs/computers.md)).
+  A programmer's laptop reaches the robot with `galaxia-join`, once somebody let it in ([docs/joining.md](docs/joining.md)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.

@@ -87,8 +87,8 @@ func TestAnEnableIsRecordedFromTheStart(t *testing.T) {
 	bench.clock.add(200 * time.Millisecond)
 	bench.askRobot()
 	film := bench.newest()
-	assert.WithinDuration(t, began, film.Started, 5*time.Millisecond, "when it was enabled, and not when this heard of it")
-	assert.Equal(t, []Mark{{At: 0, Kind: "phase", Text: "Driving"}}, film.Marks)
+	assert.WithinDuration(t, began, film.Started.Add(recordBefore), 5*time.Millisecond, "when it was enabled, and not when this heard of it")
+	assert.Equal(t, []Mark{{At: 3, Kind: "phase", Text: "Driving"}}, film.Marks)
 
 	// Enabled for 1.1 seconds, which looks like half a second when asked now and then.
 	bench.clock.add(400 * time.Millisecond)
@@ -101,7 +101,7 @@ func TestAnEnableIsRecordedFromTheStart(t *testing.T) {
 	bench.askRobot()
 	assert.False(t, bench.recorder.Recording())
 	require.Len(t, bench.recorder.List().Recordings, 1)
-	assert.Equal(t, 1.1, bench.newest().Marks[1].At)
+	assert.Equal(t, 4.1, bench.newest().Marks[1].At)
 	assert.Empty(t, bench.recorder.List().Missed)
 }
 
@@ -147,7 +147,7 @@ func TestTheFmsIsGoneForAWhile(t *testing.T) {
 	bench.clock.add(20 * time.Second)
 	bench.fms.robot.status = 0
 	bench.askRobot()
-	assert.WithinDuration(t, began, bench.newest().Started, 5*time.Millisecond)
+	assert.WithinDuration(t, began, bench.newest().Started.Add(recordBefore), 5*time.Millisecond)
 	bench.robot(false)
 	bench.askRobot()
 	bench.clock.add(recordAfterEnable + time.Second)
@@ -176,7 +176,7 @@ func TestTheFmsIsGoneForAWhile(t *testing.T) {
 	bench.askRobot()
 	list := bench.recorder.List()
 	require.Len(t, list.Recordings, 3)
-	assert.WithinDuration(t, recent, list.Recordings[0].Started, 5*time.Millisecond)
+	assert.WithinDuration(t, recent, list.Recordings[0].Started.Add(recordBefore), 5*time.Millisecond)
 	assert.Len(t, list.Recordings[0].Marks, 2)
 	require.Len(t, list.Missed, 1)
 	assert.WithinDuration(t, long, list.Missed[0].Started, 5*time.Millisecond)
@@ -196,8 +196,8 @@ func TestTheProgramIsEndedInAnEnable(t *testing.T) {
 	next, err := NewRecorder(folder, 0)
 	require.NoError(t, err)
 	t.Cleanup(next.Close)
-	next.now = bench.clock.now
 	next.finishing.Wait()
+	next.now = bench.clock.now
 	told := make(chan Recording, 5)
 	next.OnFinished(func(recording Recording) { told <- recording })
 	first := <-told
@@ -214,7 +214,7 @@ func TestTheProgramIsEndedInAnEnable(t *testing.T) {
 	assert.Equal(t, "Robot enabled, part 2", list.Recordings[0].Match)
 	assert.Equal(t, first.Id, list.Recordings[0].Follows)
 	assert.Equal(t, list.Recordings[0].Id, list.Recordings[1].GoesOnIn)
-	assert.WithinDuration(t, bench.clock.now(), list.Recordings[0].Started, time.Second, "not over the film before it")
+	assert.WithinDuration(t, bench.clock.now(), list.Recordings[0].Started.Add(recordBefore), time.Second, "not over the film before it")
 	assert.Empty(t, list.Missed)
 }
 
@@ -229,6 +229,21 @@ func TestWhyThereIsNoFilm(t *testing.T) {
 	bench.askRobot()
 	require.Len(t, bench.recorder.List().Missed, 1)
 	assert.Equal(t, whyNotRunning, bench.recorder.List().Missed[0].Why)
+
+	// And a moment before it ran, when the cameras were not there yet either.
+	soon := newEnableBench(t)
+	delete(soon.recorder.tapes, "pi")
+	soon.robot(true)
+	soon.clock.add(2 * time.Second)
+	soon.robot(false)
+	soon.clock.add(4 * time.Second)
+	soon.saved()
+	soon.camera = plugIn(t, soon.recorder, soon.clock, "pi")
+	soon.camera.send(10)
+	soon.askRobot()
+	require.Len(t, soon.recorder.List().Missed, 1)
+	assert.Equal(t, whyNotRunning, soon.recorder.List().Missed[0].Why)
+	assert.Empty(t, soon.recorder.List().Recordings)
 
 	// The disk is full.
 	bench.recorder.freeSpace = func(string) (uint64, error) { return 1 << 30, nil }

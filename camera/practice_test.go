@@ -82,7 +82,7 @@ func TestPracticeIsRecorded(t *testing.T) {
 		marks = append(marks, mark.Text)
 	}
 	assert.Equal(t, []string{"One", "Two", "Paused", "End"}, marks)
-	assert.InDelta(t, -0.2, recordings[0].Marks[0].At, 0.02)
+	assert.InDelta(t, 3-0.2, recordings[0].Marks[0].At, 0.02)
 
 	// Started by mistake: not kept. Begun again in the middle: two recordings.
 	at(true, 1)

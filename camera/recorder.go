@@ -86,7 +86,7 @@ type Recording struct {
 	Kind      string             `json:"kind"`
 	Match     string             `json:"match"` // Its name, for people; a hand recording has one too.
 	MatchId   int                `json:"match_id,omitempty"`
-	Started   time.Time          `json:"started"`
+	Started   time.Time          `json:"started"` // Where its films begin: 3 seconds before what it is of.
 	Seconds   float64            `json:"seconds"`
 	GoingOn   bool               `json:"going_on"` // Still recording, or still being finished.
 	Alliances []RecordedAlliance `json:"alliances"`
@@ -536,7 +536,9 @@ func (recorder *Recorder) startFrom(kind, name string, started time.Time) (*sess
 	if err != nil {
 		return nil, err
 	}
+	// Its time counts from its first pictures, so that whoever plays it from 0 sees how it came to it.
 	since := started.Add(-recordBefore)
+	session.Started = since
 	// So much at once must not look like a disk that is too slow.
 	for left := recorder.now().Sub(since); left > 2*recordBefore && recorder.taped(since) > mostWaiting/2; left /= 2 {
 		since = since.Add(left / 2)

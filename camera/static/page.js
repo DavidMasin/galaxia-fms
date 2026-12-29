@@ -1,5 +1,5 @@
 // The cameras' page: the wall of cameras, looking back, the map, the follow program and what the FMS and the stream say.
-import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/static/common.js";
+import { $, ask, clock, getJSON, kept, leaveDriverStationKeys, make, notice, repeat, send } from "/static/common.js";
 import { advise } from "/static/aim.js";
 import { FieldMap } from "/static/map.js";
 import { Player } from "/static/player.js";
@@ -955,6 +955,7 @@ $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
   ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["F", "Full screen"],
 ].flatMap(([key, what]) => [make("dt", {}, key), make("dd", {}, what)]))], { yes: "Close", only: true });
 
+leaveDriverStationKeys(document);
 for (const button of $("views").children) button.onclick = () => show(button.dataset.view);
 new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
 document.addEventListener("visibilitychange", play);

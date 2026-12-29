@@ -114,3 +114,15 @@ export function ask(title, children, { yes = "Save", danger = false, check = () 
     };
   });
 }
+
+// The Driver Station hears the space bar and Enter from every window. So on a page that people use while they drive, they
+// press no button, also not the one that was clicked last; they only write in a field.
+export function leaveDriverStationKeys(page) {
+  const leave = event => {
+    if (event.key !== " " && event.key !== "Enter") return;
+    const [target] = event.composedPath();
+    const writes = target.matches?.("textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=submit], [type=file])");
+    if (!writes) event.preventDefault();
+  };
+  for (const kind of ["keydown", "keyup"]) page.addEventListener(kind, leave, true);
+}

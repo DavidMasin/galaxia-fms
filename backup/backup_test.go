@@ -73,6 +73,8 @@ func makeField(t *testing.T) *model.Database {
 	require.Nil(t, db.SaveLightingScenes(&model.LightingScenes{GameId: "ball-count", ProfileId: gym.Id,
 		Cells: map[string]map[string]model.LightingLook{"idle": {"strip": {P: "solid", C: []string{"#00ff00"}}}}}))
 
+	require.Nil(t, db.SaveBenchSet(&model.BenchSet{ProfileId: gym.Id, RobotLink: true, RobotOutputs: []string{"goal/lamp"}}))
+
 	settings, err := db.GetEventSettings()
 	require.Nil(t, err)
 	settings.Name, settings.FieldProfile, settings.GameParams = "Winter", "school gym", map[string]float64{"bonus": 3}
@@ -153,6 +155,8 @@ func TestMoveWithPasswords(t *testing.T) {
 	assert.Nil(t, set, "bindings that do not read are left out")
 	automations, _ := db.GetAutomationSet("", gym.Id)
 	assert.Equal(t, "paused: true\n", automations.Yaml)
+	bench, _ := db.GetBenchSet(gym.Id)
+	assert.Equal(t, []string{"goal/lamp"}, bench.RobotOutputs)
 	fixtures, _ := db.GetLightingFixtures(gym.Id)
 	require.Len(t, fixtures, 1)
 	assert.Equal(t, 0.5, fixtures[0].Brightness)

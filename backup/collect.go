@@ -207,6 +207,17 @@ func collectBehaviour(db *model.Database, active string) (*Behaviour, error) {
 			behaviour.Automations = append(behaviour.Automations, Set{Game: set.GameId, Profile: name, Yaml: set.Yaml})
 		}
 	}
+	benches, err := db.GetAllBenchSets()
+	if err != nil {
+		return nil, err
+	}
+	for _, set := range benches {
+		if name, ok := names[set.ProfileId]; ok {
+			behaviour.Benches = append(behaviour.Benches, Bench{
+				Profile: name, RobotLink: set.RobotLink, RobotOutputs: set.RobotOutputs, Stopwatches: set.Stopwatches,
+			})
+		}
+	}
 	return behaviour, nil
 }
 

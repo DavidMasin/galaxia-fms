@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -57,7 +58,7 @@ func TestApiRoutesMatchTheDescription(t *testing.T) {
 		registered[method+" "+path] = true
 	}
 	assert.Greater(t, len(registered), len(apiRoutes))
-	for _, route := range append(automationApiRoutes, apiRoutes...) {
+	for _, route := range slices.Concat(automationApiRoutes, benchApiRoutes, apiRoutes) {
 		assert.True(t, registered[route.method+" "+route.path], route.path)
 	}
 	var missing, extra []string

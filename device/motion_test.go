@@ -282,3 +282,49 @@ outputs:
 	beam.Disconnect()
 	assert.Equal(t, 0.0, lit(), "an offline device's input reads 0")
 }
+
+// What a person at the Programming page or robot code keeps an output at: over what drives it, never a moving part,
+// and gone when a match is about to start.
+func TestKeptOutputs(t *testing.T) {
+	h := newHarness(t)
+	lamp := h.connect("lamp", output("strip", TypeLEDStrip), output("horn", TypeSound), digital("button"), motor("open"))
+	h.bind(`
+outputs:
+  - { id: strip, device: lamp, channel: strip, look: { p: solid, c: ["#0000ff"] } }
+`)
+	strip := ChannelRef{Device: "lamp", Channel: "strip"}
+	solid := func(colour string) *Command { return &Command{P: PatternSolid, C: []string{colour}} }
+	h.tick(50*time.Millisecond, "")
+	require.Nil(t, h.m.KeepOutput(strip, solid("#ffffff")))
+	h.tick(time.Hour, "")
+	assert.Equal(t, []string{"#ffffff"}, lamp.Output("strip").C)
+	require.Nil(t, h.m.BorrowOutput(strip, solid("#ff0000")))
+	assert.Equal(t, []string{"#ff0000"}, lamp.Output("strip").C, "an automation shows its signal over it")
+	h.m.ReturnOutput(strip)
+	assert.Equal(t, []string{"#ffffff"}, lamp.Output("strip").C)
+
+	h.m.SetOutputsOff(true)
+	assert.Nil(t, lamp.Output("strip"), "every output off means this one too")
+	before := len(lamp.History())
+	require.Nil(t, h.m.KeepOutput(ChannelRef{Device: "lamp", Channel: "horn"}, &Command{Play: "buzzer"}))
+	assert.Equal(t, before, len(lamp.History()))
+	h.m.SetOutputsOff(false)
+	assert.Equal(t, []string{"#ffffff"}, lamp.Output("strip").C)
+
+	h.m.PrepareForMatch()
+	assert.Equal(t, []string{"#0000ff"}, lamp.Output("strip").C)
+	h.tick(50*time.Millisecond, "teleop")
+	assert.ErrorIs(t, h.m.KeepOutput(strip, solid("#ffffff")), errMatchRunning)
+	h.tick(50*time.Millisecond, "")
+	assert.Equal(t, []string{"#0000ff"}, lamp.Output("strip").C)
+
+	require.Nil(t, h.m.AllowMotion())
+	for channel, command := range map[string]*Command{
+		"open": {V: number(1)}, "button": {V: number(1)}, "nothing": {V: number(1)}, "strip": {Text: new(string)},
+	} {
+		assert.Error(t, h.m.KeepOutput(ChannelRef{Device: "lamp", Channel: channel}, command), channel)
+	}
+	assert.Error(t, h.m.KeepOutput(ChannelRef{Device: PlcDeviceID, Channel: "x"}, &Command{V: number(1)}))
+	assert.Error(t, h.m.KeepOutput(ChannelRef{Device: "nobody", Channel: "x"}, &Command{V: number(1)}))
+	assert.Zero(t, level(lamp, "open"))
+}

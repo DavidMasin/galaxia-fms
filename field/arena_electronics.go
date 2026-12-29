@@ -5,6 +5,7 @@
 package field
 
 import (
+	"errors"
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/lighting"
@@ -268,7 +269,7 @@ func (arena *Arena) PlanDeviceReplacement(oldID, newID string) ([]device.Channel
 	return arena.Devices.PlanReplacement(oldID, newID, used)
 }
 
-// channelsInUse returns the channels of a device that the lighting and the automations use; the bindings are the device
+// channelsInUse returns the channels of a device that the lighting, the automations and the Programming page use; the bindings are the device
 // manager's own.
 func (arena *Arena) channelsInUse(deviceID string) ([]string, error) {
 	used, err := arena.Lighting.ChannelsOf(deviceID)
@@ -276,7 +277,9 @@ func (arena *Arena) channelsInUse(deviceID string) ([]string, error) {
 		return nil, err
 	}
 	moved, err := arena.Automation.ChannelsOf(deviceID)
-	for _, channel := range moved {
+	benched, benchErr := arena.Bench.ChannelsOf(deviceID)
+	err = errors.Join(err, benchErr)
+	for _, channel := range append(moved, benched...) {
 		if !slices.Contains(used, channel) {
 			used = append(used, channel)
 		}
@@ -312,6 +315,9 @@ func (arena *Arena) ReplaceDevice(oldID, newID string, channels map[string]strin
 		return err
 	}
 	if err = arena.Automation.MoveDevice(arena.Game, oldID, newID, to); err != nil {
+		return err
+	}
+	if err = arena.Bench.MoveDevice(oldID, newID, to); err != nil {
 		return err
 	}
 	if virtual := arena.DeviceVirtual.Device(oldID); virtual != nil {

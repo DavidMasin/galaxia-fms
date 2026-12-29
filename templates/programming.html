@@ -1,0 +1,92 @@
+{{/*
+The Programming page: the field's devices at work for the people who write robot code, with no match needed. It moves
+nothing and stops nothing.
+*/}}
+{{define "title"}}Programming{{end}}
+{{define "body"}}
+<link href="/static/css/programming.css" rel="stylesheet">
+<div class="programming" id="programming">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+    <h3 class="mb-0 me-auto">Programming</h3>
+    <a class="btn btn-secondary" href="/field_control">Move a part of the field</a>
+  </div>
+  <p class="text-secondary">The field's sensors and lights while you work on the robot. No match is needed.
+    <strong>Nothing here stops a robot.</strong> The driver's Driver Station does.</p>
+  <div id="messages"></div>
+  <div id="feedStatus" class="alert alert-danger py-2 d-none">No connection to the FMS. What you see is old.</div>
+  <div id="alerts"></div>
+
+  <section class="card card-body mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <h5 class="mb-0 me-auto">The robot</h5>
+      <span id="robotState" class="badge text-bg-secondary" role="status">Not known</span>
+      <button type="button" class="btn btn-secondary may-change" id="robotLink"></button>
+    </div>
+    <p class="mb-0 mt-2" id="robotText"></p>
+    <div id="robotRefused" class="mt-2"></div>
+    <details class="mt-2">
+      <summary>How robot code uses it</summary>
+      <p class="mt-2 mb-1">Every sensor is a value on the robot's NetworkTables, so AdvantageScope and the robot's log have
+        it too. Names are written under each sensor and output below.</p>
+      <pre class="mb-2"><code id="codeExample"></code></pre>
+      <p class="mb-0 text-secondary">Ready classes in Kotlin and Java are in the folder field-devices/robot of
+        Galaxia.</p>
+    </details>
+  </section>
+
+  <section class="card card-body mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="mb-0 me-auto">Sensors</h5>
+      <button type="button" class="btn btn-secondary may-change" id="zero">Set the counts to zero</button>
+    </div>
+    <div id="sensors" class="bench-grid"></div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+      <h5 class="mb-0 me-auto">Stopwatches</h5>
+      <button type="button" class="btn btn-secondary may-change" id="addStopwatch">Add a stopwatch</button>
+    </div>
+    <div id="stopwatches" class="bench-grid"></div>
+  </section>
+
+  <section class="card card-body mb-3">
+    <h5>Lamps, lights and sounds</h5>
+    <p class="text-secondary mb-2">What you switch here stays for half an hour at most. It goes back when you close this
+      page, or when a match is about to start.</p>
+    <div id="outputs" class="bench-grid"></div>
+  </section>
+</div>
+
+<div class="modal" id="stopwatchModal" tabindex="-1" aria-labelledby="stopwatchTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form class="modal-content" id="stopwatchForm">
+      <div class="modal-header">
+        <h5 class="modal-title" id="stopwatchTitle"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="stopwatchError" class="alert alert-danger py-2 d-none"></div>
+        <label class="form-label" for="stopwatchName">Name</label>
+        <input class="form-control mb-3" id="stopwatchName" maxlength="60" required placeholder="Start to goal">
+        <label class="form-label" for="stopwatchStart">Starts when</label>
+        <select class="form-select mb-3" id="stopwatchStart" required></select>
+        <label class="form-label" for="stopwatchStop">Stops when</label>
+        <select class="form-select mb-3" id="stopwatchStop" required></select>
+        <div class="form-text mb-3">Choose the same twice to time laps.</div>
+        <label class="form-label" for="stopwatchLongest">Leave out runs longer than (seconds)</label>
+        <input class="form-control" id="stopwatchLongest" type="number" min="0.1" max="3600" step="any" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-danger me-auto" id="stopwatchDelete">Remove it</button>
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+{{end}}
+{{define "script"}}
+<script src="/static/js/setup_devices.js"></script>
+<script src="/static/js/programming.js"></script>
+{{end}}

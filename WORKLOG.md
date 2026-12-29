@@ -4511,3 +4511,17 @@ redirect. The pretend Cloud checks requests with DogLog's own OpenAPI file and n
 shows. Where that file is silent, it does what DogLog's public server code was seen to do (commit 5ab1aaa); nothing was copied.
 
 **Not tried:** DogLog's real Cloud, with any key.
+
+## 2026-12-29: What a recording is called in DogLog Studio
+
+Thread "Name and describe runs in DogLog" of the round of logs with video. New package `doglog/runs`: the key, the details, the
+paths and the camera names of a run, and which changes DogLog's Cloud needs when a recording changes. It sends nothing itself.
+
+**Decided:** an enable has no match, only the event "Enable", because Studio then lists it by its time, and because a match that
+begins with P, Q or E is filed as one of a tournament. A practice run is `RUN12`. All films of one camera have one camera name,
+and each log has a file name of its own, since Studio finds a log's run by that name. No typed name of a recording, part, driver
+or note is sent; a camera's name is, and `Options.CameraNames` can replace it. What a person changed in Studio is not
+overwritten. A file goes out of the storage before Cloud forgets it, or Studio would register it again.
+
+**Checked** against a stand-in for DogLog's server, and with the real client against `tools/pretend-doglog` (pull request 239).
+**Not checked:** the real Cloud and Studio.

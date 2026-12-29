@@ -8,6 +8,13 @@ export function timeOfDay(iso: string | null | undefined): string {
   return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
 }
 
+// The time alone for today, and the day before it otherwise.
+export function dayAndTime(iso: string | null | undefined, now = new Date()): string {
+  const time = timeOfDay(iso);
+  const date = new Date(iso ?? 0);
+  return time === '' || date.toDateString() === now.toDateString() ? time : `${date.getDate()}.${date.getMonth() + 1}. ${time}`;
+}
+
 export function ago(iso: string | null | undefined, now = Date.now()): string {
   const time = iso ? new Date(iso).getTime() : NaN;
   if (Number.isNaN(time) || time < 946684800000) {

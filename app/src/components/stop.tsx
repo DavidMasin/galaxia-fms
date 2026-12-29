@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { allianceOfStation } from '@/lib/scoring';
 import { may, stoppableStations } from '@/lib/permissions';
-import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult } from '@/lib/stop';
+import { sendStop, sheetTakesPresses, stopTimeoutMs, type StopKind, type StopResult, withPractice } from '@/lib/stop';
 import { matchState } from '@/lib/clock';
 import { useClient, useLive, useOnline, useSession } from '@/store/session';
 import { useStopSheet } from '@/store/stop';
@@ -36,10 +36,13 @@ export function StopBar() {
   const { live, permissions } = useSession();
   const { online } = useOnline();
   const status = useLive('arenaStatus');
+  const practice = useLive('practice');
   if (live === null || !(may(permissions, 'stop') || may(permissions, 'stop_own'))) {
     return null;
   }
-  const text = !online ? t.stop.barLost : status?.DriverStationsInControl ? t.stop.barDriverStations : null;
+  // In the field's normal mode too no stop of Galaxia reaches a robot; only the practice says that.
+  // Until the field has told how it stands, the bar must not look as if it could stop anything.
+  const text = !online || status === undefined ? t.stop.barLost : status?.DriverStationsInControl || practice?.robotsHeld === false ? t.stop.barDriverStations : null;
   return (
     <Pressable
       testID="stop.bar" accessibilityRole="button" accessibilityLabel={`${t.stop.bar}. ${text ?? t.stop.barHint}`}
@@ -73,6 +76,8 @@ function OpenSheet() {
   const game = useLive('game');
   const time = useLive('matchTime');
   const status = useLive('arenaStatus');
+  const held = useRef<boolean | undefined>(undefined);
+  held.current = useLive('practice')?.robotsHeld;
   const { online } = useOnline();
   const { whole, stations, teams } = useStopRights();
   const [chosen, setKind] = useState<'estop' | 'astop'>('estop');
@@ -105,7 +110,9 @@ function OpenSheet() {
     const mine = ++turn.current;
     haptics.heavy();
     setShown({ target: what, kind: how, result: null, again });
-    const result = await sendStop(how, (timeoutMs) => client.stop(what, how, timeoutMs));
+    const result = await sendStop(how, async (timeoutMs) => (
+      withPractice(await client.stop(what, how, timeoutMs), held.current)
+    ));
     if (mine === turn.current) {
       const good = isGood(result);
       if (good === again) {
@@ -263,6 +270,8 @@ function SheetHead({ shown }: { shown: Shown }) {
 function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; onAgain: () => void; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   const { result } = shown;
+  // Neither this app nor the field's own button reaches a robot then, and trying again changes nothing.
+  const elsewhere = result?.outcome === 'driver_stations';
   const why = result === null ? t.stop.sending : result.outcome === 'refused' ? result.reason
     : result.outcome === 'driver_stations' ? t.stop.whyDriverStations : t.stop.whyNoAnswer;
   return (
@@ -273,12 +282,14 @@ function NotStopped({ shown, onAgain, onClose }: { shown: NonNullable<Shown>; on
       <ScrollView contentContainerStyle={styles.failedContent}>
         <Icon name="warning" color="#ffffff" size={64} />
         <Text style={styles.failedTitle} maxFontSizeMultiplier={1.3}>{t.stop.notStopped}</Text>
-        <Text style={styles.failedText}>{t.stop.useFieldStop}</Text>
+        <Text style={styles.failedText}>{elsewhere ? t.stop.useDriverStation : t.stop.useFieldStop}</Text>
         <Text style={styles.failedWhy}>{targetName(shown.target)}. {why}</Text>
       </ScrollView>
-      <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
-        <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
-      </Pressable>
+      {!elsewhere && (
+        <Pressable testID="stop.again" accessibilityRole="button" onPress={onAgain} style={styles.again}>
+          <Text style={[styles.againText, { color: '#cf2a2a' }]}>{t.stop.again}</Text>
+        </Pressable>
+      )}
       <Pressable testID="stop.close" accessibilityRole="button" onPress={onClose} style={[styles.again, styles.outline]}>
         <Text style={styles.againText}>{t.close}</Text>
       </Pressable>

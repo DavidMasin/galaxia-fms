@@ -4193,3 +4193,15 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: the coach runs practice from the phone
+
+The app's Practice tab has a clock across the whole width, sounds beside the vibration, the driver's best and a note at the end
+of a run, and a chart of each driver's runs. A **stopwatch** times laps and cycles with no field at all and keeps its runs on the
+phone ([docs/app-practice.md](docs/app-practice.md)). Drills of the field are shown once the field has them.
+
+**Decided:** the stopwatch's runs are never sent to a field. In normal mode the clock itself says that only the driver stops the
+robot. A run that was ended early counts for no best. The sounds play on a silent phone too, and one switch turns them off.
+**New native part:** `expo-audio`, without a microphone, so the app needs a new build.
+**Checked** in a browser of phone size, alone and with a Galaxia 1.3.0 whose robots listened to their own driver station; drills only
+with made-up answers. **Not checked:** a real iPhone, its sounds and vibration, a robot that the field holds.

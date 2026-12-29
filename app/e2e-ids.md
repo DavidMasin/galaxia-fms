@@ -51,7 +51,7 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/more/programming/recording/[id].tsx` | `screen.recording` | `recording.error`, `recording.note`, `recording.result.<none, good, bad>`, `recording.save`, `recording.star`, `recording.title`, and those of `components/robot-values.tsx` |
 | `app/(tabs)/more/programming/bench.tsx` | `screen.bench` | `bench.empty`, `bench.error`, `bench.giveBack`, `bench.inMatch`, `bench.isLamp`, `bench.notLamp`, `bench.mayRobot.<yes, no>`, `bench.none`, `bench.output.<device>/<channel>`, `bench.output.open`, `bench.robot.<on, off>`, `bench.sensor.<device>/<channel>`, `bench.set.<choice>`, `bench.set.show`, `bench.set.words`, `bench.stopwatch.<id>`, `bench.stopwatch.<id>.<clear, delete, last>`, `bench.stopwatch.new`, `bench.zero` |
 | `app/(tabs)/more/programming/stopwatch.tsx` | `screen.stopwatch` | `stopwatch.<start, stop>.<device>/<channel>/<on, off>`, `stopwatch.error`, `stopwatch.name`, `stopwatch.save` |
-| `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.reset`, `timer.start` |
+| `app/(tabs)/more/timer.tsx` | `screen.timer` | `timer.clock`, `timer.reset`, `timer.start` |
 | `app/(tabs)/more/web.tsx` | `screen.web` |  |
 | `app/(tabs)/score/[panel].tsx` | `screen.scorePanel` | `score.commit`, `score.message` |
 | `app/(tabs)/score/index.tsx` | `screen.score` | `panel.<id>`, `referee.head`, `referee.line`, `referee.name` |
@@ -79,7 +79,11 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `components/field-line.tsx` |  | `field.line` |
 | `components/screen-guard.tsx` |  | `screen.broken`, `screen.broken.again` |
 | `components/alerts.tsx` |  | `alert`, `alert.close` |
-| `components/drive.tsx` | `screen.drive` | `drive.busy`, `drive.chooseRobots`, `drive.clock`, `drive.control`, `drive.cycles`, `drive.driver.<name>`, `drive.driverName`, `drive.driverSave`, `drive.end`, `drive.error`, `drive.last`, `drive.mark`, `drive.minutes.<minutes>`, `drive.notHeld`, `drive.older`, `drive.part.<id>`, `drive.prepare`, `drive.record`, `drive.robots`, `drive.runs`, `drive.score`, `drive.start`, `drive.state`, `drive.time`, `drive.toMatch`, `drive.unmark`, `drive.waiting` |
+| `components/drive.tsx` | `screen.drive` | `drive.busy`, `drive.chooseRobots`, `drive.clock`, `drive.control`, `drive.cycles`, `drive.driver.<name>`, `drive.driverName`, `drive.driverSave`, `drive.end`, `drive.error`, `drive.drill.<id>`, `drive.driverStops`, `drive.last`, `drive.last.against`, `drive.last.best`, `drive.last.result`, `drive.mark`, `drive.minutes.<minutes>`, `drive.note`, `drive.note.field`, `drive.note.save`, `drive.note.text`, `drive.notHeld`, `drive.offline`, `drive.older`, `drive.part.<id>`, `drive.prepare`, `drive.problem`, `drive.robots`, `drive.runs`, `drive.score`, `drive.start`, `drive.state`, `drive.stopwatch`, `drive.target`, `drive.time`, `drive.toMatch`, `drive.unmark`, `drive.waiting` |
 | `app/(tabs)/match/robots.tsx` | `screen.robots` | `robots.<station>`, `robots.error`, `robots.save`, `robots.twice` |
 | `app/(tabs)/match/runs.tsx` | `screen.runs` | `run.<id>`, `runs.driver.<name>`, `runs.none`, `runs.summary` |
-| `app/(tabs)/match/run/[id].tsx` | `screen.run` | `run.cycles`, `run.delete`, `run.driver`, `run.error`, `run.log.<station>`, `run.note`, `run.numbers`, `run.save` |
+| `app/(tabs)/match/run/[id].tsx` | `screen.run` | `run.cycles`, `run.delete`, `run.driver`, `run.error`, `run.log.<station>`, `run.note`, `run.numbers`, `run.result`, `run.save` |
+| `components/practice-progress.tsx` | | `progress.chart`, `progress.none`, `progress.value`, `progress.what.<key>` |
+| `components/practice-rows.tsx` | | `practice.phoneRuns`, `practice.sounds`, `practice.stopwatch` |
+| `components/stopwatch.tsx` | `screen.stopwatch` | `stopwatch.amount.<amount>`, `stopwatch.driver`, `stopwatch.end`, `stopwatch.hint`, `stopwatch.kind.<count, race, clock>`, `stopwatch.known.<name>`, `stopwatch.last`, `stopwatch.last.against`, `stopwatch.last.best`, `stopwatch.last.result`, `stopwatch.note`, `stopwatch.note.field`, `stopwatch.note.save`, `stopwatch.note.text`, `stopwatch.notKept`, `stopwatch.onlyClock`, `stopwatch.press`, `stopwatch.start`, `stopwatch.state`, `stopwatch.time`, `stopwatch.undo` |
+| `components/phone-runs.tsx` | `screen.phoneRuns`, `screen.phoneRun` | `phoneRun.<id>`, `phoneRun.delete`, `phoneRun.driver`, `phoneRun.note`, `phoneRun.result`, `phoneRun.save`, `phoneRun.times`, `phoneRuns.driver.<name>`, `phoneRuns.none`, `phoneRuns.onlyHere` |

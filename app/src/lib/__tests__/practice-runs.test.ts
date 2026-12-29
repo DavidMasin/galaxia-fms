@@ -1,7 +1,7 @@
 import type { GameView, PracticeRun, PracticeState } from '@/api/types';
 import { countdownSeconds } from '@/lib/clock';
 import { currentTab, firstPage, readUse, tabsFor } from '@/lib/field-use';
-import { byDriver, cyclesOf, isRecord, pointsOf, practiceComesFirst, secondsLeft } from '@/lib/practice-runs';
+import { byDriver, cyclesOf, pointsOf, practiceComesFirst, secondsLeft } from '@/lib/practice-runs';
 
 const game = { alliances: [{ id: 'red' }, { id: 'blue' }], phases: [] } as unknown as GameView;
 const run = (id: number, driver: string, red: number, more: Partial<PracticeRun> = {}): PracticeRun => ({
@@ -29,13 +29,6 @@ describe('practice runs', () => {
       { driver: 'Noa', runs: 2, seconds: 200, bestPoints: 20, bestCycle: 6, averageCycle: 8 },
       { driver: 'Dan', runs: 1, seconds: 100, bestPoints: 5, bestCycle: null, averageCycle: null },
     ]);
-  });
-
-  test('a record beats every earlier run of the same driver and part', () => {
-    const runs = [run(3, 'Noa', 20), run(2, 'Dan', 90), run(1, 'Noa', 12)];
-    expect(isRecord(game, runs, runs[0])).toBe(true);
-    expect(isRecord(game, runs, runs[1])).toBe(false);
-    expect(isRecord(game, [run(2, 'Noa', 12), run(1, 'Noa', 12)], run(2, 'Noa', 12))).toBe(false);
   });
 });
 

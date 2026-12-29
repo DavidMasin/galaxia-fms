@@ -42,6 +42,8 @@ func TestRecordingHoldsTheField(t *testing.T) {
 	}
 	wait("connected", func(status robotdata.Status) bool { return status.Enabled != nil })
 
+	arena.Bus.Publish("device.input", map[string]any{"id": "gate", "channel": "open", "value": true})
+	time.Sleep(100 * time.Millisecond) // It stays so, and is in the recording that begins after it.
 	robot.Set("/FMSInfo/FMSControlWord", "int", "", int64(1))
 	wait("recording", func(status robotdata.Status) bool { return status.Recording != nil })
 	on := 1.0
@@ -71,6 +73,7 @@ func TestRecordingHoldsTheField(t *testing.T) {
 		last[value.Name] = value.Last
 	}
 	assert.Equal(t, true, last["/Field/goal/beam"])
+	assert.Equal(t, true, last["/Field/gate/open"])
 	assert.Equal(t, 1.0, last["/Field/goal/lamp"])
 	assert.Equal(t, 3.25, last["/Field/stopwatch/Cycle"])
 	path, err := arena.Robot.LogPath(newest.Id)

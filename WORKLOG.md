@@ -4133,3 +4133,9 @@ marks, pins and limits need the permission to reach the robot; choosing the robo
 **Not checked:** a real robot. It was tried with `tools/pretend-robot`, which speaks NetworkTables 4 as WPILib does. The
 downloaded log was read with WPILib's own log reader, not yet in AdvantageScope itself. The names of the topics come from the
 sources of WPILib, AdvantageKit and DogLog.
+
+**Second round, together with the other work of the day (2026-12-29):** a recording belongs to the practice runs that went on
+in it and says who drove, and it holds the field's sensors, outputs and stopwatches from its first moment. When the robot does
+not answer, the page has the command that gives the field computer an address on the robot's network, and the one that takes it
+off, which has to come before FMS mode. The live stream (`stream/robot.go`) sees with a 2027 robot program too that an FMS is
+attached; it knew only the older name. Tried against pretended robots.

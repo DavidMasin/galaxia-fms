@@ -57,6 +57,11 @@ const (
 	mostTellsAMinute = 60
 )
 
+type fieldValue struct {
+	kind  string
+	value any
+}
+
 // link is what is used of a connection to a robot. It has no way to write to one, and must not get one.
 type link interface {
 	AskTime() error
@@ -154,11 +159,12 @@ type Recorder struct {
 	codeKnown Code      // The program that was last told about.
 	newCodeAt time.Time // A program started; it is told about once it had time to say what it is.
 
-	list      []*Recording // Oldest first.
-	session   *session     // The recording that goes on.
-	run       string       // The practice run that goes on in the field, and
-	driver    string       // who drives in it.
-	ending    []*session   // Those whose last bytes are still to be written.
+	list      []*Recording          // Oldest first.
+	session   *session              // The recording that goes on.
+	field     map[string]fieldValue // What the field's devices last saw and did.
+	run       string                // The practice run that goes on in the field, and
+	driver    string                // who drives in it.
+	ending    []*session            // Those whose last bytes are still to be written.
 	fullDisk  bool
 	statusKey string
 	toldAt    time.Time
@@ -169,7 +175,7 @@ type Recorder struct {
 func New(folder string, events *bus.Bus) *Recorder {
 	recorder := &Recorder{
 		folder: folder, bus: events, now: time.Now, free: disk.Free, changed: make(chan struct{}, 1),
-		settings: defaultSettings(), told: map[string][]time.Time{},
+		settings: defaultSettings(), told: map[string][]time.Time{}, field: map[string]fieldValue{},
 	}
 	if err := recorder.loadSettings(); err != nil {
 		log.Printf("The robot page starts with its first settings: %v", err)

@@ -35,6 +35,7 @@ const (
 	mostNoted         = 100
 	mostSeries        = 12
 	mostPointsAsked   = 5000
+	mostField         = 1000
 )
 
 // Why a recording ended.
@@ -171,6 +172,9 @@ func (session *session) mode(mode string, atUs int64, event bus.Event) {
 // takeRun notes that a practice run went on during the recording.
 func (session *session) takeRun(run, driver string) {
 	recording := session.recording
+	if run != "" && run == recording.Run && recording.Driver == "" {
+		recording.Driver = short(driver, 80) // An event brought the run before its start did.
+	}
 	if run == "" || slices.Contains(recording.Runs, run) || len(recording.Runs) >= mostNoted {
 		return
 	}
@@ -287,6 +291,9 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	for _, name := range sortedKeys(recorder.topics) {
 		topic := recorder.topics[name]
 		current.add(name, topic.kind, atUs, topic.value)
+	}
+	for _, name := range sortedKeys(recorder.field) {
+		current.add("/Field/"+name, recorder.field[name].kind, atUs, recorder.field[name].value)
 	}
 	current.takeRun(recorder.run, recorder.driver)
 	if recorder.rank > 0 {
@@ -953,7 +960,7 @@ func safeCell(value any) string {
 }
 
 // Field adds something that the field saw or did to the recording that goes on, so that the robot's values and the
-// field's have one time line. Without a recording it is nothing.
+// field's have one time line. A recording begins with what each was last.
 func (recorder *Recorder) Field(name string, value any) {
 	kind := ""
 	switch typed := value.(type) {
@@ -968,6 +975,9 @@ func (recorder *Recorder) Field(name string, value any) {
 	}
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
+	if _, seen := recorder.field[name]; seen || len(recorder.field) < mostField {
+		recorder.field[name] = fieldValue{kind, value}
+	}
 	if recorder.session != nil && recorder.client != nil {
 		recorder.session.add("/Field/"+name, kind, recorder.client.ServerTimeUs(), value)
 	}

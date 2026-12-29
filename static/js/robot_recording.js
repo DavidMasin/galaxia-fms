@@ -1,7 +1,8 @@
 // The page of one recording: what people say about it, its values over time, and next to those of another recording.
 
 $(function () {
-  const {ask, chart, codeOf, ends, fieldOf, icon, length, make, modes, nameOf, number, query, shown, valueName, when} = RobotShared;
+  const {ask, chart, codeOf, ends, fieldOf, icon, length, make, modes, nameOf, number, query, shown, valueName,
+    when} = RobotShared;
   const mostGraphs = 12;
   const id = decodeURIComponent(location.pathname.split("/").pop());
   const path = "/recordings/" + encodeURIComponent(id);

@@ -23,7 +23,7 @@ const (
 
 // Check is one thing between this computer and the robot, tried a moment ago: what is so, and what to do about it.
 type Check struct {
-	// way, robot, code, program or page.
+	// way, robot, code, program, page or restart.
 	Id    string `json:"id"`
 	State string `json:"state"`
 	Words string `json:"words"`
@@ -127,6 +127,16 @@ func checks(status Status, saw tried) []Check {
 	return []Check{{Id: "robot", State: CheckBad, Words: "Neither the robot nor its radio answers.",
 		Fix: "Switch the robot on. Its radio needs a minute or two to join the field's. If it is on, ask whoever runs the " +
 			"field whether the field's radio sees it."}}
+}
+
+// leftOver is what this program changed on the computer and could not put back.
+func (computer *Computer) leftOver() []Check {
+	if addresses, ok := computer.addresses.(interface{ LeftOff() bool }); !ok || !addresses.LeftOff() {
+		return nil
+	}
+	return []Check{{Id: "restart", State: CheckWarn, Words: "Windows does not look for computers with the same address now.",
+		Fix: "Galaxia Join had to switch that off for a moment, and Windows did not switch it on again. Restart this computer " +
+			"when nobody needs it."}}
 }
 
 // RobotAddress is where a team's robot is.

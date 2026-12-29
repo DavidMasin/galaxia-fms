@@ -31,6 +31,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const (
@@ -665,16 +666,38 @@ func (controller *Controller) allRobotComputers() (*RobotComputers, error) {
 	return view, nil
 }
 
-// markAlike says of those that wait which have a name or a code in common.
+// markAlike says of those that wait which have a name or a code in common. A name that holds a code of the list is not
+// shown: beside the computer's real code it would look like the one to compare.
 func markAlike(all []WaitingComputer) {
-	names, codes := map[string]int{}, map[string]int{}
+	names, codes, plain := map[string]int{}, map[string]int{}, map[string]bool{}
 	for _, waiting := range all {
 		names[strings.ToLower(waiting.Name)]++
 		codes[waiting.Code]++
+		plain[plainCode(waiting.Code)] = true
 	}
 	for i := range all {
+		if holdsCode(all[i].Name, plain) {
+			all[i].Name = "Computer with a code for a name"
+		}
 		all[i].SameName, all[i].SameCode = names[strings.ToLower(all[i].Name)] > 1, codes[all[i].Code] > 1
 	}
+}
+
+// holdsCode says whether a name has one of the codes in it, however it is written.
+func holdsCode(name string, codes map[string]bool) bool {
+	const length = 8 // Of a code (guard.Code).
+	letters := strings.Map(func(r rune) rune {
+		if r = unicode.ToUpper(r); r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, name)
+	for at := 0; at+length <= len(letters); at++ {
+		if codes[letters[at:at+length]] {
+			return true
+		}
+	}
+	return false
 }
 
 func boolNumber(value bool) int {

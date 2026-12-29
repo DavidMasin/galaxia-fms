@@ -82,6 +82,11 @@ The name is not `galaxia.local`, since a driver station computer may be called G
 devices apart, do not find names that end in `.local`. If the router gives out the field computer as DNS, `http://join.internal` works there too.
 The address with its number always works, so it is what the QR code holds.
 
+For this Galaxia Field listens on ports 80 and 443 of the field address in every mode, and when it starts it lets the field's own network
+reach them, and UDP 5353 for the name, through the Windows firewall. No press asks for that. If another program has port 80, the name leads
+nowhere, so neither the pages nor the sign show it, and Galaxia Field takes the port when it is free. The name is
+told on every network of the field computer, also one that is not the field's; all it gives there is the field computer's address.
+
 **The sign** with the QR code, for a screen on the wall, a phone or paper: `http://10.0.100.5:8770/join/sign`, linked on the **Access** tab and
 on Who can reach what. **Show the code to scan** on the Access tab is for one laptop or phone in front of you.
 
@@ -108,7 +113,8 @@ to stop that.
 - An address on the robot's network that was set by hand is used and left alone. By hand, take a number below 200: the field gives out
   220 to 249. If two computers take one address in the same moment, a laptop with Galaxia Join notices and gets another one.
 - Some routers answer for every address on the network (proxy ARP), so that each one looks taken. Galaxia Join finds that out by asking for
-  an address that nobody can have, and then does not count such an answer. Another computer that has the address is still found.
+  an address that nobody can have, and then does not count such an answer. Another computer that has the address is still found. On Windows
+  its own check for duplicates is off for that moment. If Windows does not switch it on again, the laptop's page says to restart.
 - On a Mac and Linux nothing in the network settings changes: the address is added beside them, and a restart forgets it.
 
 ## When something is wrong

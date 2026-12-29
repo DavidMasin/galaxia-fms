@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"sync/atomic"
 	"time"
 	"unsafe"
 )
@@ -79,6 +80,9 @@ func whoAnswers(adapter net.Interface, address netip.Addr) []string {
 	return nil
 }
 
+// leftOff is for as long as this program runs, and a restart of the computer, which ends that, switches the check on again.
+var leftOff atomic.Bool
+
 // Add gives the adapter the address, unless another computer has it. Windows asks the network by itself, but it can miss a
 // computer that has only just come up, and that one then loses its address. So this asks first, and Windows after it.
 func (WindowsAddresses) Add(adapter net.Interface, address netip.Prefix) error {
@@ -104,11 +108,20 @@ func (WindowsAddresses) Add(adapter net.Interface, address netip.Prefix) error {
 			"its check out: %w", ErrTaken, err)
 	}
 	err = add(adapter, address)
-	if _, back := checksForDuplicates(adapter, before); back != nil {
-		log.Printf("Windows' check for duplicate addresses on %s stays off until a restart: %v", adapter.Name, back)
+	var back error
+	for range 5 {
+		if _, back = checksForDuplicates(adapter, before); back == nil {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
 	}
+	log.Printf("Windows' check for duplicate addresses on %s stays off until a restart: %v", adapter.Name, back)
+	leftOff.Store(true)
 	return err
 }
+
+// LeftOff says that Windows' own check for duplicate addresses could not be switched on again.
+func (WindowsAddresses) LeftOff() bool { return leftOff.Load() }
 
 // checksForDuplicates sets how often Windows asks before an adapter takes an address, until the next restart, and returns how
 // often it did.

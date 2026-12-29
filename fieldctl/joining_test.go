@@ -484,6 +484,16 @@ func TestTwoWithTheSameCode(t *testing.T) {
 	assert.ErrorContains(t, err, "let neither in")
 }
 
+func TestANameThatHoldsACode(t *testing.T) {
+	for name, hidden := range map[string]bool{"Dana CODE WHEB-6PM3": true, "whe b_6pm3!": true, "TEAM-5987": false,
+		"JOHN-ASUS": false, "WHEB": false} {
+		waiting := []WaitingComputer{{Key: "a", Code: "WHEB-6PM3", Name: "Honest"}, {Key: "b", Code: "ABCD-EFGJ", Name: name}}
+		markAlike(waiting)
+		assert.Equal(t, hidden, waiting[1].Name != name, name)
+		assert.Equal(t, "Honest", waiting[0].Name)
+	}
+}
+
 func TestLeaving(t *testing.T) {
 	field, hardware := newJoinField(t)
 	_, err := field.RobotAccess(t.Context(), RobotAccessRequest{Action: "prepare"})

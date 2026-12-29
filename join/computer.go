@@ -389,7 +389,7 @@ func (computer *Computer) step(ctx context.Context) Status {
 	}
 	if status.Address != "" {
 		saw := computer.tryRobot(ctx, status.Team)
-		status.Deploy, status.Dashboard, status.Checks = saw.deploy, saw.dashboard, checks(status, saw)
+		status.Deploy, status.Dashboard, status.Checks = saw.deploy, saw.dashboard, append(checks(status, saw), computer.leftOver()...)
 	}
 	return computer.note(status)
 }

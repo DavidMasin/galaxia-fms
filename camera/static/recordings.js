@@ -35,7 +35,7 @@ export class Recordings {
     this.problem = problem;
     this.tellRoom(told);
     // Built again only when it changed, so that a click on it is not lost.
-    const now = JSON.stringify([problem, this.chosen?.id, recordings.map(r => [r.id, r.match, r.going_on, r.going_on ? 0 : r.seconds, r.kept, r.run?.id])]);
+    const now = JSON.stringify([problem, this.chosen?.id, recordings.map(r => [r.id, r.match, r.going_on, r.going_on ? 0 : r.seconds, r.kept, r.run?.id, r.cameras.map(c => c.blur?.state)])]);
     if (now === this.told) return;
     this.told = now;
     this.list.replaceChildren(...(problem ? [make("p", {}, problem)] : []), ...recordings.map(recording => {
@@ -134,6 +134,8 @@ export class Recordings {
           onclick: event => event.stopPropagation(),
         }, withFile.length > 1 ? `Save film ${i + 1}` : "Save film"));
       });
+      const blurs = withFile.map(camera => camera.blur).filter(Boolean), bare = blurs.find(blur => blur.state !== "ready");
+      if (blurs.length) label.append(" ", make("small", { title: bare?.why || "" }, bare ? { waiting: "Not blurred yet", problem: "Could not be blurred" }[bare.state] || "Not blurred" : "Blurred"));
       figure.append(label);
       figure.onclick = () => {
         const alone = films.dataset.alone !== name;
@@ -167,11 +169,19 @@ export class Recordings {
       } catch (problem) { notice("This was not saved: " + problem.message); }
     } }, recording.kept ? "★ Kept" : "Keep");
     keep.hidden = recording.kind === "clip" || recording.kind === "hand"; // These stay anyway.
+    // By what is chosen today: for films from before, and after a change.
+    const blur = make("button", { className: "quiet", title: "Blurs its films by what is chosen now on the Blur page, or shows them whole where nothing is", onclick: async () => {
+      try {
+        await send(`/recordings/${encodeURIComponent(recording.id)}/blur`);
+        notice("It is blurred by today's choices as soon as this computer has time.");
+      } catch (problem) { notice(problem.message); }
+    } }, "Blur as chosen now");
+    blur.hidden = !recording.cameras.some(camera => camera.blur);
     const remove = make("button", { className: "quiet", onclick: () => ask(`Delete ${recording.match || "this recording"}?`,
       [make("p", {}, "Its films are deleted from this computer. This cannot be undone.")],
       { yes: "Delete", danger: true, check: () => send(`/recordings/${encodeURIComponent(recording.id)}/delete`) }) }, "Delete");
     this.stage.replaceChildren(
-      make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), replay, keep, remove), films,
+      make("div", { className: "top" }, make("h2", {}, recording.match || "Recording"), replay, blur, keep, remove), films,
       make("div", { className: "controls" }, this.button, this.slider, this.time, speed),
       make("div", { className: "marks" }, ...this.places.flatMap(({ name }) => gaps(recording, name).map(gap =>
         make("button", { className: "broken", onclick: () => this.seek(Math.max(gap[0] - 2, 0)) }, `${name}: ${gapWords(recording, gap)}`))),

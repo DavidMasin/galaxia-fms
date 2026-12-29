@@ -122,6 +122,10 @@ class Tile {
     this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
     this.player = new Player(this.holder, name);
     this.holder.append(this.still);
+    // Somebody at another computer does not see the areas that are blurred in the recordings. The faces they do.
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
+      import("/static/blur_cover.js").then(({ cover }) => cover(this.holder, name, this.player)).catch(() => {});
+    }
     $("cameras").append(this.element);
     save.onclick = () => this.save();
     this.more.onclick = () => change(this.camera);
@@ -484,6 +488,7 @@ async function change(camera) {
   if (camera.can_lock && camera.live) {
     buttons.push(camera.locked ? act("Unlock exposure and focus", { lock: false }) : act("Lock exposure and focus", { lock: true }));
   }
+  buttons.push(make("a", { className: "button", href: "/blur?camera=" + encodeURIComponent(camera.name) }, "Blur parts or faces"));
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
   if (camera.key === "own") buttons.push(make("button", { type: "button", onclick: () => takeKeyBack(camera) }, "Take its key back"));
   if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {

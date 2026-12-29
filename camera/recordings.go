@@ -64,7 +64,9 @@ func (recorder *Recorder) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			found, kind = recording.RobotData, "application/json"
 		}
 		for _, camera := range recording.Cameras {
-			found = found || camera.File != "" && camera.base+".mp4" == file
+			if !found && camera.File != "" && camera.base+".mp4" == file {
+				found, file = true, camera.blurredFile(r)
+			}
 		}
 	}
 	recorder.mutex.Unlock()
@@ -109,6 +111,8 @@ func (recorder *Recorder) command(w http.ResponseWriter, r *http.Request, path s
 		answer, err = recorder.Cut(id, request.From, request.To, request.Name)
 	case what == "keep":
 		err = recorder.Keep(id, request.Kept)
+	case what == "blur":
+		err = recorder.BlurAgain(id)
 	case what == "delete":
 		err = recorder.Delete(id)
 	default:

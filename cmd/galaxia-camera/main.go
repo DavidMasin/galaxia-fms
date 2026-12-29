@@ -74,6 +74,8 @@ func main() {
 		err = send(ctx, os.Args[2:])
 	case "controls": // Started by the program itself.
 		err = camera.DoControls(os.Stdin, os.Stdout)
+	case "blur-film": // Too.
+		err = camera.DoBlur(ctx, os.Stdin, os.Stdout)
 	case "compare":
 		if len(os.Args) < 4 {
 			log.Fatal("Give a picture of the camera from before, and one or more later ones.")
@@ -172,6 +174,17 @@ func receive(ctx context.Context, arguments []string) error {
 			go receiver.Practice.Run(ctx)
 		}
 	}
+	blurred := make(chan struct{})
+	go func() {
+		defer close(blurred)
+		ffmpeg, err := findFFmpeg()
+		program, itself := os.Executable()
+		if err = errors.Join(err, itself); err != nil {
+			log.Printf("Films cannot be blurred, and those that have to be stay on this computer: %v", err)
+			return
+		}
+		receiver.Recorder.Blur(ctx, ffmpeg, camera.BlurIn(program), nil)
+	}()
 	recorded := make(chan struct{})
 	go func() {
 		receiver.Recorder.Run(ctx.Done())
@@ -204,6 +217,7 @@ func receive(ctx context.Context, arguments []string) error {
 	}
 	receiver.Clear()
 	<-recorded
+	<-blurred
 	return nil
 }
 

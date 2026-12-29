@@ -71,3 +71,6 @@ func devicesMark() string {
 		}
 	}
 }
+
+// stepBack lets every other program on this computer go first; what this one starts does so too.
+func stepBack() { _ = windows.SetPriorityClass(windows.CurrentProcess(), windows.IDLE_PRIORITY_CLASS) }

@@ -920,6 +920,7 @@ SCENARIOS = [first_run, busy_certificate_service, other_field, secrets, every_sc
              quiet_then_stop, connection, fms_starts_again, code_before_the_field, sign_in_before_the_field, field_found,
              older_galaxia, scoring, keyboard_and_landscape, large_text, links, roles, turned_off, secrets]
 
-import more_scenarios  # noqa: E402  It uses the names above.
+import more_scenarios  # noqa: E402  They use the names above.
+import practice_scenarios  # noqa: E402
 
-SCENARIOS += more_scenarios.SCENARIOS + [wrong_passwords]  # Last: the field then lets nobody sign in for a while.
+SCENARIOS += more_scenarios.SCENARIOS + practice_scenarios.SCENARIOS + [wrong_passwords]  # Last: the field then lets nobody sign in for a while.

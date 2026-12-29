@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Button, List, Notice, Row, Screen, Section, useAction } from '@/components/ui';
 import { loadAccess } from '@/lib/access';
+import { withoutEvent } from '@/lib/field-use';
 import type { Permission } from '@/lib/permissions';
 import { webPages } from '@/lib/web-pages';
+import { useFieldUse } from '@/store/field-use';
 import { useClient, useMay, useSession } from '@/store/session';
 import { useRequest } from '@/store/use-request';
 import { t } from '@/strings';
@@ -12,6 +14,7 @@ import { t } from '@/strings';
 
 export default function MoreScreen() {
   const { field, account, open, permissions } = useSession();
+  const aside = withoutEvent(useFieldUse());
   const mayDevices = useMay('devices');
   const mayAccounts = useMay('accounts');
   const mayRun = useMay('run_matches');
@@ -47,6 +50,9 @@ export default function MoreScreen() {
           <Row title={t.titles.more.mode} icon="mode" testID="more.mode" onPress={() => router.push('/more/mode')} />
           {mayMode && !open && <Row title={t.titles.more.health} icon="network" testID="more.health" onPress={() => router.push('/more/health')} />}
           <Row title={t.titles.more.timer} icon="timer" testID="more.timer" onPress={() => router.push('/more/timer')} />
+          {aside && (
+            <Row title={t.drive.tournament} detail={t.drive.tournamentDetail} icon="trophy" testID="more.tournament" onPress={() => router.push('/event')} />
+          )}
         </List>
       </Section>
       {mayAccounts && !open && (

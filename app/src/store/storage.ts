@@ -3,6 +3,7 @@
 
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { type FieldUse, readUse } from '@/lib/field-use';
 
 export interface SavedField {
   id: string;
@@ -72,3 +73,7 @@ export const readToken = (fieldId: string) => read(tokenKey(fieldId));
 export const writeToken = (fieldId: string, token: string | null) => write(tokenKey(fieldId), token);
 export const readFlag = async (name: string) => (await read(`flag.${name}`)) === 'yes';
 export const setFlag = (name: string) => write(`flag.${name}`, 'yes');
+
+const fieldUseKey = (fieldId: string) => `use.${fieldId.replace(/[^A-Za-z0-9._-]/g, '_')}`;
+export const readFieldUse = async (fieldId: string) => readUse(await read(fieldUseKey(fieldId)));
+export const writeFieldUse = (fieldId: string, use: FieldUse) => write(fieldUseKey(fieldId), use || null);

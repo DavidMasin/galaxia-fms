@@ -40,10 +40,16 @@ function resultOf(kind: StopKind, answer: StopAnswer): StopResult | null {
   if (kind === 'astop_release') {
     return { outcome: 'released' };
   }
-  if (answer.stopped === true) {
-    return { outcome: 'stopped', state: answer.state };
+  // While the driver stations hold the robots, nothing Galaxia ends stops one, whatever else the answer says.
+  if (answer.driverStationsInControl) {
+    return { outcome: 'driver_stations' };
   }
-  return answer.driverStationsInControl ? { outcome: 'driver_stations' } : null;
+  return answer.stopped === true ? { outcome: 'stopped', state: answer.state } : null;
+}
+
+// The practice may know that the robots are not held when the answer does not say so.
+export function withPractice(answer: StopAnswer, robotsHeld: boolean | undefined): StopAnswer {
+  return robotsHeld === false ? { ...answer, driverStationsInControl: true } : answer;
 }
 
 // send gets how long it may take. The field does not mind a stop that comes twice. A release that comes late could undo

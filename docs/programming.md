@@ -90,6 +90,7 @@ Behind every result stands how far off it may be, such as `1.25 ± 0.05 s`. For 
 These are estimates: Wi-Fi mostly takes a few milliseconds, and a board waits 20 ms for a contact to settle. They were not
 measured on a field. Two sensors of the same kind are late alike, so the time between them is mostly better than it says. A
 speed is refused when the time between the sensors is not at least twice what the field can see: put them further apart.
+In robot code, the NetworkTables timestamp of a sensor's value is when it happened, not when it arrived.
 
 ### What is kept
 
@@ -124,8 +125,7 @@ Two examples: a [shot counter](../examples/robot-shot-counter/) and a [cycle tim
 
 - **For tests only.** At a competition there is no such thing, so the robot has to play without it. The code can stay in: without
   a field sensors read as nothing, lamps and marks do nothing, and the library neither throws nor waits.
-- A sensor is late by the network and the robot's loop. Its NetworkTables timestamp is when it happened, not when it
-  arrived. It must never be the only thing that ends a movement.
+- A sensor is late by the network and the robot's loop. It must never be the only thing that ends a movement.
 - Without news from the field for 1.5 seconds every sensor reads as nothing: off, no text, or the number you give for that
   case. `Field.isConnected()` and `isOnline()` of a sensor tell that from a real "off". A counter keeps what it has counted.
 - Robot code never relies on Galaxia to stop the robot. `Field.isStopPressed()` is news, and false also when nothing is heard.

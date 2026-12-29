@@ -746,6 +746,8 @@ type cameraReport struct {
 	ClockAhead float64           `json:"clockAhead"` // Seconds that the FMS's clock is ahead of this one.
 	Recordings []recordingReport `json:"recordings"`
 	Doglog     *DoglogSummary    `json:"doglog,omitempty"`
+	// Light is what the recording light says here. An FMS from before it does not read it.
+	Light Light `json:"light"`
 }
 
 type recordingReport struct {
@@ -772,7 +774,7 @@ type recordingReport struct {
 func (follower *FmsFollower) report(ctx context.Context) error {
 	computer, _ := os.Hostname()
 	report := cameraReport{Computer: computer, Recorder: follower.records, Recordings: []recordingReport{},
-		ClockAhead: math.Round(follower.clockAhead.Seconds()*10) / 10}
+		ClockAhead: math.Round(follower.clockAhead.Seconds()*10) / 10, Light: follower.receiver.Watch.Light()}
 	// As the receiver's own status has them, so that what is new there is told too.
 	cameras, err := json.Marshal(follower.receiver.status().Cameras)
 	if err != nil {

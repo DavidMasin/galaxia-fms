@@ -106,6 +106,7 @@ type cameraReport struct {
 	Cameras    []reportedCamera    `json:"cameras"`
 	Recordings []reportedRecording `json:"recordings"`
 	Doglog     *reportedDoglog     `json:"doglog,omitempty"`
+	Light      *cameraLight        `json:"light,omitempty"` // Nil from a camera program that has none.
 }
 
 // cameraReceiver is a receiver as the API shows it.
@@ -191,6 +192,7 @@ func (report *cameraReport) check() error {
 			shorten(text)
 		}
 	}
+	report.Light.check()
 	if report.Cameras == nil {
 		report.Cameras = []reportedCamera{}
 	}

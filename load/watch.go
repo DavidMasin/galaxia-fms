@@ -71,7 +71,7 @@ type watcher struct {
 	rules     rules
 	obsRuns   func() (bool, error)
 	lookedAt  time.Time
-	obsIsOpen bool
+	obsIsOpen bool // Or could be.
 }
 
 func newWatcher(page string) *watcher { return &watcher{page: page, obsRuns: ObsRuns} }
@@ -83,7 +83,8 @@ func (watcher *watcher) look(ctx context.Context, recording, enabled bool) State
 	} else if ctx.Err() == nil {
 		if time.Since(watcher.lookedAt) >= lookForObsEvery {
 			runs, err := watcher.obsRuns()
-			watcher.obsIsOpen, watcher.lookedAt = runs && err == nil, time.Now()
+			// When the system does not say, nobody knows whether viewers watch.
+			watcher.obsIsOpen, watcher.lookedAt = runs || err != nil, time.Now()
 		}
 		found.unknown = watcher.obsIsOpen
 	}

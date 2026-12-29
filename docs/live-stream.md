@@ -144,8 +144,8 @@ upload them. In this order:
 The first sign of trouble is OBS's own buffer: it fills for a while before the first picture is lost. Too slow a
 computer counts too, also when only OBS's encoder does not keep up.
 
-After an evening with a stream, leave the computer on for a while: what waited goes up then. **Test the internet**
-before a stream helps here as well, because the uploads then know how much there is to share. What may run now, and why
+After an evening with a stream, leave the computer on for a while: what waited goes up then. Press **Test the internet**
+once on a new connection, also when you never stream: until then uploads can take all of a line slower than 16 Mbit/s. What may run now, and why
 not more, is at `http://localhost:8791/load.json`; programs ask the package `load/`.
 
 What it costs was measured with `tools/load-trial`; see [below](#what-was-tried-and-what-was-not).
@@ -235,17 +235,22 @@ Only with stand-ins: simulated cameras, a simulated robot, and a stream to a ser
 **What else runs beside a stream**: with OBS 32.2.0 on Linux, a line of 8 Mbit/s that the stream shares with the
 uploads, three simulated cameras, recordings of ten seconds one after the other, four uploads at once, and films made
 smaller. OBS drew a small picture, as there was no graphics card. `tools/load-trial` does this again; GitHub does it on
-Windows when something here changes.
+Windows when something here changes; these are its numbers of 2026-12-29 too, with OBS 33.0.3.
 
 | | Stream | Lost by the stream | Uploads | Missing from the films | Processor |
 |---|---|---|---|---|---|
-| Stream alone | 4.1 Mbit/s | nothing | | | 65 % |
+| Linux: stream alone | 4.1 Mbit/s | nothing | | | 65 % |
 | With recordings | 4.2 Mbit/s | nothing | | 1.0 of 60 s | 64 % |
 | With uploads and smaller films that ask first | 4.2 Mbit/s | nothing | 0.3 Mbit/s | 1.1 of 60 s | 66 % |
 | The same without asking | 3.3 Mbit/s, then none | its connection to the server, and 124 pictures before | 6.7 Mbit/s | 1.0 of 60 s | 90 % |
+| Windows: stream alone | 3.9 Mbit/s | nothing | | | 49 % |
+| With recordings | 4.0 Mbit/s | nothing | | 1.2 of 60 s | 50 % |
+| With uploads and smaller films that ask first | 4.0 Mbit/s | nothing | 0.3 Mbit/s | 1.2 of 60 s | 50 % |
+| The same without asking | 1.5 Mbit/s | 471 of 608 pictures | 4.4 Mbit/s | 1.4 of 62 s | 100 % |
 
 The second that is missing is the same with and without a stream: the last 0.2 s of each film, which are still on their way when
-a recording ends.
+a recording ends. Films that are watched on the same computer during a stream were not measured: they take the graphics card,
+so rather watch them afterwards.
 
 Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
 internet connection of the field, and the computer at the field.

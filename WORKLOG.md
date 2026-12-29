@@ -4193,3 +4193,16 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: One list of notices, on every page and in the iPhone app
+
+**A bell on every FMS page** and **More → Notices** in the app show what needs somebody: a computer that waits, a robot that is not
+heard, a low battery, a quiet field device, access that ends, a full disk. Each person gets what their permissions allow. With an
+older Galaxia the app has no such row and tells what it told before.
+
+**Decided:** a notice opens a screen and carries no button that acts. Notices by the phone itself are switched on by the person.
+They come from the phone's own look at the field, which iOS allows seldom, and the screen says so. The sign-in stays readable on an
+unlocked phone only, so a locked iPhone finds nothing; making it readable would have weakened every phone for a look hours apart.
+No push token is asked for. The two ways to be told on a locked phone are in docs/notices.md, and wait for David.
+**Checked** in browsers from 320 to 1280 px with a simulated field and a pretend robot. **Not checked:** a real iPhone, the phone's
+permission question, its own look in the background, a real robot.

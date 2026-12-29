@@ -11,6 +11,7 @@ from a definition file. Read `docs/PLAN.md` for the plan and `docs/architecture.
 | `gamedef/`, `rules/`, `scoring/` | The game engine: definition files, expressions, raw score state and computation |
 | `games/` | Example game definitions (`<id>/game.yaml`, `<id>/tests.yaml`), embedded in the binary |
 | `bus/` | The internal event bus |
+| `notices/`, `web/api_notices.go`, `web/notice_sources.go` | What somebody at the field should know now: the bell and the app's notices ([docs/notices.md](docs/notices.md)) |
 | `field/` | The arena: stations, driver stations, the phase clock, the live score, notifiers |
 | `field/practice.go`, `web/api_practice.go`, `static/js/practice.js` | Driver practice: a run is a test match, whole or one part of it ([docs/practice.md](docs/practice.md)) |
 | `automation/` | What the field does by itself: automations, moving parts, field checks, the dry run. `automation/templates/` are the ready-made ones |

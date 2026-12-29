@@ -70,7 +70,14 @@
             "image": "./assets/icons/mark-on-dark.png"
           }
         }
-      ]
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ],
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true

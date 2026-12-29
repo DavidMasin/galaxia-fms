@@ -2,6 +2,7 @@ package web
 
 import (
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -24,12 +25,12 @@ func TestEndTime(t *testing.T) {
 		{"week", at(10, 18), at(18, 5)},
 		{at(12, 9).Format(time.RFC3339), at(10, 18), at(12, 9)},
 	} {
-		end, err := endTime(test.words, test.now)
+		end, err := fieldctl.EndTime(test.words, test.now)
 		require.NoError(t, err)
 		assert.True(t, test.end.Equal(end), "%s at %s: %s", test.words, test.now, end)
 	}
 	for _, words := range []string{"later", at(9, 9).Format(time.RFC3339), at(9, 9).AddDate(2, 0, 0).Format(time.RFC3339)} {
-		_, err := endTime(words, at(10, 18))
+		_, err := fieldctl.EndTime(words, at(10, 18))
 		assert.Error(t, err, words)
 	}
 }
@@ -133,7 +134,7 @@ func TestDeviceRuleEndsByItself(t *testing.T) {
 	require.Equal(t, 200, code, answer)
 	end, err := time.Parse(time.RFC3339, controller.Profile.NetworkRules().Devices[testLaptop].Until)
 	require.NoError(t, err)
-	assert.Equal(t, eveningEnds, end.Local().Hour())
+	assert.Equal(t, fieldctl.EveningEnds, end.Local().Hour())
 	code, _ = web.callApi(t, "PATCH", path, admin, fields{"ends": "never"})
 	assert.Equal(t, 400, code)
 	code, _ = web.callApi(t, "PATCH", path, admin, fields{"preset": "usual"})

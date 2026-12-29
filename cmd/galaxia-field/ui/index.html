@@ -21,7 +21,7 @@
     <button class="tab active" data-tab="field">Field <span class="tab-count hidden" id="tab-problems"></span></button>
     <button class="tab" data-tab="radio">Radio</button>
     <button class="tab" data-tab="network">Network</button>
-    <button class="tab" data-tab="access">Access</button>
+    <button class="tab" data-tab="access">Access <span class="tab-count hidden" id="tab-joining"></span></button>
     <button class="tab" data-tab="health">Health</button>
     <button class="tab" data-tab="automation">Automation</button>
     <button class="tab" data-tab="setup">Setup</button>
@@ -58,6 +58,9 @@
 
     <!-- What is wrong now, and what to do about it. -->
     <div class="problems hidden" id="problems" aria-live="polite"></div>
+
+    <!-- Computers that wait to be let in; see joining.js. -->
+    <div class="joining-now hidden" id="joining-now" aria-live="polite"></div>
 
     <div class="modes" id="modes"></div>
 
@@ -182,6 +185,12 @@
       <button class="btn ghost" id="access-signout-all">Sign everyone out and close the robot</button>
     </div>
     <div class="notice hidden" id="access-notice"></div>
+    <h3 class="subhead">Computers that work on the robot</h3>
+    <p class="muted" id="joining-how"></p>
+    <div class="joining-now hidden" id="joining-waiting"></div>
+    <div class="existing" id="joining-list"></div>
+    <details class="joining-more"><summary>By hand, and checking the program</summary><div id="joining-more"></div></details>
+    <h3 class="subhead">Signing in</h3>
     <div class="setup-grid" id="access-settings"></div>
     <div class="hidden" id="stations-part">
       <h3 class="subhead">Driver stations</h3>
@@ -278,6 +287,7 @@
 <script src="network.js"></script>
 <script src="access.js"></script>
 <script src="stations.js"></script>
+<script src="joining.js"></script>
 <script src="health.js"></script>
 <script src="radio.js"></script>
 </body>

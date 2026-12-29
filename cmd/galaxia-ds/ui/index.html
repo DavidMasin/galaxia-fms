@@ -68,6 +68,12 @@
     </section>
   </div>
 
+  <!-- This computer's own way to the robot, through Galaxia Join. -->
+  <section class="card reach-card hidden" id="reach" aria-live="polite">
+    <h3>Reach the robot too</h3>
+    <div id="reach-body"></div>
+  </section>
+
   <!-- The screen: which one, and how it is shared. -->
   <section class="card screen-card">
     <div class="screen-head">
@@ -97,6 +103,7 @@
 <script src="update.js"></script>
 <script src="app.js"></script>
 <script src="ready.js"></script>
+<script src="reach.js"></script>
 <script>
 updateCard.show(document.getElementById("update"));
 updateCard.watch(document.getElementById("versions"), () => document.getElementById("update").scrollIntoView({ behavior: "smooth" }));

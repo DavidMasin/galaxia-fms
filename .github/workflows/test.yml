@@ -41,6 +41,11 @@ jobs:
         run: |
           go test -c -o "$RUNNER_TEMP/fieldctl.test" ./fieldctl
           cd fieldctl && sudo GALAXIA_NETWORK_TEST=1 "$RUNNER_TEMP/fieldctl.test" -test.run OnANetwork -test.v
+      - name: Bring a laptop to the robot on a played network
+        run: |
+          go build -o "$RUNNER_TEMP/join/" ./cmd/galaxia-{field,join}
+          go test -c -o "$RUNNER_TEMP/join.test" ./cmd/galaxia-join
+          sudo GALAXIA_NETWORK_TEST=1 PROGRAMS="$RUNNER_TEMP/join" "$RUNNER_TEMP/join.test" -test.run OnANetwork -test.v
       - name: Play an evening of matches on a played network
         # The real programs, each on a computer of its own, with sign-ins, let-in driver stations and a guard. It
         # needs root for the same reason, and takes about a minute and a half.
@@ -51,7 +56,7 @@ jobs:
         # What displays do with the server's clock and the countdown, run under Node with no browser.
         run: node --test static/js/*_test.js
       - name: Check that the programs' own pages load
-        run: for file in update/ui/*.js cmd/*/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
+        run: for file in update/ui/*.js cmd/*/ui/*.js join/ui/*.js look/*.js; do [ ! -f "$file" ] || node --check "$file" || exit 1; done
 
   race:
     name: Race detector
@@ -97,7 +102,7 @@ jobs:
           ./field-devices/camera/test_start.ps1 $folder
 
   guard-windows:
-    name: The guard on Windows
+    name: The guard and Galaxia Join on Windows
     # It sets the machine's own firewall and tries to get in from a container, on a machine that is thrown away.
     runs-on: windows-2025
     timeout-minutes: 20
@@ -124,6 +129,13 @@ jobs:
         env:
           GALAXIA_GUARD_TEST: "1"
         run: go test -v ./guard ./cmd/galaxia-guard
+      - name: Bring this computer to a robot
+        # Galaxia Join, on the same thrown-away machine: it gives the machine addresses and puts a service on it.
+        if: always()
+        shell: bash
+        env:
+          GALAXIA_JOIN_TEST: "1"
+        run: go vet ./join ./cmd/galaxia-join && go test -v ./join ./cmd/galaxia-join
 
   installer:
     name: Install, update and go back on Windows

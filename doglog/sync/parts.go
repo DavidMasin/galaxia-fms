@@ -80,8 +80,8 @@ type Logs struct {
 
 // Plan says which films of a recording go into the cloud.
 type Plan struct {
-	Go    bool // False: neither films nor logs.
-	Why   string
+	Go    bool   // False: neither films nor logs.
+	Why   string // Why not; or, when it goes, why one of its films stays here.
 	Films []Local
 }
 

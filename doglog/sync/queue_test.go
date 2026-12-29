@@ -54,6 +54,7 @@ type pretendRecording struct {
 	version string // Of the films.
 	offset  float64
 	why     string // Not to go, because.
+	stays   string // One film does not, because.
 }
 
 func newWorld(t *testing.T) *world {
@@ -130,7 +131,7 @@ func (world *world) plan(_ context.Context, id string, asked bool) (Plan, error)
 	if one.why != "" && !asked {
 		return Plan{Why: one.why}, nil
 	}
-	plan := Plan{Go: true}
+	plan := Plan{Go: true, Why: one.stays}
 	for _, film := range one.films {
 		local := Local{Name: film, Kind: KindVideo, Path: world.film(id, film), Version: one.version}
 		if one.smaller {
@@ -593,6 +594,14 @@ func TestWhatDoesNotGo(t *testing.T) {
 	require.NoError(t, world.queue.Add("one"))
 	world.settle()
 	assert.Len(t, world.files, 2)
+}
+
+func TestOneFilmStays(t *testing.T) {
+	world := newWorld(t)
+	world.record("one", "pi").stays = "The film of pc could not be blurred"
+	world.settle()
+	assert.Equal(t, State{State: StateRegistered, Run: "galaxia-one", Id: "id-of-galaxia-one",
+		Problem: "The film of pc could not be blurred", At: world.clock}, world.shown["one"])
 }
 
 func TestAFullStorageGetsTheLogsAlone(t *testing.T) {

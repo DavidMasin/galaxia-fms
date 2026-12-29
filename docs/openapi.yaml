@@ -3087,9 +3087,9 @@ paths:
     post:
       summary: Switch an output by hand
       description: >
-        For lamps, LEDs, displays and sounds. What moves something, stops and outputs during a match are refused
-        with 409. It ends by itself after 30 minutes, 20 seconds after nobody looks any more, and when a match
-        starts. Needs the devices or robot_code permission.
+        For lamps, LEDs, displays and sounds. What moves something, stops and outputs during a match are refused with
+        409. It ends by itself after 30 minutes (digital, relay and pwm outputs after 30 seconds), 20 seconds after
+        nobody looks any more, and when a match starts. Needs the devices or robot_code permission.
       requestBody:
         required: true
         content:

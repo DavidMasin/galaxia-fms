@@ -24,6 +24,8 @@ const (
 	eventBuffer = 4096
 	// HandTime is how long an output stays as a person switched it, if nobody switches it back.
 	HandTime = 30 * time.Minute
+	// UnsureHandTime is the same for an output that a motor may hang on without anybody having marked it as moving.
+	UnsureHandTime = 30 * time.Second
 	// WatchTime is how long it stays so with no page or phone open that shows it.
 	WatchTime = 20 * time.Second
 	// The pseudo devices of stopwatch triggers.
@@ -251,7 +253,7 @@ func (b *Bench) output(ref device.ChannelRef) (*device.Channel, error) {
 	return channel, nil
 }
 
-// Switch keeps an output as a person says until it is given nil, a match is about to start, or half an hour has passed.
+// Switch keeps an output as a person says until it is given nil, a match is about to start, or its time is over.
 func (b *Bench) Switch(ref device.ChannelRef, command *device.Command) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -271,9 +273,18 @@ func (b *Bench) Switch(ref device.ChannelRef, command *device.Command) error {
 	}
 	if channel.Type != device.TypeSound {
 		b.watched = b.now()
-		b.hands[ref] = hand{command: command.Clone(), until: b.now().Add(HandTime)}
+		b.hands[ref] = hand{command: command.Clone(), until: b.now().Add(handTime(channel.Type))}
 	}
 	return nil
+}
+
+// handTime is short for the types of output that can drive a motor: only a person can tell what hangs on a relay.
+func handTime(channelType string) time.Duration {
+	switch channelType {
+	case device.TypeDigital, device.TypeRelay, device.TypePWM:
+		return UnsureHandTime
+	}
+	return HandTime
 }
 
 // apply gives an output what a person's hand says, or else what the robot's program asks, or else gives it back. The

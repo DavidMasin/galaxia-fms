@@ -150,6 +150,9 @@ $(function () {
     });
   };
 
+  // Types of output that a motor may hang on without anybody having marked it as moving.
+  const mayMove = function (output) { return ["digital", "relay", "pwm"].includes(output.type); };
+
   const showing = function (output) {
     const shows = output.shows;
     if (!output.online) { return "Not connected"; }
@@ -219,12 +222,14 @@ $(function () {
       element.append($("<div class='name'>").text(nameOf(output)), $("<div class='value'>"),
         $("<div class='small-line hand'>"), controls(output),
         $("<div class='form-check may-change'>").append(tick,
-          $("<label class='form-check-label'>").attr("for", id).text("Robot code may switch it")),
+          $("<label class='form-check-label'>").attr("for", id).text(
+            mayMove(output) ? "Robot code may switch it. Nothing that moves is on it." : "Robot code may switch it")),
         $("<div class='small-line asks'>"), $("<code>").text(output.topic));
     }, function (element, output) {
       element.toggleClass("on", output.byHand).toggleClass("away", !output.online);
       element.find(".value").text(showing(output));
-      element.find(".hand").text(output.byHand ? "Switched by hand" : "");
+      element.find(".hand").text(!output.byHand ? "" :
+        mayMove(output) ? "Switched by hand, for 30 seconds" : "Switched by hand");
       element.find(".release").prop("disabled", !output.byHand);
       element.find("input[type=checkbox]").prop("checked", output.robot);
       element.find(".asks").toggleClass("text-warning", output.problem !== "").text(

@@ -255,26 +255,36 @@ func TestAMatchTakesTheOutputs(t *testing.T) {
 
 func TestWhatAHandSwitchedOnEndsByItself(t *testing.T) {
 	f := newFixture(t)
-	on := 1.0
-	lit := func() bool { f.tick("idle"); return isOn(f.box.Output("lamp")) }
-	require.NoError(t, f.b.Switch(ref("lamp"), &device.Command{V: &on}))
+	lit := func(channel string) bool { f.tick("idle"); return f.box.Output(channel) != nil }
+	green := &device.Command{P: "solid", C: []string{"#00ff00"}}
+	require.NoError(t, f.b.Switch(ref("strip"), green))
 	f.advance(WatchTime - time.Second)
-	assert.True(t, lit())
+	assert.True(t, lit("strip"))
 	f.b.Watched()
 	f.advance(WatchTime - time.Second)
-	assert.True(t, lit())
+	assert.True(t, lit("strip"))
 	f.advance(2 * time.Second)
-	assert.False(t, lit(), "on with nobody there")
+	assert.False(t, lit("strip"), "on with nobody there")
 
-	require.NoError(t, f.b.Switch(ref("lamp"), &device.Command{V: &on}))
-	for passed := time.Duration(0); passed < HandTime-time.Minute; passed += 10 * time.Second {
-		f.advance(10 * time.Second)
-		f.b.Watched()
+	watch := func(d time.Duration) {
+		for ; d > 0; d -= 10 * time.Second {
+			f.advance(10 * time.Second)
+			f.b.Watched()
+		}
 	}
-	assert.True(t, lit())
-	f.advance(time.Minute)
-	f.b.Watched()
-	assert.False(t, lit(), "on for too long")
+	require.NoError(t, f.b.Switch(ref("strip"), green))
+	watch(HandTime - 10*time.Second)
+	assert.True(t, lit("strip"))
+	watch(10 * time.Second)
+	assert.False(t, lit("strip"), "on for too long")
+
+	// Somebody may have forgotten to mark a motor on such an output.
+	on := 1.0
+	require.NoError(t, f.b.Switch(ref("lamp"), &device.Command{V: &on}))
+	watch(UnsureHandTime - 10*time.Second)
+	assert.True(t, lit("lamp"))
+	watch(10 * time.Second)
+	assert.False(t, lit("lamp"))
 }
 
 func TestStopwatch(t *testing.T) {

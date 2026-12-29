@@ -3255,6 +3255,8 @@ paths:
       description: >
         Needs a sign-in with the let_in, robot and robot_code permissions to change anything, and let_in to read. Passed on to
         the field app on the same computer.
+      parameters:
+        - {name: code, in: query, schema: {type: string}, description: Only the waiting one whose own screen shows this code}
       responses:
         "200": {$ref: "#/components/responses/Computers"}
         "400": {$ref: "#/components/responses/Error"}
@@ -4287,6 +4289,17 @@ paths:
                   words: {type: array, items: {type: string}, description: What the bad moments have in common}
         "401": {$ref: "#/components/responses/Error"}
         "403": {$ref: "#/components/responses/Error"}
+  /api/v1/join:
+    get:
+      summary: Where a new computer starts, for a QR code
+      description: Open to everybody on the network, without a sign-in. It says nothing of who is here.
+      responses:
+        "200":
+          description: The page of the field app for a new computer
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/JoinStart"}
+        "502": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5241,13 +5254,28 @@ components:
     Computers:
       type: object
       required: [waiting, computers, page, sum, free, simulated, people, ownLaptops, noEnd]
+      required: [waiting, more, computers, page, sum, short, programs, free, simulated]
       properties:
-        waiting:
+        more:
+          type: integer
+          description: How many more wait than waiting shows. With ?code= the one whose screen shows the code is found.
+        short: {type: string, description: "The page by its short name, such as http://join.local; empty while that does not answer"}
+        programs:
           type: array
-          description: Those that ask, the longest waiting first
+          description: The programs that new computers get, to compare
           items:
             type: object
-            required: [key, name, address, code, wants, text, since, sameName, station, mayLetIn, why]
+            required: [system, file, sum]
+            properties:
+              system: {type: string}
+              file: {type: string}
+              sum: {type: string, description: SHA-256}
+        waiting:
+          type: array
+          description: The first few of those that ask, the longest waiting first, with one from every address before the second of any
+          items:
+            type: object
+            required: [key, name, address, code, wants, text, since, sameName, sameCode, station, mayLetIn, why]
             properties:
               key: {type: string}
               name: {type: string, description: What the computer calls itself; anybody can choose any name}
@@ -5260,6 +5288,7 @@ components:
               text: {type: string, description: What the yes gives, in words}
               since: {type: string, format: date-time}
               sameName: {type: boolean, description: Another one asks under the same name}
+              sameCode: {type: boolean, description: Another one shows the same code; neither is let in}
               station: {type: boolean, description: "It has the driver station app, so its time does not end"}
               mayLetIn: {type: boolean, description: Whether whoever asks may let this one in}
               why: {type: string, description: Why not, or empty}
@@ -5906,3 +5935,13 @@ components:
         battery: {type: [number, "null"], description: The lowest}
         enabled: {type: [boolean, "null"]}
         started: {type: boolean, description: The robot's program started}
+    JoinStart:
+      type: object
+      required: [field, team, page, short, ready, waits]
+      properties:
+        field: {type: string}
+        team: {type: integer}
+        page: {type: string, description: "The page's address, for the QR code"}
+        short: {type: string, description: "Its short name for typing, such as http://join.local; empty while that does not answer"}
+        ready: {type: boolean, description: The field computer has the program for new computers}
+        waits: {type: string, description: "Why nobody gets to the robot now, such as FMS mode, or empty"}

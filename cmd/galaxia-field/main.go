@@ -102,7 +102,9 @@ func main() {
 	}
 	controller := fieldctl.NewController(profile, hardware, *simulate)
 	controller.SetVersion(version)
-	controller.Access.Page = (&welcome{access: controller.Access, profile: profile}).routes()
+	controller.Access.Page = joinNamesFirst(controller, (&welcome{access: controller.Access, profile: profile}).routes())
+	programs := loadJoinPrograms(filepath.Dir(exe), programsFolder())
+	controller.SetJoinPrograms(programs.list())
 	ctx := context.Background()
 	go controller.Run(ctx)
 	go fieldctl.Broadcast(ctx, func() fieldctl.Beacon {
@@ -110,8 +112,7 @@ func main() {
 			Mode: controller.State().Mode, Simulated: *simulate}
 	})
 
-	s := &server{controller: controller, profile: profile, recipeDir: recipeDir, join: loadJoinProgram(filepath.Dir(exe), programsFolder())}
-	controller.SetJoinProgram(s.join.sum)
+	s := &server{controller: controller, profile: profile, recipeDir: recipeDir, join: programs}
 	controller.RobotLoginChanged = s.saveRobotLogin
 	if !*simulate {
 		s.others.Keep(profile.Resolve("galaxia-field-computers.json"))

@@ -26,6 +26,10 @@ func (real *RealHardware) SetAccessFirewall(ctx context.Context, on bool) error 
 	return nil
 }
 
+func (real *RealHardware) OpenJoinFirewall(ctx context.Context) error {
+	return nil
+}
+
 func (real *RealHardware) Forwarding() bool {
 	data, _ := os.ReadFile("/proc/sys/net/ipv4/ip_forward")
 	return strings.TrimSpace(string(data)) == "1"

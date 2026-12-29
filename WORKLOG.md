@@ -4365,3 +4365,19 @@ does not go through the robot's program; not closely during a match. Packets are
 A recording can also hold marks of the field's sensors, for the field's own measurements.
 **Checked** with a pretend robot, well and ill, and a simulated field radio. **Not checked:** a real robot, whose limits may need
 other numbers, and a real VH-109. AdvantageKit's names were read in its source.
+
+## 2026-12-29: Any laptop joins: Mac and Linux, a short name, a check, and leaving
+
+**Galaxia Join runs on a Mac and Linux too**, as a launch daemon or a systemd service, with the same page, code and yes.
+`http://join.local` leads to the page for new computers, and `/join/sign` is a sign with a QR code for the wall screen. After the
+yes the laptop tries the way to the robot (its answer, port 22, its program, its page) and has words for each thing that fails. One
+press takes everything off and tells the field. A router that answers for every address no longer makes every address look taken.
+
+**Decided:** not `galaxia.local`, since a driver station PC may have that name. The page shows no checksum, only the command for
+it: whoever puts up a false page could put up a false sum, so it is compared with the field computer's own screen. The door on
+port 80 leads to `/join` and nothing else. Two computers with one code can neither be let in. One address can have eight
+requests at most, and the list takes one from each address first. `GET /api/v1/join` needs no sign-in and says the page's
+address and whether joining is open, no names.
+**Checked** on a played network with the real programs (Linux), with a router that answers for all and a computer that has the
+address. The services and addresses are tried on GitHub's own Windows, Mac and Linux machines. **Not checked:** a real laptop,
+robot or field router, and `join.local` from a phone.

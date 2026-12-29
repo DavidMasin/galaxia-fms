@@ -618,7 +618,7 @@ func (controller *Controller) configureDns() {
 	if profile.Internet.Router == "" && !profile.AccessSettings().On {
 		ip = ""
 	}
-	controller.dns.SetLocal(controller.Access.localName, controller.Access.mustChoose)
+	controller.dns.SetLocal(controller.localName, controller.Access.mustChoose)
 	controller.dns.SetAllow(controller.InternetAllowed)
 	controller.dns.Configure(ip, profile.fieldNetwork(), profile.Internet.Router, on)
 }

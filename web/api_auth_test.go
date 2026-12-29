@@ -443,6 +443,8 @@ func TestEveryRouteAsksWhoIsThere(t *testing.T) {
 		// Ends the session of whoever sends it, if there is one.
 		"POST /logout",
 		// A team's phone, without an account, and devices, which send a token of their own.
+		// The address of the page for a new computer, which a wall screen shows to whoever stands there.
+		"GET /api/v1/join",
 		"POST /queue/join", "PUT /api/v1/devices/{id}/manifest", "POST /api/v1/devices/{id}/in/{ch}",
 		"GET /api/v1/devices/ws", "GET /api/v1/devices/{id}/out",
 		// The boards fetch their firmware here, and have no login; the files hold no passwords.

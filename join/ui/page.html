@@ -29,6 +29,10 @@ button { min-height: 48px; padding: 10px 20px; font: inherit; font-weight: 500; 
 button:hover { background: var(--brand-fill-hover); }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
 code { font-family: var(--mono); overflow-wrap: anywhere; }
+.fix { color: var(--text); }
+button.quiet { background: transparent; color: var(--text); border-color: var(--line-2); }
+button.quiet:hover { background: var(--panel); }
+button:disabled { opacity: .6; cursor: default; }
 .problem { color: var(--red); }
 .hidden { display: none; }
 </style>
@@ -45,6 +49,7 @@ code { font-family: var(--mono); overflow-wrap: anywhere; }
   <h2 id="codeTitle"></h2>
   <div class="code" id="code"></div>
   <p id="codeText"></p>
+  <p class="muted small" id="asked"></p>
   <button type="button" id="confirm">Yes, the same code</button>
   <p class="problem small" id="confirmProblem" role="alert"></p>
 </div>
@@ -64,8 +69,17 @@ code { font-family: var(--mono); overflow-wrap: anywhere; }
   <p class="muted small" id="until"></p>
 </div>
 
-<p class="muted small" style="margin-top:24px">You can close this page. Galaxia Join works in the background, and only on the
-  field's network. To see this page again or to take it off this computer, open <strong>Galaxia Join</strong> in the Start menu.</p>
+<div class="card" id="leaveCard">
+  <h2>Done at this field?</h2>
+  <p id="leaveText">You need not do anything when you go: away from the field's network Galaxia Join does nothing. To put this computer
+    back as it was before, take it off.</p>
+  <button type="button" class="quiet" id="leave">Take it off this computer</button>
+  <button type="button" class="quiet hidden" id="stay">Keep it</button>
+  <p class="problem small" id="leaveProblem" role="alert"></p>
+</div>
+
+<p class="muted small" id="foot" style="margin-top:24px">You can close this page. Galaxia Join works in the background. To see this page
+  again, <span id="again"></span>.</p>
 </main>
 <script src="/page.js"></script>
 <script src="/ending.js"></script>

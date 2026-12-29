@@ -234,6 +234,9 @@ func stopService(remove bool) error {
 	}
 	defer service.Close()
 	status, err := service.Control(svc.Stop)
+	if errors.Is(err, windows.ERROR_SERVICE_CANNOT_ACCEPT_CTRL) {
+		status, err = service.Query() // It is ending already.
+	}
 	// It takes off its address first, for which Windows needs a moment.
 	for range 200 {
 		if err != nil || status.State == svc.Stopped {
@@ -282,6 +285,14 @@ func remove() error {
 		return errors.Join(err, windows.MoveFileEx(path, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT))
 	}
 	return errors.Join(err, os.RemoveAll(filepath.Dir(programPath())))
+}
+
+// takeSelfOff is for the service itself, whose page was asked for it: another copy goes on when this one has ended.
+func takeSelfOff(string) error {
+	command := exec.Command(programPath(), "remove")
+	command.Env = append(os.Environ(), "GALAXIA_QUIET=1")
+	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return command.Start()
 }
 
 func copyProgram(from, to string) error {

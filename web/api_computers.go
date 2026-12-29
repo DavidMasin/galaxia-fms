@@ -58,6 +58,11 @@ func (web *Web) addComputerRoutes(mux *routeMux) {
 		host := (&url.URL{Host: r.Host}).Hostname()
 		http.Redirect(w, r, "http://"+net.JoinHostPort(host, strconv.Itoa(fieldctl.FieldAppPort))+"/join", http.StatusFound)
 	})
+	mux.HandleFunc("GET /join/sign", func(w http.ResponseWriter, r *http.Request) {
+		host := (&url.URL{Host: r.Host}).Hostname()
+		http.Redirect(w, r, "http://"+net.JoinHostPort(host, strconv.Itoa(fieldctl.FieldAppPort))+"/join/sign", http.StatusFound)
+	})
+	mux.HandleUnlocked("GET /api/v1/join", web.apiJoinStartHandler)
 	mux.HandleUnlocked("GET /api/v1/computers", web.apiComputersHandler)
 	mux.HandleUnlocked("POST /api/v1/computers/{key}", web.apiComputerHandler)
 }
@@ -101,7 +106,23 @@ func (web *Web) userMayGive(w http.ResponseWriter, r *http.Request, wants ...str
 	return false
 }
 
+const whySameCode = "Two computers show this same code, which does not happen by itself: let neither in. Take Galaxia Join off the " +
+	"one you know, put it on again, and compare its new code."
+
 const whyNotGive = "This computer would get more than your account may do itself. Ask an admin."
+
+// apiJoinStartHandler says where a new computer starts, for a QR code on a wall screen or a phone. Everybody on the network may
+// know that, and it says nothing of who is here.
+func (web *Web) apiJoinStartHandler(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), computersCheckPeriod)
+	defer cancel()
+	var start fieldctl.JoinStart
+	if err := askFieldApp(ctx, "GET", "/api/join", nil, &start); err != nil {
+		writeFieldAppError(w, err)
+		return
+	}
+	writeJson(w, http.StatusOK, start)
+}
 
 func (web *Web) apiComputersHandler(w http.ResponseWriter, r *http.Request) {
 	if !web.lockedPart(w, func(w http.ResponseWriter) bool { return web.userMayGive(w, r) }) {
@@ -110,7 +131,11 @@ func (web *Web) apiComputersHandler(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), accessChangeLimit)
 	defer cancel()
 	var computers fieldctl.RobotComputers
-	if err := askFieldApp(ctx, "GET", "/api/robot-computers", nil, &computers); err != nil {
+	path := "/api/robot-computers"
+	if code := r.URL.Query().Get("code"); code != "" {
+		path += "?code=" + url.QueryEscape(code) // The one whose screen shows it, however many wait.
+	}
+	if err := askFieldApp(ctx, "GET", path, nil, &computers); err != nil {
 		writeFieldAppError(w, err)
 		return
 	}
@@ -120,11 +145,17 @@ func (web *Web) apiComputersHandler(w http.ResponseWriter, r *http.Request) {
 func (web *Web) answerComputers(w http.ResponseWriter, r *http.Request, computers fieldctl.RobotComputers) {
 	web.lockedPart(w, func(w http.ResponseWriter) bool {
 		who := web.requestIdentity(r)
+		if computers.Programs == nil {
+			computers.Programs = []fieldctl.JoinProgram{} // An older field app.
+		}
 		answer := apiComputers{RobotComputers: computers, Waiting: []apiWaitingComputer{}}
 		for _, waiting := range computers.Waiting {
 			row := apiWaitingComputer{WaitingComputer: waiting, MayLetIn: web.mayGive(r, who, waiting.Wants...)}
 			if !row.MayLetIn {
 				row.Why = whyNotGive
+			}
+			if waiting.SameCode {
+				row.MayLetIn, row.Why = false, whySameCode
 			}
 			answer.Waiting = append(answer.Waiting, row)
 		}
@@ -267,7 +298,7 @@ func (waiting *waitingComputers) now(ctx context.Context) int {
 	var computers fieldctl.RobotComputers
 	// Without a field app, or with an older one, nobody waits.
 	_ = askFieldApp(ctx, "GET", "/api/robot-computers", nil, &computers)
-	waiting.at, waiting.count = time.Now(), len(computers.Waiting)
+	waiting.at, waiting.count = time.Now(), len(computers.Waiting)+computers.More
 	return waiting.count
 }
 

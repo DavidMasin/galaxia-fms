@@ -57,8 +57,11 @@ func serveTestFieldApp(t *testing.T) *fieldctl.Controller {
 		writeJsonError(w, http.StatusUnprocessableEntity, err.Error())
 	})
 	mux.HandleFunc("GET /api/robot-computers", func(w http.ResponseWriter, r *http.Request) {
-		computers, _ := controller.RobotComputers()
+		computers, _ := controller.FindRobotComputers(r.URL.Query().Get("code"))
 		writeJson(w, http.StatusOK, computers)
+	})
+	mux.HandleFunc("GET /api/join", func(w http.ResponseWriter, r *http.Request) {
+		writeJson(w, http.StatusOK, controller.JoinStart())
 	})
 	mux.HandleFunc("POST /api/robot-computers/{key}", func(w http.ResponseWriter, r *http.Request) {
 		var answer fieldctl.ComputerAnswer

@@ -34,6 +34,9 @@ a:focus-visible, summary:focus-visible { outline: 3px solid var(--brand); outlin
 section, details { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 16px 20px; margin-top: 16px; }
 summary { cursor: pointer; font-weight: 500; } details[open] summary { margin-bottom: 12px; }
 details ol { margin: 0; padding-left: 22px; } details li { margin-bottom: 6px; }
+pre { margin: 0 0 12px; padding: 12px 14px; font: 400 15px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--panel-2); border: 1px solid var(--line-2); border-radius: 10px; user-select: all; }
+details .steps { margin-top: 12px; }
 code { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
 </style>
 </head>
@@ -49,28 +52,62 @@ code { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
   <p><code>http://{{.Host}}/join</code></p></section>
 {{end}}
 
-{{if .Ready}}
-<ol class="steps">
+{{if .Waits}}<section role="status"><p><strong>Not now:</strong> {{.Waits}} You can set this computer up meanwhile.</p></section>{{end}}
+
+{{define "code"}}<li><h2>Read your code to whoever runs the field</h2>
+    <p>A page opens and shows a code. They see the same one, and press <strong>Let it in</strong>.</p></li>
+  <li><h2>Press &ldquo;Yes, the same code&rdquo;</h2>
+    <p>That is all. The page says when you can put code on the robot, and what is missing if you cannot.</p></li>{{end}}
+
+{{define "windows"}}<ol class="steps">
   <li><h2>Get Galaxia Join</h2>
     <p>For Windows 10 and 11, {{.Size}} MB.</p>
     <a class="main" href="{{.Program}}" download>Download Galaxia Join</a></li>
+  <li><h2>Check that it is the right file</h2>
+    <p>Anybody on this network could give you a false file, and a false page too. Open PowerShell where you saved it and type:</p>
+    <pre>Get-FileHash galaxia-join.exe</pre>
+    <p>Compare it with <strong>the field computer's own screen</strong>: Galaxia Field, Access, By hand and checking the program. A checksum on
+      this page proves nothing, so none is here.</p></li>
   <li><h2>Open it</h2>
-    <p>Windows shows a blue box, <strong>Windows protected your PC</strong>, with <strong>Unknown publisher</strong>. That is expected:
-      this program is not signed with a paid certificate. Choose <strong>More info</strong>, then <strong>Run anyway</strong>. Do that only
-      for the file from this page; your browser may ask whether to keep it first.</p>
+    <p>Windows shows a blue box, <strong>Windows protected your PC</strong>, with <strong>Unknown publisher</strong>. That is so because
+      this program has no paid certificate: Windows does not know who made it, and only you can tell, by the checksum. If it is the same,
+      choose <strong>More info</strong>, then <strong>Run anyway</strong>. If it is another one, delete the file and tell whoever runs
+      the field.</p>
     <p>Then choose <strong>Yes</strong> when Windows asks whether it may make changes.</p></li>
-  <li><h2>Read your code to whoever runs the field</h2>
-    <p>A page opens and shows a code. They see the same one, and press <strong>Let it in</strong>.</p></li>
-  <li><h2>Press &ldquo;Yes, the same code&rdquo;</h2>
-    <p>That is all. The page says when you can put code on the robot.</p></li>
-</ol>
+  {{template "code"}}
+</ol>{{end}}
+
+{{define "terminal"}}<ol class="steps">
+  <li><h2>Get Galaxia Join</h2>
+    <p>Open {{if .Linux}}a terminal{{else}}Terminal (on a Mac: press &#8984; and the space bar, and type Terminal){{end}}, and paste:</p>
+    <pre>curl -fo galaxia-join "http://{{.Host}}{{.Get}}$(uname -s)-$(uname -m)"</pre></li>
+  <li><h2>Check that it is the right file</h2>
+    <p>Anybody on this network could give you a false file, and a false page too. {{if .Linux}}Type:{{else}}Type (on Linux
+      <code>sha256sum</code> instead of <code>shasum -a 256</code>):{{end}}</p>
+    <pre>{{if .Linux}}sha256sum galaxia-join{{else}}shasum -a 256 galaxia-join{{end}}</pre>
+    <p>Compare it with <strong>the field computer's own screen</strong>: Galaxia Field, Access, By hand and checking the program. This
+      program is not signed, and a file that comes this way is not checked by the computer, so only you can tell.</p></li>
+  <li><h2>Start it</h2>
+    <pre>chmod +x galaxia-join &amp;&amp; ./galaxia-join</pre>
+    <p>It asks for your password, because it gives this computer an address on the robot's network.</p></li>
+  {{template "code"}}
+</ol>{{end}}
+
+{{if and .Terminal .Others}}
+{{template "terminal" .}}
+{{if .Ready}}<details><summary>On Windows</summary>{{template "windows" .}}</details>{{end}}
+{{else if .Ready}}
+{{template "windows" .}}
+{{if .Others}}<details><summary>On a Mac or Linux</summary>{{template "terminal" .}}</details>{{end}}
+{{else if .Others}}
+{{template "terminal" .}}
 {{else}}
 <section><p>The field computer does not have the program for new computers. Set Galaxia Field up there with its setup
   program, or connect by hand as below.</p></section>
 {{end}}
 
-<details{{if not (or .Windows .Phone)}} open{{end}}>
-  <summary>On a Mac or Linux, or by hand</summary>
+<details{{if not (or .Ready .Others)}} open{{end}}>
+  <summary>By hand, without the program</summary>
   <ol>
     <li>Ask whoever runs the field for a free address on the robot's network. Galaxia Field shows one on its Access tab.</li>
     <li>Give your Wi-Fi or cable that address beside the one it has, with the mask <code>255.255.255.0</code> and no router.
@@ -81,18 +118,12 @@ code { font-family: var(--mono); font-size: 15px; overflow-wrap: anywhere; }
   </ol>
 </details>
 
-{{if .Ready}}
 <details>
-  <summary>What it does, and how to check the file</summary>
+  <summary>What Galaxia Join does</summary>
   <p>It gives this computer an address on the robot's network{{if .Robot}}, where the robot is <code>{{.Robot}}</code>{{end}}, while
-    the computer is here and the field is in normal mode. It does nothing on any other network. It can be taken off in the Start
-    menu, Galaxia Join.</p>
-  <p>To be sure that nobody changed the file on the way, open PowerShell where you saved it and type
-    <code>Get-FileHash galaxia-join.exe</code>. Compare it with the one on the field computer's own screen, on the Access tab. It
-    should be:</p>
-  <p><code>{{.Sum}}</code></p>
+    the computer is here and the field is in normal mode. It does nothing on any other network. To take it off, press
+    <strong>Take it off this computer</strong> on its page: that puts everything back as it was.</p>
 </details>
-{{end}}
 </main>
 </body>
 </html>

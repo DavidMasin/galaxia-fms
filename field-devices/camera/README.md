@@ -225,7 +225,7 @@ three minutes takes about 90 MB a camera. A start that is called off leaves noth
 
 - **Recordings stay after the program is closed**, unlike the pictures. Tell the people at the field that matches are
   recorded. `-record-matches=false` turns it off.
-- Above 50 GB the oldest are deleted; `-keep-gb 200` changes that, and `0` keeps all. *Change* on the page's *Recordings* does
+- Above 50 GB the oldest are deleted, those of enables before runs and matches; `-keep-gb 200` changes that, and `0` keeps all. *Change* on the page's *Recordings* does
   the same, wins over the option, and can also set a number of days. Its choices are in `recordings\settings.json`; when that file cannot
   be read nothing is deleted. What is marked **Keep**, what somebody recorded by hand, and clips are never deleted by themselves, and
   neither is the newest recording. An evening of 4 hours with 3 cameras that never stop is about 22 GB. With less than 5 GB free on the disk nothing is recorded,

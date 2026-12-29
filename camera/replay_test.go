@@ -449,6 +449,25 @@ func TestWhatIsMarkedStays(t *testing.T) {
 	recorder.disk.flush()
 	assert.Equal(t, []string{"newest", "new", "by hand", "marked"}, names())
 
+	// Without room an enable goes before a run that is older than it.
+	recorder.mutex.Lock()
+	sizes := map[*Recording]int64{}
+	for _, recording := range recorder.list {
+		sizes[recording] = 10
+	}
+	run, enable := *recorder.list[0], *recorder.list[0]
+	run.Kind, run.Kept, enable.Kind, enable.Kept = KindMatch, false, KindEnable, false
+	run.Started, enable.Started = clock.now(), clock.now()
+	list2, used, most := recorder.list, recorder.usedBytes, recorder.keepBytes
+	recorder.list = []*Recording{&run, &enable, list2[len(list2)-1]}
+	sizes[&run], sizes[&enable] = 10, 10
+	recorder.usedBytes, recorder.keepBytes = 30, 20
+	assert.Equal(t, []*Recording{&enable}, recorder.tooOld(clock.now(), sizes))
+	recorder.keepBytes = 1
+	assert.Equal(t, []*Recording{&enable, &run}, recorder.tooOld(clock.now(), sizes))
+	recorder.list, recorder.usedBytes, recorder.keepBytes = list2, used, most
+	recorder.mutex.Unlock()
+
 	// Another start of the program knows what was chosen, and that wins over the option.
 	other, err := NewRecorder(folder, 50<<30)
 	require.NoError(t, err)

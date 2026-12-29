@@ -128,7 +128,7 @@ recorded.
 | Choice | At first |
 |--------|----------|
 | Also record every time the robot is enabled, for the programming team | Off |
-| Room for recordings. Above it the oldest go | 50 GB, about 9 hours of film from 3 cameras |
+| Room for recordings. Above it the oldest go, films of enables before those of runs and matches. With 0 nothing goes, and recording stops when the disk has less than 5 GB free | 50 GB, about 9 hours of film from 3 cameras |
 | Days to keep them | No limit |
 
 A recording marked **Keep** never goes by itself, and neither do clips and what you record by hand.

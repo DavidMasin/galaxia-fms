@@ -72,24 +72,25 @@ export class Recordings {
     const gb = make("input", { type: "number", name: "gb", min: 0, max: 100000, step: 1, value: Math.round(most / 2 ** 30), required: true });
     const days = make("input", { type: "number", name: "days", min: 0, max: 3650, step: 1, value: choices.keep_days, required: true });
     const effect = make("p", { className: "problem" });
-    // As the program does it: the oldest first, and never the newest.
+    // As the program does it (tooOld in choices.go).
     const look = () => {
       let used = this.all.reduce((sum, one) => sum + sizeOf(one), 0), count = 0;
       const may = this.all.filter(automatic).reverse().slice(0, -1), limit = Number(gb.value) * 2 ** 30;
-      for (const one of may) {
-        const old = Number(days.value) > 0 && Date.now() - new Date(one.started).getTime() - one.seconds * 1000 > Number(days.value) * 864e5;
-        if (limit > 0 && used > limit || old) { used -= sizeOf(one); count++; }
-      }
-      effect.textContent = count ? `This deletes the ${count === 1 ? "oldest recording" : count + " oldest recordings"} now. It cannot be undone.` : "";
+      const old = one => Number(days.value) > 0 && Date.now() - new Date(one.started).getTime() - one.seconds * 1000 > Number(days.value) * 864e5;
+      const go = one => { used -= sizeOf(one); count++; };
+      may.filter(old).forEach(go);
+      const rest = may.filter(one => !old(one)), enabled = one => one.kind === "enable";
+      for (const one of [...rest.filter(enabled), ...rest.filter(one => !enabled(one))]) if (limit > 0 && used > limit) go(one);
+      effect.textContent = count ? `This deletes ${count === 1 ? "one recording" : count + " recordings"} now. It cannot be undone.` : "";
     };
     gb.oninput = days.oninput = look;
     look();
     ask("Recordings", [
       make("label", { className: "tick" }, enables, "Also record every time the robot is enabled, without a match or practice"),
       make("p", {}, make("small", {}, "For the programming team. It ends 5 seconds after the robot is disabled, and after 20 minutes at the latest. The people at the field have to know that they are filmed.")),
-      make("label", {}, "Room for recordings, in GB (0: no limit)", gb),
+      make("label", {}, "Room for recordings, in GB (0: until the disk is nearly full, then nothing more is recorded)", gb),
       make("label", {}, "Days to keep them (0: no limit)", days),
-      make("p", {}, make("small", {}, "The oldest are deleted first. What is marked with Keep, clips and recordings by hand always stay.")),
+      make("p", {}, make("small", {}, "The oldest are deleted first, and films of enables before those of matches and practice runs. What is marked with Keep, clips and recordings by hand always stay.")),
       effect,
     ], { check: () => send("/recordings/choices", { enables: enables.checked, keep_gb: Number(gb.value), keep_days: Number(days.value) }) });
   }

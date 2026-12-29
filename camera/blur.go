@@ -313,6 +313,15 @@ func (film *RecordedCamera) blurredFile(r *http.Request) string {
 
 // BlurAgain blurs a recording's films by what is chosen today, or takes the blur off where nothing is.
 func (recorder *Recorder) BlurAgain(id string) error {
+	return recorder.blurAnew(id, false)
+}
+
+// BlurMore does the same, but a film stays blurred as it is where nothing is chosen for its camera today.
+func (recorder *Recorder) BlurMore(id string) error {
+	return recorder.blurAnew(id, true)
+}
+
+func (recorder *Recorder) blurAnew(id string, onlyMore bool) error {
 	recorder.mutex.Lock()
 	defer recorder.mutex.Unlock()
 	recording := recorder.find(id)
@@ -334,6 +343,10 @@ func (recorder *Recorder) BlurAgain(id string) error {
 		}
 		before := film.Blur
 		recorder.wantBlur(film)
+		if onlyMore && film.Blur == nil {
+			film.Blur = before
+			continue
+		}
 		if before == nil {
 			continue
 		}

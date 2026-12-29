@@ -7,6 +7,7 @@ import time
 import xml.etree.ElementTree
 from pathlib import Path
 
+AUTHORITIES = "/apex/com.android.conscrypt/cacerts"  # Where Android has them from 14 on.
 APP = "com.frcbom.galaxiafms"
 
 
@@ -160,6 +161,25 @@ class Phone:
             if visible == "true":
                 return int(seen or frame)
         return self.height
+
+    def become_root(self):
+        """Only an emulator without Google's shop lets adb do this."""
+        if self.shell("id -un").strip() != "root":
+            self.adb("root")
+            self.adb("wait-for-device")
+
+    def trust(self, authority, name):
+        """Android itself trusts this authority from now on, as if it had come with the phone. Until it starts again."""
+        self.become_root()
+        self.adb("push", str(authority), f"/data/local/tmp/{name}")
+        said = self.shell(f"""set -e
+            from=/system/etc/security/cacerts; [ -d {AUTHORITIES} ] && from={AUTHORITIES}
+            all=/data/local/tmp/authorities; rm -rf $all; mkdir $all; cp $from/* $all/; mv /data/local/tmp/{name} $all/
+            chmod 755 $all; chmod 644 $all/*; chcon -R u:object_r:system_security_cacerts_file:s0 $all
+            for each in 1 $(pidof zygote64 zygote); do nsenter --mount=/proc/$each/ns/mnt -- mount --bind $all $from; done
+            echo trusted""")
+        if "trusted" not in said:
+            raise Problem(f"Android could not be made to trust the test's authority: {said}")
 
     def back(self):
         self.shell("input keyevent KEYCODE_BACK")

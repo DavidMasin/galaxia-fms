@@ -2921,7 +2921,7 @@ paths:
       description: >
         Puts practice on the field in place of the match that waits there; nothing starts. Fields that are left out
         stay as they were. While no team was ever named, the rest is only kept for later. A team that is not on the team list is added to it. Refused with 409 while a match or a run
-        is going on, or while the result of a match is not committed. Needs the run_matches permission.
+        is going on, or while the result of a match is not committed. Needs the run_matches or the practice permission.
       requestBody:
         required: true
         content:
@@ -2951,7 +2951,7 @@ paths:
       summary: Start the run
       description: >
         It starts for the same reasons, and is refused for the same reasons, as a match. Right after a run it starts the
-        next one with the same setup. Needs the run_matches permission.
+        next one with the same setup. Needs the run_matches or the practice permission.
       responses:
         "200":
           description: How practice stands now
@@ -2965,7 +2965,7 @@ paths:
     post:
       summary: End the run
       description: >
-        Ends it as a match is aborted: every robot stops. Needs the run_matches or the stop permission.
+        Ends it as a match is aborted: every robot stops. Needs the run_matches, practice or stop permission.
       responses:
         "200":
           description: How practice stands now
@@ -2979,7 +2979,7 @@ paths:
     post:
       summary: Make the next run ready
       description: >
-        The same teams and part again. It does not start it. Needs the run_matches permission.
+        The same teams and part again. It does not start it. Needs the run_matches or the practice permission.
       responses:
         "200":
           description: How practice stands now
@@ -2993,7 +2993,7 @@ paths:
     post:
       summary: Mark this moment of the run
       description: >
-        Keeps the seconds since the start, to find the moment again. Needs the run_matches or the score permission.
+        Keeps the seconds since the start, to find the moment again. Needs the run_matches, practice or score permission.
       responses:
         "200":
           description: How practice stands now
@@ -3006,7 +3006,7 @@ paths:
     delete:
       summary: Take the last mark back
       description: >
-        Needs the run_matches or the score permission.
+        Needs the run_matches, practice or score permission.
       responses:
         "200":
           description: How practice stands now
@@ -3041,7 +3041,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: integer}}
     patch:
       summary: Correct the driver or the note of a run
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       requestBody:
         required: true
         content:
@@ -3063,7 +3063,7 @@ paths:
         "404": {$ref: "#/components/responses/Error"}
     delete:
       summary: Delete a run
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       responses:
         "204": {description: It is deleted}
         "400": {$ref: "#/components/responses/Error"}
@@ -4478,7 +4478,7 @@ paths:
     post:
       summary: Make a drill, or change one
       description: >-
-        Needs the run_matches permission. Without an id it is a new one. When what the drill asks changes, its version goes
+        Needs the run_matches or the practice permission. Without an id it is a new one. When what the drill asks changes, its version goes
         up and results count from there. A lamp that may be a moving part is refused.
       requestBody:
         required: true
@@ -4501,7 +4501,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string}}
     delete:
       summary: Take a drill off the list; its runs stay
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       responses:
         "204": {description: It is off the list}
         "401": {$ref: "#/components/responses/Error"}
@@ -4513,7 +4513,7 @@ paths:
       - {name: id, in: path, required: true, schema: {type: string}}
     post:
       summary: Bring a drill back that was taken off the list
-      description: Needs the run_matches permission.
+      description: Needs the run_matches or the practice permission.
       responses:
         "204": {description: It is on the list}
         "400": {$ref: "#/components/responses/Error"}

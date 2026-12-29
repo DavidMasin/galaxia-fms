@@ -91,7 +91,7 @@ func Changes(round Round) Plan {
 		}
 		if known.key == round.Want.Key {
 			inOurs = true
-		} else if told == nil || madeByStudio(known.key, file.Path) {
+		} else if told == nil || known.madeByStudio() {
 			// Studio found the file in the storage before we told Cloud about it. Out of any other run it is not taken: there
 			// somebody put it.
 			if target.ID == "" || known.RunID != target.ID {
@@ -148,7 +148,7 @@ func (round Round) target() (target RunRef, left bool) {
 		if known == nil {
 			continue
 		}
-		if left = false; known.RunID == "" || known.key == round.Want.Key || madeByStudio(known.key, file.Path) ||
+		if left = false; known.key == round.Want.Key || known.madeByStudio() ||
 			moved != "" && moved != known.RunID {
 			return target, false
 		}
@@ -160,10 +160,13 @@ func (round Round) target() (target RunRef, left bool) {
 	return target, left
 }
 
-// madeByStudio says whether a run is one that Studio made by itself for a file it found, or none at all.
-func madeByStudio(key, path string) bool {
-	folder := path[:strings.LastIndex(path, "/")+1]
-	return key == "" || key == "video:"+path || strings.HasPrefix(key, strings.TrimSuffix(folder, "/")+"#")
+// madeByStudio says whether the file is in a run that Studio made by itself when it found the file, or in none at all.
+func (file *listed) madeByStudio() bool {
+	if file.RunID == "" {
+		return true
+	}
+	folder := file.Path[:strings.LastIndex(file.Path, "/")+1]
+	return file.key == "video:"+file.Path || strings.HasPrefix(file.key, strings.TrimSuffix(folder, "/")+"#")
 }
 
 func (round Round) filmChanges(file Stored, known *listed) []Change {
@@ -283,7 +286,7 @@ type listed struct {
 func (round Round) known(path string) *listed {
 	if round.Have == nil {
 		if told := round.Was.file(path); told != nil {
-			return &listed{CloudFile{Size: told.Size, Camera: told.Camera, Offset: told.Offset}, round.Was.Key}
+			return &listed{CloudFile{Path: path, Size: told.Size, Camera: told.Camera, Offset: told.Offset}, round.Was.Key}
 		}
 		return nil
 	}

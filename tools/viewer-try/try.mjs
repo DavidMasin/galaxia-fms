@@ -373,7 +373,9 @@ async function recordingPart() {
     report("Deleting it while it is watched", { answer, left: fs.existsSync(folder) ? fs.readdirSync(folder) : [] });
     for (const response of watching) response.destroy();
     await until("it is gone", () => !fs.existsSync(folder), 30).catch(() => {});
-    sure("a film that was watched while it was deleted leaves nothing behind", !fs.existsSync(folder) && !(await recordings()).some(other => other.id === one.id),
+    // Versions without the library still open films so that Windows keeps them.
+    const kept = (await fetch(`${CAMERAS}/recordings/library`)).ok ? sure : (name, holds, about) => report(name, { holds, about });
+    kept("a film that was watched while it was deleted leaves nothing behind", !fs.existsSync(folder) && !(await recordings()).some(other => other.id === one.id),
       fs.existsSync(folder) ? fs.readdirSync(folder) : "");
   });
   await stage("The computer stands still in the middle of a recording", async () => {

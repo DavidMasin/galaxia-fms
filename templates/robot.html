@@ -67,6 +67,7 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
           <a class="btn btn-secondary" id="recordingLog">Download for AdvantageScope</a>
           <a class="btn btn-secondary" id="recordingCsv">Download these graphs as CSV</a>
         </div>
+        <div class="mt-3 d-none" id="recordingOwn"></div>
         <div class="mt-3" id="recordingDeleteBox">
           <button type="button" class="btn btn-outline-danger" id="recordingDelete">Delete</button>
         </div>
@@ -220,6 +221,28 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
       </fieldset>
       <p class="text-secondary d-none" id="settingsWatch">Your account can set limits. Choosing the robot needs an account
         that may put code on it.</p>
+      <section id="ownLogs" class="d-none mb-4">
+        <h3 class="h6">The robot's own logs</h3>
+        <p class="text-secondary">DogLog and WPILib write a log on the robot with everything the program logged. Galaxia can
+          fetch the part of each recording from it. It only reads, only while the robot is disabled, and never while a
+          qualification or playoff match is on the field.</p>
+        <label class="form-check mb-2"><input type="checkbox" class="form-check-input" id="ownLogsOn"> Fetch the robot's own
+          log of each recording</label>
+        <div class="row g-3 mb-2">
+          <div class="col-sm-6">
+            <label for="ownLogsUser" class="form-label">Login on the robot, only if you changed it</label>
+            <input type="text" class="form-control" id="ownLogsUser" maxlength="100" placeholder="The one it came with"
+              autocapitalize="off" autocomplete="off" spellcheck="false">
+          </div>
+          <div class="col-sm-6">
+            <label for="ownLogsPassword" class="form-label">Its password</label>
+            <input type="password" class="form-control" id="ownLogsPassword" maxlength="100" autocomplete="new-password">
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm mb-2" id="ownLogsSave">Save this and look at the robot</button>
+        <div id="ownLogsStatus" class="text-secondary small text-break" role="status"></div>
+        <p class="robot-refused mb-0" id="ownLogsFailed" role="alert"></p>
+      </section>
       <h3 class="h6">Limits</h3>
       <p class="text-secondary">A value beyond its limit shows at the top of this page, and in the recording.</p>
       <div id="limits"></div>
@@ -274,6 +297,7 @@ recording by static/js/robot_recording.js. Whatever comes from the robot or from
 {{define "script"}}
 <script src="/static/js/robot_shared.js"></script>
 <script src="/static/js/film_links.js"></script>
+<script src="/static/js/robot_own_logs.js"></script>
 {{if .Recording}}
 <script src="/static/js/robot_recording.js"></script>
 {{else}}

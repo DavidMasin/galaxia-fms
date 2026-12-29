@@ -126,7 +126,8 @@ type Recording struct {
 	FieldMarks   []FieldMark  `json:"fieldMarks"`
 	Incomplete   bool         `json:"incomplete"` // Some values are missing, as the disk was too slow.
 	Bytes        int64        `json:"bytes"`
-	StartUs      int64        `json:"startUs"` // The start by the robot's clock, which the log's times are in.
+	StartUs      int64        `json:"startUs"`          // The start by the robot's clock, which the log's times are in.
+	OwnLog       *OwnLog      `json:"ownLog,omitempty"` // The log that the robot itself wrote, if it is fetched.
 
 	unsaved bool
 }
@@ -615,6 +616,7 @@ func (recorder *Recorder) finish(session *session) {
 	if touch {
 		recorder.drop(recording)
 	} else {
+		recorder.wantOwn(recording)
 		recorder.tell("robot.recording_saved", map[string]any{"id": recording.Id, "seconds": recording.Seconds})
 	}
 	recorder.mutex.Unlock()
@@ -663,7 +665,7 @@ func (recorder *Recorder) makeRoom() {
 		if !recording.Starred && !recording.GoingOn {
 			recorder.drop(recording)
 			gone = append(gone, recording.Id)
-			used -= recording.Bytes
+			used -= recording.size()
 		}
 	}
 	recorder.mutex.Unlock()
@@ -676,7 +678,7 @@ func (recorder *Recorder) makeRoom() {
 func (recorder *Recorder) used() int64 {
 	total := int64(0)
 	for _, recording := range recorder.list {
-		total += recording.Bytes
+		total += recording.size()
 	}
 	if recorder.session != nil {
 		total += recorder.session.written

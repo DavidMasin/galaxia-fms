@@ -179,6 +179,7 @@ type Recorder struct {
 	radio      *Radio // The newest, or nil.
 	toldAt     time.Time
 	told       map[string][]time.Time
+	own        ownLogs // The logs on the robot itself; see ownlog.go.
 }
 
 // New makes a recorder that keeps its files in folder. It reads its settings, and nothing else happens until Run.
@@ -190,6 +191,7 @@ func New(folder string, events *bus.Bus) *Recorder {
 	if err := recorder.loadSettings(); err != nil {
 		log.Printf("The robot page starts with its first settings: %v", err)
 	}
+	recorder.loadOwnLogs()
 	recorder.forget()
 	recorder.publish()
 	return recorder
@@ -245,6 +247,11 @@ func (recorder *Recorder) Run(ctx context.Context) {
 			recorder.write()
 		}
 	}()
+	collected := make(chan struct{})
+	go func() {
+		defer close(collected)
+		recorder.collectOwn(ctx)
+	}()
 	sampled := make(chan struct{})
 	go func() {
 		defer close(sampled)
@@ -274,6 +281,7 @@ func (recorder *Recorder) Run(ctx context.Context) {
 	}
 	<-written
 	<-sampled
+	<-collected
 	recorder.write()
 	recorder.files.Lock()
 	recorder.writeConnection(true)

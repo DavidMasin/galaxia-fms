@@ -127,6 +127,26 @@ want to keep elsewhere.
 With the field's cameras, a recording also leads to its film (on the computer that has the film, and only there) and, once
 DogLog is set up, to its run in DogLog Studio. Studio asks for a sign-in and shows the run to your DogLog team.
 
+## The robot's own logs
+
+DogLog, and WPILib's DataLogManager, write a log on the robot itself with everything the program logged, also what it does not
+publish. Galaxia can fetch the part of each recording from it. This is off until you turn it on: **Settings → The robot's own
+logs → Fetch the robot's own log of each recording → Save this and look at the robot**. It then says what it found. The page of a
+recording gets **Download the robot's own log**.
+
+- **It only reads**, over SFTP, and only when the robot said itself that it has been disabled for five seconds. It breaks off when
+  the robot is enabled, and goes on later where it stopped. In a qualification or playoff match it does nothing.
+- **It goes slowly**, at most half a megabyte a second and 300 MB at a time, one file after the other. A log that was not to be had
+  within three days is given up.
+- **The login.** Without one of yours it tries those that every robot comes with: `systemcore` with the password `systemcore`, and
+  `lvuser` without a password on a roboRIO. If you changed it, enter yours. The password is kept on the FMS's computer in the
+  user's private Galaxia folder, and is in no page, log or backup.
+- **Another computer at the robot's address** gets no login: Galaxia remembers the robot's key from the first time. After you
+  put a new image on the robot, press **Save this and look at the robot** once.
+- Only files that end in `.wpilog` are read, not `.wpilogxz`. Logs written by AdvantageKit were not tried.
+- Leave **Upload logs automatically** of DogLog Studio off when the recordings go to DogLog from here, or the same data is there
+  twice.
+
 ## Good to know
 
 - Values that a program does not publish cannot be shown. **DogLog** publishes them under `/Telemetry/`, also with a field
@@ -143,7 +163,7 @@ DogLog is set up, to its run in DogLog Studio. Studio asks for a sign-in and sho
 | | Needs the permission |
 |---|---|
 | See the page, write notes, marks, pins and limits | Reach the robot |
-| Choose the robot, switch recording off, delete recordings | Put code on the robot |
+| Choose the robot, switch recording off, delete recordings, fetch the robot's own logs | Put code on the robot |
 
 A team's account sees only its own team's robot and recordings. The activity log says who changed what.
 

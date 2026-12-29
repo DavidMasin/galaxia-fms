@@ -65,7 +65,7 @@ What a test on a simulator can press or read, by file. Every screen also has `sc
 | `app/(tabs)/score/[panel].tsx` | `screen.scorePanel` | `score.commit`, `score.message` |
 | `app/(tabs)/score/index.tsx` | `screen.score` | `panel.<id>`, `referee.head`, `referee.line`, `referee.name` |
 | `app/(tabs)/score/referee.tsx` | `screen.referee` | `called.<id>`, `called.<id>.remove`, `called.<id>.robot`, `card.<station>`, `foul.<id>.<id>`, `referee.commit`, `referee.done`, `referee.mark`, `referee.message`, `referee.reset`, `referee.volunteers` |
-| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.demo`, `fields.error`, `fields.insideDemo`, `fields.join`, `fields.leaveDemo`, `fields.looking`, `fields.scan`, `fields.trouble` |
+| `app/fields.tsx` | `screen.fields` | `field.<id>`, `field.found`, `fields.address`, `fields.connect`, `fields.demo`, `fields.error`, `fields.insideDemo`, `fields.join`, `fields.leaveDemo`, `fields.looking`, `fields.scan`, `fields.stopwatch`, `fields.trouble` |
 | `app/join.tsx` | `screen.join` | `join.add`, `join.address`, `join.away`, `join.code`, `join.error`, `join.name`, `join.next`, `join.password`, `join.submit`, `join.username` |
 | `app/login.tsx` | `screen.login` | `login.away`, `login.error`, `login.fields`, `login.join`, `login.password`, `login.request`, `login.setup`, `login.submit`, `login.username` |
 | `app/request.tsx` | `screen.request` | `request.error`, `request.name`, `request.password`, `request.sent`, `request.submit`, `request.team`, `request.username` |

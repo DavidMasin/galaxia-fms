@@ -4,7 +4,7 @@ import * as Device from 'expo-device';
 import {
   createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore,
 } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { FieldClient, FieldError } from '@/api/client';
 import { DemoClient } from '@/api/demo-client';
 import { fieldLink } from '@modules/field-link';
@@ -14,6 +14,7 @@ import { may, type Permission } from '@/lib/permissions';
 import { SameField } from '@/lib/same-field';
 import { stopTimeoutMs } from '@/lib/stop';
 import { orAfter } from '@/lib/time';
+import { untilRead } from '@/lib/until-read';
 import { t } from '@/strings';
 import { freeColor } from '@/theme/field-colors';
 import { LiveField, type LiveKey } from './live';
@@ -21,6 +22,8 @@ import { keepApart, readFields, readToken, type SavedField, writeFields, writeTo
 
 interface Session {
   ready: boolean;
+  // The phone does not give out what the app has kept, as while it is locked. Until it does, ready stays false.
+  shut: boolean;
   fields: SavedField[];
   field: SavedField | null;
   client: FieldClient | null;
@@ -109,8 +112,22 @@ export const isOpen = (field: { id: string }) => field.id.startsWith('open:');
 // A field saved by an app from before HTTPS: anybody on the Wi-Fi may have seen its token, so it is not used again.
 const isUnproven = (field: SavedField) => !field.cert && !isOpen(field) && Platform.OS !== 'web';
 
+// Until the person comes back to the app, or a moment later.
+function untilActive(): Promise<void> {
+  return new Promise((resolve) => {
+    const go = () => {
+      clearTimeout(timer);
+      watching.remove();
+      resolve();
+    };
+    const timer = setTimeout(go, 1000);
+    const watching = AppState.addEventListener('change', (state) => state === 'active' && go());
+  });
+}
+
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
+  const [shut, setShut] = useState(false);
   const [fields, setFields] = useState<SavedField[]>([]);
   const [field, setField] = useState<SavedField | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -159,14 +176,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
+      // Nothing is shown before this has worked: adding a field to a list that could not be read would forget all others.
+      known.current = await untilRead(readFields, untilActive, () => setShut(true));
+      setShut(false);
       try {
-        known.current = await readFields();
         setFields(known.current);
         if (known.current.length > 0) {
           await enter(known.current[0]);
         }
       } finally {
-        // Whatever the keychain says: without this the app would show nothing but its first picture for ever.
+        // Whatever the keychain says about the token: without this the app would show nothing but its first picture for ever.
         setReady(true);
       }
     })();
@@ -253,7 +272,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const keptPermissions = token === null ? null : fields.find((other) => other.id === field?.id)?.permissions;
   const value: Session = {
-    ready, fields, client, live, open, otherField, signedOut, startDemo, leaveDemo,
+    ready, shut, fields, client, live, open, otherField, signedOut, startDemo, leaveDemo,
     demo: demo !== null,
     field: demo === null ? field : demoSaved,
     account: demo === null ? account : demo.demo.recorded.auth.account,

@@ -1,5 +1,6 @@
 import { sortNearby, whereIs } from '@/lib/again-at';
 import { firstScreen, suggestedUsername } from '@/lib/first-screen';
+import { untilRead } from '@/lib/until-read';
 
 test('each role starts where its work is', () => {
   expect(firstScreen('programmer', 'practice', true)).toBe('/more/programming');
@@ -63,4 +64,26 @@ test('a lost field is looked for elsewhere, and only it is taken', async () => {
   expect(asked).toEqual(['one:8080', 'none:8080', 'two:8080', 'three:8080']);
   expect(await whereIs(known, ['one:8080', 'two:8080'], ask)).toBeNull();
   expect(await whereIs({ ...known, cert: '' }, ['three:8080'], ask)).toBeNull();
+});
+
+test('fields that cannot be read are not known yet, never none', async () => {
+  let shut = 3;
+  const written: string[][] = [];
+  const read = async () => {
+    if (shut-- > 0) {
+      throw new Error('the keychain is shut');
+    }
+    return ['school', 'event'];
+  };
+  const failed = jest.fn();
+  let known: string[] | undefined;
+  const start = untilRead(read, async () => {
+    expect(known).toBeUndefined(); // While it waits there is no list that anything could be added to.
+  }, failed).then((fields) => {
+    known = fields;
+  });
+  await start;
+  written.push([...known!, 'new']);
+  expect(failed).toHaveBeenCalledTimes(3);
+  expect(written).toEqual([['school', 'event', 'new']]);
 });

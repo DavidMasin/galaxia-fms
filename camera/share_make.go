@@ -149,10 +149,9 @@ func (recorder *Recorder) filmsToShare(ctx context.Context, job *shareJob, id st
 }
 
 // shareBlurred tells the only answer of ShareFile that is worth waiting for from those that stay as they are: a film that
-// could not be blurred, and one that was deleted. It goes by the words of ErrBlurWaits, as a program without blurring does
-// not have it. With other words a clip would end with a problem, and never show what has to be blurred.
+// could not be blurred, and one that was deleted.
 func shareBlurred(path string, err error) (string, string, error) {
-	if err != nil && err.Error() == "waiting for blur" {
+	if errors.Is(err, ErrBlurWaits) {
 		return "", "That is done by itself.", nil
 	}
 	return path, "", err

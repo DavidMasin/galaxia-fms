@@ -368,7 +368,7 @@ func TestAClipWaitsForWhatIsMoreImportant(t *testing.T) {
 func TestAClipWaitsOnlyForBlurThatComes(t *testing.T) {
 	bench := newShareBench(t)
 	lock := &bench.recorder.share.mutex
-	answer := errors.New("waiting for blur")
+	answer := ErrBlurWaits
 	bench.recorder.FilmToShare = func(id string, film *RecordedCamera) (string, string, error) {
 		lock.Lock()
 		defer lock.Unlock()
@@ -383,7 +383,7 @@ func TestAClipWaitsOnlyForBlurThatComes(t *testing.T) {
 		{os.ErrNotExist, "The recording was deleted before the clip was made."},
 	} {
 		lock.Lock()
-		answer = errors.New("waiting for blur")
+		answer = ErrBlurWaits
 		lock.Unlock()
 		number := bench.wish(`{"from":9,"to":11,"cameras":["c"]}`)
 		require.Eventually(t, func() bool { return strings.Contains(bench.job(number).Why, "until the film is blurred") },

@@ -105,7 +105,7 @@ func (s *soak) end(how string) {
 		<-f.exited
 	}
 	text, _ := os.ReadFile(f.log)
-	for _, bad := range []string{"panic:", "fatal error:", "DATA RACE", "goroutine leak", "all goroutines are asleep"} {
+	for _, bad := range []string{"panic:", "panic serving", "fatal error:", "DATA RACE", "goroutine leak", "all goroutines are asleep"} {
 		if at := strings.Index(string(text), bad); at >= 0 {
 			piece := string(text[at:min(len(text), at+3000)])
 			s.check("the FMS says nothing alarming ("+bad+")", errors.New(piece))

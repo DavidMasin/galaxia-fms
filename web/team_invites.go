@@ -55,8 +55,8 @@ func (web *Web) createTeamInvites(r *http.Request, request teamInvites) ([]named
 		return nil, errors.New("write at least one name")
 	case len(names) > maxTeamInvites:
 		return nil, fmt.Errorf("that are %d names; one sheet has at most %d", len(names), maxTeamInvites)
-	case request.Role == model.RoleAdmin:
-		return nil, errors.New("invite an admin alone: a sheet is seen by everybody it goes round to")
+	case request.Role.Can(model.PermAccounts) || request.Role.Can(model.PermLetIn):
+		return nil, errors.New("invite an admin or a mentor alone: a sheet is seen by everybody it goes round to")
 	}
 	endsAt, err := fieldctl.EndTime(request.Ends, time.Now())
 	if err != nil {

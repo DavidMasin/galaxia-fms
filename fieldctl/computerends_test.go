@@ -216,6 +216,9 @@ func TestOnlyAnAdminLetsAComputerInWithoutAnEnd(t *testing.T) {
 	until, err := time.Parse(time.RFC3339, end)
 	require.NoError(t, err)
 	assert.Greater(t, time.Until(until), 6*24*time.Hour)
+	end, err = ComputerAnswer{Limited: true, Ends: "tonight", Owner: "bob"}.endOf(&station)
+	require.NoError(t, err)
+	assert.NotEmpty(t, end, "somebody's own one keeps to the time the admin chose")
 }
 
 func TestWhetherTheRobotDrives(t *testing.T) {

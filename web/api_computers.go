@@ -217,11 +217,15 @@ func (web *Web) settleAnswer(who *identity, answer *fieldctl.ComputerAnswer, now
 		}
 		var err error
 		answer.Ends, err = ownLaptopEnd(web.fieldInfo().OwnLaptops, now)
-		answer.Limited = false // The admin chose this for everybody.
+		// The field app keeps to this end for a driver station too, unless the admin chose that there is none.
+		answer.Limited = answer.Ends != ""
 		return err
 	}
 	if !answer.Limited {
 		return nil
+	}
+	if answer.Ends == "" && !slices.Contains(answer.Given(), fieldctl.WantsFieldMode) {
+		return errors.New("only an admin lets a computer in without an end: choose tonight or a week")
 	}
 	ends, err := fieldctl.EndTime(answer.Ends, now)
 	if err != nil {

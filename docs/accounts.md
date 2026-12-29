@@ -27,7 +27,7 @@ beside its program, put a token in the field app's Setup instead.
   then stop by themselves at 5:00, and nobody has to remember to remove them.
 - **A whole team at once**: write the names, one on each line, and press **Make the sheet**. Each person gets a card with a QR
   code of their own, to print or to scan from the screen. The codes are shown only this once; one that got lost is withdrawn
-  under Open invites and made again.
+  under Open invites and made again. Admins and mentors are invited alone, since a sheet goes round.
 - **They ask**: in the app somebody can ask for an account. It can do nothing until an admin lets it in.
 - **By hand**: with a username and a first password.
 

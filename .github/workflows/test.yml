@@ -136,6 +136,12 @@ jobs:
         env:
           GALAXIA_JOIN_TEST: "1"
         run: go vet ./join ./cmd/galaxia-join && go test -v ./join ./cmd/galaxia-join
+      - name: Reach the robot from the field computer
+        if: always()
+        shell: bash
+        env:
+          GALAXIA_JOIN_TEST: "1"
+        run: go test -v -run OnThisComputer ./fieldctl
 
   installer:
     name: Install, update and go back on Windows

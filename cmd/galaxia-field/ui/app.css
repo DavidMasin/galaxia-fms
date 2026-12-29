@@ -204,6 +204,10 @@
 
 /* Network: the map and its panel. */
 body:has(#page-network.active) main { max-width: 1760px; }
+.tile-robot { margin-top: var(--s2); font-size: var(--t-small); }
+.net-reach { margin-bottom: var(--s3); padding: var(--s3); border: 1px solid var(--line); border-radius: var(--radius-s); }
+.robot-reach { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.robot-reach > div { flex: 1 1 220px; overflow-wrap: anywhere; }
 .net-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
 .net-updated { font-size: var(--t-small); }
 .net-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--s4); align-items: start; }

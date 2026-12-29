@@ -20,6 +20,10 @@ func (controller *Controller) plan(target string) []*Step {
 	mode := profile.Modes[target]
 	var steps []*Step
 
+	if !isRobotMode(mode) {
+		steps = append(steps, controller.leaveRobotStep())
+	}
+
 	if mode.Address.Kind == "static" || mode.Address.Kind == "dhcp" {
 		steps = append(steps, &Step{
 			Id: "address", Title: "This computer's address",

@@ -84,6 +84,8 @@ type FieldState struct {
 	Problems []Problem `json:"problems,omitempty"`
 	// The team whose robot the field radio serves in a mode for one team (normal mode).
 	Team int `json:"team,omitempty"`
+	// This computer's own address on the robot's network; see robotaddress.go.
+	RobotAddress *RobotAddressView `json:"robotAddress,omitempty"`
 }
 
 type ModeView struct {
@@ -191,6 +193,8 @@ type Controller struct {
 	stations driverStations
 	// The computers that come to work on the robot; see joining.go.
 	joins joins
+	// This computer's own address on the robot's network; see robotaddress.go.
+	robotAddress robotAddressState
 }
 
 func NewController(profile *Profile, hardware Hardware, simulated bool) *Controller {
@@ -298,6 +302,7 @@ func (controller *Controller) Run(ctx context.Context) {
 	go controller.startInternet(ctx)
 	go controller.Access.Run(ctx)
 	go controller.watchRobotComputers(ctx)
+	go controller.watchRobotAddress(ctx)
 	if controller.Simulated {
 		go controller.simulateLaptop(ctx)
 	}
@@ -813,6 +818,7 @@ func (controller *Controller) run(ctx context.Context, change *Change) {
 			change.State = "done"
 		}
 	})
+	controller.showRobotAddress()
 	controller.lookAgain()
 }
 

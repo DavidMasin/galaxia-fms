@@ -112,6 +112,7 @@ function render() {
   renderModes(changing);
   renderChange();
   renderTiles();
+  renderRobotAddress();
   renderLinks();
 }
 

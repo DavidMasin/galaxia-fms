@@ -42,7 +42,7 @@ type Problem struct {
 	Tab      string `json:"tab,omitempty"`
 	TabLabel string `json:"tabLabel,omitempty"`
 
-	// The fix: address, adapter, switch-address, mode, field-radio, fms, network or firewall; and what it takes.
+	// The fix: address, adapter, switch-address, mode, field-radio, fms, network, robot-address or firewall; and what it takes.
 	fix, value string
 }
 
@@ -102,6 +102,8 @@ type problemFacts struct {
 	links       map[string]*Link
 	snapshot    *SwitchSnapshot
 	internetErr string
+	// This computer's own on the robot's network.
+	robotAddresses []string
 	// The app reads its switch by itself.
 	switchReadable bool
 	switchBehind   bool
@@ -177,6 +179,9 @@ func findProblems(facts problemFacts) []Problem {
 	}
 	if !cut {
 		networkProblems(facts, mode, add)
+	}
+	if problem := robotAddressProblem(facts.robotAddresses, mode); problem != nil {
+		add(*problem)
 	}
 	galaxiaProblems(facts, mode, add)
 	if !cut {
@@ -621,12 +626,16 @@ func (controller *Controller) lookForProblems(mode string, radio RadioView, radi
 	controller.problems.mutex.Lock()
 	slow := controller.problems.slow
 	controller.problems.mutex.Unlock()
+	given, byHand := controller.robotNetworkAddresses()
+	onRobot := slices.DeleteFunc(append(given, byHand...), func(ip string) bool {
+		return controller.Profile.Modes[mode] != nil && controller.Profile.Modes[mode].Address.configured(ip)
+	})
 	controller.mutex.Lock()
 	facts := problemFacts{profile: controller.Profile, mode: mode, likelyMode: controller.lastSwitchMode, radio: radio,
 		radioStatus: radioStatus, addresses: addresses, fmsRunning: fmsRunning, status: status, statusErr: statusErr,
 		health: health, links: controller.linksLocked(), snapshot: controller.network.snapshot,
 		internetErr: internetErr, switchBehind: switchBehind(controller.Profile, mode, controller.lastSwitchMode),
-		now: time.Now(), slowFacts: slow}
+		now: time.Now(), robotAddresses: onRobot, slowFacts: slow}
 	changing := controller.busyLocked() != nil
 	controller.mutex.Unlock()
 	if changing {
@@ -930,6 +939,8 @@ func (controller *Controller) fixProblem(ctx context.Context, problem *Problem, 
 		return controller.ApplyFieldRadio(ctx)
 	case "fms":
 		return controller.Hardware.StartFms(ctx)
+	case "robot-address":
+		return controller.leaveRobotNetwork(ctx, true)
 	case "network", "firewall":
 		if err := controller.Fix(ctx, problem.value, problem.fix); err != nil {
 			return err

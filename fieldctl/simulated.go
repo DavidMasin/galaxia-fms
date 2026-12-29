@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/join"
 	"maps"
 	"net"
 	"slices"
@@ -56,6 +57,9 @@ type SimulatedHardware struct {
 	fault string
 	// Ports that somebody put in a VLAN by hand, on the switch's own page.
 	otherVlans map[int]int
+	// For the tests of robotaddress.go: the addresses another computer has, and that none can be taken off.
+	addressTaken   map[string]bool
+	keepsAddresses bool
 	// When the pretend field was switched on, for what changes over time: the switch's uptime and error counters,
 	// and a field device that comes and goes.
 	started time.Time
@@ -135,6 +139,33 @@ func (sim *SimulatedHardware) SetExtraAddress(ctx context.Context, adapter, ip s
 		sim.addresses = append(sim.addresses, ip+"/24")
 	}
 	return nil
+}
+
+func (sim *SimulatedHardware) TakeRobotAddress(adapter, ip string) error {
+	time.Sleep(sim.wait(4 * time.Second)) // Windows makes sure that nobody else has it.
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.addressTaken[ip] {
+		return join.ErrTaken
+	}
+	sim.addresses = append(sim.addresses, ip+"/24")
+	return nil
+}
+
+func (sim *SimulatedHardware) DropRobotAddress(ctx context.Context, adapter, ip string) error {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	if sim.keepsAddresses {
+		return errors.New("the pretend computer keeps it")
+	}
+	sim.addresses = slices.DeleteFunc(sim.addresses, func(address string) bool { return strings.HasPrefix(address, ip+"/") })
+	return nil
+}
+
+func (sim *SimulatedHardware) RobotAddressLost(adapter, ip string) bool {
+	sim.mutex.Lock()
+	defer sim.mutex.Unlock()
+	return sim.addressTaken[ip]
 }
 
 func (sim *SimulatedHardware) SetAccessFirewall(ctx context.Context, on bool) error { return nil }
@@ -298,6 +329,11 @@ func (sim *SimulatedHardware) OpenFirewall(ctx context.Context) error {
 }
 
 func (sim *SimulatedHardware) Answers(ctx context.Context, address string) bool {
+	if host, _, _ := net.SplitHostPort(address); host == robotAddress(sim.Profile.RobotRadio.TeamNumber, 2) {
+		sim.mutex.Lock()
+		defer sim.mutex.Unlock()
+		return sim.robotLinked()
+	}
 	return true
 }
 

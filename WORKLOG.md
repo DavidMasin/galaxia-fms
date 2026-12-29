@@ -4193,3 +4193,16 @@ was heard (it had drawn slopes that never were). A yes to a computer sends back 
 wants the robot too is let in under New computers only, not also under Who can reach what. A lamp's buttons open below its row.
 **Checked** in a browser, with a pretend robot, laptop and field devices behind the joined branches of the other three parts, and
 with an FMS of 1.2.0, where nothing shows. **Not checked:** a real iPhone, robot, laptop or field device.
+
+## 2026-12-29: Reach the robot in normal mode
+
+**Reach the robot** in Galaxia Field gives the field computer its address on the robot's network, which had to be typed as a
+command before, and takes it off by itself: before a change to an FMS mode, when the field turns out to be in one, when the team
+changes, and when the app closes. A closed app had left the addresses of access by login behind when it closed for an update; that
+is put right too.
+
+**Decided:** 250 to 253, which neither the radios nor Galaxia Join give out. The page reads the adapter and remembers nothing. A change
+to an FMS mode stops at its first step if the address stays, since a match would not work with it. One that somebody typed goes with
+that change too, but no timer takes it off. The address is put on with Galaxia Join's code.
+**Checked** on the simulated field in a browser; on a real Windows by a test on GitHub. **Not checked:** a real robot, radio or
+field computer.

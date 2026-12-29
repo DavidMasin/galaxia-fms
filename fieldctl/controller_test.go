@@ -62,7 +62,7 @@ func TestModeChangeToFmsAndBack(t *testing.T) {
 	for _, step := range change.Steps {
 		states[step.Id] = step.State
 	}
-	assert.Equal(t, map[string]string{"address": StepSkipped, "switch": StepDone, "radio": StepDone,
+	assert.Equal(t, map[string]string{"robot-address": StepSkipped, "address": StepSkipped, "switch": StepDone, "radio": StepDone,
 		"fms": StepDone, "galaxia-network": StepDone, "driver-stations": StepSkipped, "verify": StepDone}, states)
 	assert.Equal(t, "fms", controller.State().Mode)
 	assert.True(t, controller.State().Fms.Running)
@@ -189,8 +189,8 @@ func TestModeChangeWaitsForManualSwitch(t *testing.T) {
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		change := controller.State().Change
-		if change.Steps[1].State == StepWaiting {
-			assert.NotEmpty(t, change.Steps[1].Manual)
+		if change.Steps[2].State == StepWaiting {
+			assert.NotEmpty(t, change.Steps[2].Manual)
 			break
 		}
 		if time.Now().After(deadline) {
@@ -323,14 +323,14 @@ func TestConfirmWithNothingWaitingDoesNotPileUp(t *testing.T) {
 	}
 	assert.Nil(t, controller.Start("fms"))
 	deadline := time.Now().Add(5 * time.Second)
-	for controller.State().Change.Steps[1].State != StepWaiting {
+	for controller.State().Change.Steps[2].State != StepWaiting {
 		if time.Now().After(deadline) {
 			t.Fatal("the switch step never waited")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
 	time.Sleep(100 * time.Millisecond)
-	assert.Equal(t, StepWaiting, controller.State().Change.Steps[1].State, "an old press answered the step")
+	assert.Equal(t, StepWaiting, controller.State().Change.Steps[2].State, "an old press answered the step")
 	controller.ConfirmManual("switch")
 	assert.Equal(t, "done", waitForChange(t, controller).State)
 }

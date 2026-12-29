@@ -149,7 +149,7 @@ func (web *Web) addressGuard(next http.Handler) http.Handler {
 			web.access.note(address, who, r.URL.Path, time.Now())
 		}
 		if granted && grant.Access == AddressBlocked {
-			turnAway(w, r, "Not on this port", "The field has not let this computer into Galaxia FMS. Ask whoever runs the "+
+			turnAway(w, r, "Not on this port", "This computer is not let into Galaxia FMS. Ask whoever runs the "+
 				"field to give its port access")
 			return
 		}

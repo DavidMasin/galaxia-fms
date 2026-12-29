@@ -4451,3 +4451,5 @@ gives the app to phones at `/android`, with a QR code, once `galaxia-android.apk
 **Decided:** in no store. The app holds on to a Wi-Fi without internet, where Android would take the mobile network. Phones older than
 Android 8 are left out. Google's code scanner stays, without the parts that tell Google of its use. Without a key of the team's own
 the app is signed with the one of every React Native project, which is for trying only.
+drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:**
+drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.

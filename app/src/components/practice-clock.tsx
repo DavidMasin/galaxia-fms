@@ -28,12 +28,15 @@ export function BigClock({ text, label, heading, state, tone = 'muted', color, c
   );
 }
 
-// Low leaves room for a target over it, so that the button that ends the run stays in view.
+// Low leaves room for a target over it, so that the button that ends the run stays in view. On a short screen the words
+// stand beside the number for the same reason.
 export function PressButton({ count, title, hint, disabled = false, low = false, onPress, testID, hintID }: {
   count: number; title: string; hint: string; disabled?: boolean; low?: boolean; onPress: () => void; testID: string; hintID?: string;
 }) {
   const colors = useColors();
   const { height } = useWindowDimensions();
+  const flat = height < 700;
+  const least = flat ? (low || height < 600 ? 72 : 92) : Math.max(120, Math.min(280, height * 0.26) - (low ? 80 : 0));
   return (
     <Pressable
       testID={testID} accessibilityRole="button" accessibilityLabel={`${title}, ${count}`} disabled={disabled}
@@ -42,14 +45,16 @@ export function PressButton({ count, title, hint, disabled = false, low = false,
         onPress();
       }}
       style={({ pressed }) => [
-        styles.press, { minHeight: Math.max(120, Math.min(280, height * (height < 700 ? 0.2 : 0.26)) - (low ? 80 : 0)) },
+        styles.press, flat && styles.flat, { minHeight: least },
         { backgroundColor: colors.panel, borderColor: disabled ? colors.line : colors.brandFill },
         pressed && { backgroundColor: colors.brandSoft },
       ]}
     >
-      <Figure size={52}>{count}</Figure>
-      <Txt variant="heading" style={styles.middle}>{title}</Txt>
-      <Txt variant="small" tone="muted" style={styles.middle} testID={hintID}>{hint}</Txt>
+      <Figure size={flat ? 44 : 52}>{count}</Figure>
+      <View style={flat ? styles.beside : styles.under}>
+        <Txt variant="heading" style={!flat && styles.middle}>{title}</Txt>
+        <Txt variant="small" tone="muted" style={!flat && styles.middle} testID={hintID}>{hint}</Txt>
+      </View>
     </Pressable>
   );
 }
@@ -61,5 +66,8 @@ const styles = StyleSheet.create({
   clock: { alignItems: 'center', gap: space.xs, padding: space.m },
   middle: { textAlign: 'center' },
   press: { borderRadius: radius.l, borderWidth: 2, alignItems: 'center', justifyContent: 'center', padding: space.m, gap: space.xs },
+  flat: { flexDirection: 'row', gap: space.m, paddingVertical: space.s },
+  beside: { flexShrink: 1 },
+  under: { gap: space.xs },
   pair: { flexDirection: 'row', gap: space.m },
 });

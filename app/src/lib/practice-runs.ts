@@ -19,7 +19,8 @@ export function secondsLeft(practice: PracticeState, heardAt: number, now: numbe
   if (!isUnderWay(practice)) {
     return Math.max(0, Math.ceil(practice.runSec ?? practice.remainingSec ?? 0));
   }
-  const gone = Math.max(0, now - heardAt) / 1000;
+  // The run has not begun during the count-in, so nothing is gone of it yet.
+  const gone = practice.state === 'countdown' ? 0 : Math.max(0, now - heardAt) / 1000;
   return Math.max(0, Math.ceil((practice.remainingSec ?? 0) - gone));
 }
 

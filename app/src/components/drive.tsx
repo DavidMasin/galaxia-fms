@@ -78,7 +78,7 @@ function Practice({ practice }: { practice: PracticeStateWithDrills }) {
   }, [underWay]);
   const endButton = mayRun && ( // Stopping never asks.
     <Button
-      title={held ? t.drive.end : t.drive.endClock} busy={busy === 'stop'} disabled={!online} testID="drive.end" style={practice.state === 'running' && { flex: 1 }}
+      title={held ? t.drive.end : t.drive.endClock} busy={busy === 'stop'} disabled={!online} testID="drive.end" style={practice.state === 'running' && !held && { flex: 1 }}
       onPress={() => act('stop')}
     />
   );
@@ -223,21 +223,20 @@ function Marks({ practice, disabled, onMark, onUndo, end }: {
     ? (drill.counts === 'sensor' ? p.sensorCounts : (now?.count ?? 0) === 0 ? sentence(drill.words ?? '')
       : p.counted(now!.count, now!.last ? now!.last.toFixed(1) : ''))
     : last === undefined ? t.drive.markHint : t.drive.cycles(last.toFixed(1), average(cycles)!.toFixed(1));
+  const undo = !targets && (
+    <Button
+      title={p.undo} label={p.undoLabel} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo}
+      style={!practice.robotsHeld && { flex: 1 }}
+    />
+  );
   return (
     <View style={{ gap: space.s }}>
       <PressButton
         count={now?.count ?? marks.length} title={targets ? p.reached : drill ? p.countOne : t.drive.mark} hint={hint}
         disabled={disabled || (targets && !now?.target)} onPress={onMark} low={targets} testID="drive.mark" hintID="drive.cycles"
       />
-      <Pair>
-        {!targets && (
-          <Button
-            title={p.undo} label={p.undoLabel} icon="undo" disabled={disabled || marks.length === 0} testID="drive.unmark" onPress={onUndo}
-            style={{ flex: 1 }}
-          />
-        )}
-        {end}
-      </Pair>
+      {practice.robotsHeld // Then the end is what disables the robots, and no thumb may find Undo in its place.
+        ? <>{end}{undo}</> : <Pair>{undo}{end}</Pair>}
       {now?.problem ? <Notice tone="warn" text={sentence(now.problem)} testID="drive.problem" /> : null}
     </View>
   );

@@ -4204,4 +4204,5 @@ phone ([docs/app-practice.md](docs/app-practice.md)). Drills of the field are sh
 robot. A run that was ended early counts for no best. The sounds play on a silent phone too, and one switch turns them off.
 **New native part:** `expo-audio`, without a microphone, so the app needs a new build.
 **Checked** in a browser of phone size, alone and with a Galaxia 1.3.0 whose robots listened to their own driver station, and with the
-drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:** drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.
+drills of PR #233 as a clock: a timed one and one with targets, counted by presses. **Not checked:**
+drills counted by a sensor, a real iPhone, its sounds and vibration, a robot that the field holds.

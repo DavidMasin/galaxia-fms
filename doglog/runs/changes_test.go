@@ -341,6 +341,13 @@ func TestMovedByAPerson(t *testing.T) {
 		}, Changes(Round{Was: was, Want: want, Have: cloud.list()}).Changes)
 	}
 
+	// Also when Cloud says no key of that run. Files in no run at all are nobody's choice.
+	listing := cloud.list()
+	listing.Runs[0].Key = ""
+	assert.Empty(t, Changes(Round{Was: was, Want: was, Have: listing}).Changes)
+	listing = &Listing{Loose: listing.Runs[0].Files}
+	assert.Len(t, Changes(Round{Was: was, Want: was, Have: listing}).Changes, len(was.Files)+1)
+
 	// Only one of them: the rest stays, and so does our run.
 	cloud = newCloud(t, false)
 	cloud.apply(Changes(Round{Want: was}).Changes)

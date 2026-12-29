@@ -229,14 +229,18 @@ export class Recordings {
         // A little before it, to see how it came to it.
         make("button", { className: KINDS[kind] || "", onclick: () => this.seek(Math.max(at - (kind === "phase" ? 0 : 2), 0)) }, `${minutes(at)} ${text}`))));
     this.told = null;
-    // The cameras' films can begin later than the recording, as in a clip from just after a camera's start.
-    this.seek(Math.max(this.films.length ? Math.min(...this.films.map(film => film.starts)) : 0, 0) || 0);
+    // The cameras' films can begin later than the recording, each at its first whole picture: begin where all have one. A
+    // camera that joined much later does not hold up the others.
+    const firsts = this.places.filter(({ its }) => its.length).map(({ its }) => Math.min(...its.map(film => film.starts)));
+    const soon = Math.min(...firsts) + 3;
+    this.begins = Math.max(0, ...firsts.filter(starts => starts <= soon));
+    this.seek(this.begins);
   }
 
   toggle() {
     if (this.playing) return this.pause();
     if (!this.chosen) return;
-    if (this.at >= this.chosen.seconds - 0.05) this.seek(0);
+    if (this.at >= this.chosen.seconds - 0.05) this.seek(this.begins);
     this.playing = true;
     this.last = performance.now();
     this.button.textContent = "Pause";

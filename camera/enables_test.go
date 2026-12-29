@@ -87,8 +87,8 @@ func TestAnEnableIsRecordedFromTheStart(t *testing.T) {
 	bench.clock.add(200 * time.Millisecond)
 	bench.askRobot()
 	film := bench.newest()
-	assert.WithinDuration(t, began, film.Started, 5*time.Millisecond, "when it was enabled, and not when this heard of it")
-	assert.Equal(t, []Mark{{At: 0, Kind: "phase", Text: "Driving"}}, film.Marks)
+	assert.WithinDuration(t, began, film.Started.Add(recordBefore), 5*time.Millisecond, "when it was enabled, and not when this heard of it")
+	assert.Equal(t, []Mark{{At: 3, Kind: "phase", Text: "Driving"}}, film.Marks)
 
 	// Enabled for 1.1 seconds, which looks like half a second when asked now and then.
 	bench.clock.add(400 * time.Millisecond)
@@ -101,7 +101,7 @@ func TestAnEnableIsRecordedFromTheStart(t *testing.T) {
 	bench.askRobot()
 	assert.False(t, bench.recorder.Recording())
 	require.Len(t, bench.recorder.List().Recordings, 1)
-	assert.Equal(t, 1.1, bench.newest().Marks[1].At)
+	assert.Equal(t, 4.1, bench.newest().Marks[1].At)
 	assert.Empty(t, bench.recorder.List().Missed)
 }
 
@@ -147,7 +147,7 @@ func TestTheFmsIsGoneForAWhile(t *testing.T) {
 	bench.clock.add(20 * time.Second)
 	bench.fms.robot.status = 0
 	bench.askRobot()
-	assert.WithinDuration(t, began, bench.newest().Started, 5*time.Millisecond)
+	assert.WithinDuration(t, began, bench.newest().Started.Add(recordBefore), 5*time.Millisecond)
 	bench.robot(false)
 	bench.askRobot()
 	bench.clock.add(recordAfterEnable + time.Second)
@@ -176,7 +176,7 @@ func TestTheFmsIsGoneForAWhile(t *testing.T) {
 	bench.askRobot()
 	list := bench.recorder.List()
 	require.Len(t, list.Recordings, 3)
-	assert.WithinDuration(t, recent, list.Recordings[0].Started, 5*time.Millisecond)
+	assert.WithinDuration(t, recent, list.Recordings[0].Started.Add(recordBefore), 5*time.Millisecond)
 	assert.Len(t, list.Recordings[0].Marks, 2)
 	require.Len(t, list.Missed, 1)
 	assert.WithinDuration(t, long, list.Missed[0].Started, 5*time.Millisecond)
@@ -214,7 +214,7 @@ func TestTheProgramIsEndedInAnEnable(t *testing.T) {
 	assert.Equal(t, "Robot enabled, part 2", list.Recordings[0].Match)
 	assert.Equal(t, first.Id, list.Recordings[0].Follows)
 	assert.Equal(t, list.Recordings[0].Id, list.Recordings[1].GoesOnIn)
-	assert.WithinDuration(t, bench.clock.now(), list.Recordings[0].Started, time.Second, "not over the film before it")
+	assert.WithinDuration(t, bench.clock.now(), list.Recordings[0].Started.Add(recordBefore), time.Second, "not over the film before it")
 	assert.Empty(t, list.Missed)
 }
 

@@ -614,7 +614,7 @@ func (follower *FmsFollower) mark(event fmsEvent, game *fmsGame) {
 		at = at.Add(-markedLate)
 	}
 	mark := Mark{At: math.Round(at.Sub(session.Started).Seconds()*100) / 100}
-	if mark.At < -recordBefore.Seconds() {
+	if mark.At < 0 {
 		return
 	}
 	var data struct {

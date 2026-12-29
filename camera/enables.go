@@ -33,15 +33,15 @@ const (
 )
 
 const (
-	enableName       = "Robot enabled"
-	whyNotRunning    = "The camera program was not running, or did not reach the FMS yet"
-	whyFmsLost       = "The FMS did not answer the camera program"
-	whyNoMatches     = "Matches are not recorded on this computer"
-	whyLate          = "The camera program heard of it too late"
-	disabledMode     = "disabled"
-	enableListPath   = "/api/v1/robot/recordings?limit=100"
-	leastCheckedOver = 3 * time.Second // The clocks of two computers and two ways to see an enable differ by less.
-	clocksDiffer     = 500 * time.Millisecond
+	enableName     = "Robot enabled"
+	whyNotRunning  = "The camera program was not running, or did not reach the FMS yet"
+	whyFmsLost     = "The FMS did not answer the camera program"
+	whyNoMatches   = "Matches are not recorded on this computer"
+	whyLate        = "The camera program heard of it too late"
+	disabledMode   = "disabled"
+	enableListPath = "/api/v1/robot/recordings?limit=100"
+	// Two computers' clocks, and two ways to see an enable, differ by less.
+	clocksDiffer = 500 * time.Millisecond
 )
 
 var modeNames = map[string]string{"auto": "Autonomous", "teleop": "Driving", "test": "Test"}
@@ -392,7 +392,7 @@ func (enables *EnableFollower) count(now time.Time, on bool) {
 // little more than the shortest time can look like less.
 func (enables *EnableFollower) takeLength(state robotState, now time.Time) {
 	for _, one := range []*robotEnable{state.Recording, state.Newest} {
-		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started.Add(-leastCheckedOver)) {
+		if one == nil || one.ByHand || enables.local(one.Started).Before(enables.session.Started) {
 			continue
 		}
 		enables.enabled = max(enables.enabled, min(time.Duration(one.Seconds*float64(time.Second)), now.Sub(enables.session.Started)))
@@ -447,7 +447,7 @@ func (enables *EnableFollower) lookForMissed(ctx context.Context, state robotSta
 func (recorder *Recorder) shows(started time.Time, seconds float64) bool {
 	ended := started.Add(time.Duration(seconds * float64(time.Second)))
 	for _, recording := range recorder.list {
-		if recording.Kind == KindClip || !recording.Started.Add(-leastCheckedOver).Before(ended) {
+		if recording.Kind == KindClip || !recording.Started.Before(ended) {
 			continue
 		}
 		// One that goes on has no length yet, and neither has one that is being finished after a crash.

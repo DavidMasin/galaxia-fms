@@ -235,7 +235,7 @@ func TestRecordByHand(t *testing.T) {
 	require.Len(t, list.Recordings, 1)
 	recording = list.Recordings[0]
 	assert.False(t, recording.GoingOn)
-	assert.InDelta(t, 50*0.066, recording.Seconds, 0.01)
+	assert.InDelta(t, 3+50*0.066, recording.Seconds, 0.01)
 	require.Len(t, recording.Cameras, 3)
 	names := []string{}
 	for _, camera := range recording.Cameras {
@@ -246,8 +246,8 @@ func TestRecordByHand(t *testing.T) {
 	}
 	assert.Equal(t, []string{"field-pc", "pi", "field-pc_2"}, names)
 	// The first has what was on its tape from before, the second begins when it came.
-	assert.InDelta(t, -0.66, recording.Cameras[0].StartsAt, 0.07)
-	assert.InDelta(t, 0.66, recording.Cameras[1].StartsAt, 0.07)
+	assert.InDelta(t, 3-0.66, recording.Cameras[0].StartsAt, 0.07)
+	assert.InDelta(t, 3+0.66, recording.Cameras[1].StartsAt, 0.07)
 	left2, _ := filepath.Glob(filepath.Join(folder, "*", "*.part"))
 	assert.Empty(t, left2)
 
@@ -308,7 +308,7 @@ func TestRecordingIsFinishedAfterACrash(t *testing.T) {
 	other.finishing.Wait()
 	recording := other.List().Recordings[0]
 	assert.False(t, recording.GoingOn)
-	assert.InDelta(t, 40./15, recording.Seconds, 0.1)
+	assert.InDelta(t, 3+40./15, recording.Seconds, 0.1)
 	require.Len(t, recording.Cameras, 1)
 	assert.InDelta(t, 40./15, checkVideo(t, filepath.Join(folder, recording.Id, "pi.mp4")), 0.01)
 }
@@ -764,11 +764,11 @@ func TestMatchesAreRecorded(t *testing.T) {
 	assert.Equal(t, []RecordedAlliance{{Id: "north", Name: "North", Color: "#123456", Teams: []int{5951}, Score: 11}},
 		recording.Alliances)
 	assert.Equal(t, []Mark{
-		{At: -2.01, Kind: "marked", Text: "Marked by North side"}, // Before the button was pressed.
-		{At: 0.33, Kind: "phase", Text: "First part"}, {At: 0.99, Kind: "score", Text: "North: Things +3"},
-		{At: 0.99, Kind: "score", Text: "North: Level: High"}, {At: 0.99, Kind: "foul", Text: "North: Bad foul"},
-		{At: 1.32, Kind: "robot", Text: "5951 lost its connection"},
-		{At: 1.65, Kind: "robot", Text: "5951 is connected again"}, {At: 1.65, Kind: "end", Text: "End"},
+		{At: 0.99, Kind: "marked", Text: "Marked by North side"}, // Before the button was pressed.
+		{At: 3.33, Kind: "phase", Text: "First part"}, {At: 3.99, Kind: "score", Text: "North: Things +3"},
+		{At: 3.99, Kind: "score", Text: "North: Level: High"}, {At: 3.99, Kind: "foul", Text: "North: Bad foul"},
+		{At: 4.32, Kind: "robot", Text: "5951 lost its connection"},
+		{At: 4.65, Kind: "robot", Text: "5951 is connected again"}, {At: 4.65, Kind: "end", Text: "End"},
 	}, recording.Marks)
 	assert.Empty(t, recording.Cameras[0].Problem)
 

@@ -15,6 +15,10 @@ def demo_field(phone, simulated):
         simulated.link(field.DOWN)
         phone.wait("connection.lost", seconds=10)
         phone.touch("connection.fields")
+        phone.wait("screen.fields")
+        phone.touch("fields.stopwatch")  # Needs no field either.
+        phone.wait("stopwatch.start")
+        phone.touch("BackButton")
         phone.touch("fields.demo")
         phone.wait("demo.line", seconds=10)
     finally:

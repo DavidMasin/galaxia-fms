@@ -8,7 +8,7 @@ import { useFieldUse } from '@/store/field-use';
 import { t } from '@/strings';
 import { space, useColors } from '@/theme';
 import { haptics } from './haptics';
-import { Icon, type IconName } from './icon';
+import { Icon, type IconName, useIconScale } from './icon';
 import { Mark } from './mark';
 
 // The screens behind the tabs, by address. Which of them has a tab depends on what the field is used for.
@@ -27,6 +27,9 @@ export function TabBar({ side }: { side: boolean }) {
   const tabs = tabsFor(use, useProgrammingTab());
   const current = currentTab(segments, tabs);
   const { count: notices } = useNotices();
+  const iconSize = side ? 28 : 24;
+  // In points: a phone takes a percentage of the whole tab here, not of the icon, and the number is then off the screen.
+  const badgeLeft = Math.round(iconSize * useIconScale() * 0.6);
   return (
     <View
       accessibilityRole="tablist"
@@ -64,10 +67,10 @@ export function TabBar({ side }: { side: boolean }) {
             style={side ? styles.sideTab : styles.tab}
           >
             <View>
-              <Icon name={icons[tab]} color={color} size={side ? 28 : 24} />
+              <Icon name={icons[tab]} color={color} size={iconSize} />
               {/* Over the icon, so that the tab keeps its size. Amber, as only the stop is red. */}
               {fresh > 0 && (
-                <View testID="tab.more.notices" pointerEvents="none" style={[styles.badge, { backgroundColor: colors.amber, borderColor: colors.panel }]}>
+                <View testID="tab.more.notices" pointerEvents="none" style={[styles.badge, { left: badgeLeft, backgroundColor: colors.amber, borderColor: colors.panel }]}>
                   <Text maxFontSizeMultiplier={1} style={[styles.badgeText, { color: colors.panel }]}>{fresh > 9 ? '9+' : fresh}</Text>
                 </View>
               )}
@@ -88,7 +91,7 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2, paddingTop: 6 },
   sideTab: { minHeight: 72, alignItems: 'center', justifyContent: 'center', gap: 4 },
   badge: {
-    position: 'absolute', top: -6, left: '60%', minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, paddingHorizontal: 3,
+    position: 'absolute', top: -6, minWidth: 20, height: 20, borderRadius: 10, borderWidth: 2, paddingHorizontal: 3,
     alignItems: 'center', justifyContent: 'center',
   },
   badgeText: { fontSize: 11, lineHeight: 14, fontWeight: '700' },

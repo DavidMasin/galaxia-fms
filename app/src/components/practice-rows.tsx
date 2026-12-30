@@ -21,7 +21,11 @@ export function SoundsRow() {
       <View style={{ pointerEvents: 'none' }}>
         <Row
           title={t.sounds} detail={sounds ? t.soundsOn : t.soundsOff}
-          right={<Switch value={sounds} accessible={false} trackColor={{ true: colors.brandFill, false: colors.line2 }} />}
+          right={( // Only a picture of the row's state: iOS would list it as a second control with no name.
+            <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+              <Switch value={sounds} accessible={false} trackColor={{ true: colors.brandFill, false: colors.line2 }} />
+            </View>
+          )}
         />
       </View>
     </Pressable>

@@ -3,6 +3,18 @@
 import galaxia_scenario as galaxia  # It takes this file in at its end, so its names are used only in the functions.
 
 
+def switch_sounds(phone):
+    """The row of the sounds is one switch: VoiceOver finds it, and a finger on it changes what VoiceOver says of it."""
+    before = phone.reach("practice.sounds").value
+    phone.touch("practice.sounds")
+    phone.elements()
+    row = phone.by_id("practice.sounds")
+    after = row and row.value
+    if after == before:
+        phone.note("broken", "Stopwatch", f"The switch of the sounds says {before!r} before and {after!r} after a touch.")
+    phone.touch("practice.sounds")
+
+
 def stopwatch(phone, simulated):
     """Two laps are timed and kept on the phone, with a note, and the field is told nothing of it."""
     galaxia.enter(phone, simulated)
@@ -12,6 +24,7 @@ def stopwatch(phone, simulated):
     phone.wait("practice.stopwatch", seconds=15)
     phone.touch("practice.stopwatch")
     phone.wait("stopwatch.start")
+    switch_sounds(phone)
     phone.touch("stopwatch.kind.race")
     phone.touch("stopwatch.amount.1")
     phone.shot("Stopwatch, ready")

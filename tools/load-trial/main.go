@@ -511,7 +511,9 @@ func within(ctx context.Context, longest time.Duration, what string, holds func(
 	return fmt.Errorf("not within %v: %s", longest, what)
 }
 
-var client = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{}}
+// No connection is kept between asks: the camera program closes one that was idle for ten seconds, a recording here
+// lasts ten seconds, and a POST that meets that moment is not sent again.
+var client = &http.Client{Timeout: 60 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
 
 // ask gets something, or sends it when there is something to send.
 func ask(address string, send, into any) error {

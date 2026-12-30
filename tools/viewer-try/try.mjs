@@ -353,7 +353,9 @@ async function recordingPart() {
   });
   if (sends) await stage("Sending to DogLog", async () => {
     const waiting = async () => (await recordings()).filter(one => one.kind === "enable" && one.doglog?.state !== "registered");
-    await until("everything is sent", async () => !(await waiting()).length, 180).catch(() => {});
+    // Films are made smaller and sent one after the other, below everything else on the computer, so many enables take
+    // their time: on GitHub's Windows computer about 22 s a recording.
+    await until("everything is sent", async () => !(await waiting()).length, 180 + 30 * ENABLES).catch(() => {});
     const left = await waiting(), list = (await recordings()).filter(one => one.kind === "enable"), { objects, unfinished } = await ask(CLOUD);
     const names = Object.keys(objects), sent = ending => names.filter(name => name.endsWith(ending)).length;
     sure("every recording is registered in the pretended Cloud", list.length > 0 && !left.length, left.map(one => [one.id, one.doglog]));

@@ -4498,3 +4498,10 @@ programming evenings on the real program with power cuts, a robot that comes and
 away, and a recording that a power cut ends keeps its marks and is not lost from the list.
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
+
+## 2026-12-30: The app's first screen keeps still
+
+When the connection came back while somebody was on Fields, the demo's part of the page went away and Connect moved from under the
+finger, as a simulator run showed. What was once shown there now stays while the page is open; the demo's button is off while a
+field answers. The practice stopwatch had no button on that page, as the page looked for its screen under another name.
+**Checked** in a browser with an FMS that goes and comes back: Connect moved 186 points before and 20 now, which is the stop bar getting lower.

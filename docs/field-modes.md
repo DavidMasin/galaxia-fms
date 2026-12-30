@@ -438,6 +438,8 @@ screen ends below it. It shows what is known and leaves out the rest:
 - the robot: disabled, enabled and how, E-stopped, or what is missing (its radio, its computer, its code), and its battery;
 - the practice clock and the driver, while a practice run is prepared or goes on;
 - the code that runs: its branch, its commit, and whether it was built with changes that were not committed;
+- the cameras of this computer: that they are recording, that a film was saved, or what is wrong with one of them. While
+  something is recorded, **Mark this moment** puts a mark on the film, with a press of the mouse;
 - how long this computer may still reach the robot, with **Ask for more** near its end, where the field can be asked;
 - the field's sensors, on or off, or their number.
 
@@ -460,6 +462,23 @@ The key that E-STOP presses goes to every window that listens, so a space may ap
 computer, so it stops **only the robot this computer drives**, and nothing if the Driver Station is not open or the robot is not enabled. There is no
 A-STOP then. Whoever stops with the space bar can take the stops away for normal mode (**Show the stops in normal mode too**); they
 come back by themselves in the FMS modes.
+
+### Recordings
+
+**Recordings**, at the top of the app, opens a window with every film that the cameras' program on this computer has made
+([cameras.md](cameras.md)). It takes the room of the dashboard and the code editor, and leaves the strip, the stops and the Driver
+Station free. Close it, or press on another window, to have the dashboard back.
+
+- The list stands by evening, the newest first (an evening goes on until 5 in the morning). Each recording has a picture, its time and
+  length, the lowest battery, the code that ran and its alerts, where the robot told them.
+- Search by a name, a driver, a team, the code or the time, or choose one kind, only the kept ones, or only those with alerts.
+- A press opens a recording. **Compare**, on two of them, shows both side by side. **Keep** marks one that is never deleted by itself.
+- Keys: the arrows go from one to the next, **O** opens, **C** compares, **S** keeps, **/** searches. The space bar and Enter do
+  nothing of their own here, because the Driver Station hears them from this window too.
+- Until a recording's picture is made, its place names the cameras.
+
+If the cameras' program does not run on this computer, the window says how to start it, and goes on by itself when it runs. With one
+of version 1.3.0 it shows a plain list; press **Recordings** in the app again to come back to it from a film.
 
 ### Who may use the app's page
 

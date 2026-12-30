@@ -31,8 +31,9 @@ const (
 	largestRecording = 200 << 20
 	// More than this waiting for the disk is not kept.
 	mostUnwritten = 32 << 20
-	// Shorter than this it was only a touch of the button.
-	shortestRecording = time.Second
+	// What is shorter is no enable that anybody made, but a robot that changed its mind between two answers. A touch of the
+	// button is kept: something can break in one, and the cameras film it too.
+	shortestRecording = 100 * time.Millisecond
 	mostNoted         = 100
 	mostSeries        = 12
 	mostPointsAsked   = 5000
@@ -126,7 +127,9 @@ type Recording struct {
 	FieldMarks   []FieldMark  `json:"fieldMarks"`
 	Incomplete   bool         `json:"incomplete"` // Some values are missing, as the disk was too slow.
 	Bytes        int64        `json:"bytes"`
-	StartUs      int64        `json:"startUs"` // The start by the robot's clock, which the log's times are in.
+	StartUs      int64        `json:"startUs"`          // The start by the robot's clock, which the log's times are in.
+	Timing       *Timing      `json:"timing"`           // Nil in recordings from before it was measured.
+	OwnLog       *OwnLog      `json:"ownLog,omitempty"` // The log that the robot itself wrote, if it is fetched.
 
 	unsaved bool
 }
@@ -298,11 +301,14 @@ func (recorder *Recorder) startSession(atUs int64, now time.Time, byHand bool) {
 	for i := 2; recorder.find(recording.Id) != nil; i++ {
 		recording.Id = fmt.Sprintf("%s-%d", base, i)
 	}
+	if recorder.timed(recording); recording.Timing.StartedAt.Before(now) {
+		recording.Started = recording.Timing.StartedAt // And not when it was heard of.
+	}
 	current := &session{recording: recording, encoder: newLogEncoder()}
 	recorder.session = current
 	recorder.list = append(recorder.list, recording)
 	// The wall clock, under the name that WPILib's logs have for it.
-	current.encoder.add("systemTime", "int", atUs, now.UnixMicro())
+	current.encoder.add("systemTime", "int", atUs, recording.Started.UnixMicro())
 	for _, name := range sortedKeys(recorder.topics) {
 		topic := recorder.topics[name]
 		current.add(name, topic.kind, atUs, topic.value)
@@ -332,6 +338,7 @@ func (recorder *Recorder) stopSession(end string, now time.Time) {
 		return
 	}
 	recording := session.recording
+	recorder.timed(recording)
 	if recording.End == "" || recording.ByHand {
 		recording.End, recording.Seconds = end, session.since(now)
 	}
@@ -615,6 +622,7 @@ func (recorder *Recorder) finish(session *session) {
 	if touch {
 		recorder.drop(recording)
 	} else {
+		recorder.wantOwn(recording)
 		recorder.tell("robot.recording_saved", map[string]any{"id": recording.Id, "seconds": recording.Seconds})
 	}
 	recorder.mutex.Unlock()
@@ -663,7 +671,7 @@ func (recorder *Recorder) makeRoom() {
 		if !recording.Starred && !recording.GoingOn {
 			recorder.drop(recording)
 			gone = append(gone, recording.Id)
-			used -= recording.Bytes
+			used -= recording.size()
 		}
 	}
 	recorder.mutex.Unlock()
@@ -676,7 +684,7 @@ func (recorder *Recorder) makeRoom() {
 func (recorder *Recorder) used() int64 {
 	total := int64(0)
 	for _, recording := range recorder.list {
-		total += recording.Bytes
+		total += recording.size()
 	}
 	if recorder.session != nil {
 		total += recorder.session.written

@@ -16,7 +16,8 @@ the FMS. New to this? Start with [the first sensor tutorial](../docs/tutorial-fi
 | [load-cell](load-cell/) | `analog` | Weighs a payload; kilograms come from the binding's scale and offset | no |
 | [rfid-reader](rfid-reader/) | `text` | Sets an enum element from an RFID tag | no |
 
-For robot code there are two more: [robot-shot-counter](robot-shot-counter/) counts by a beam in the goal how many shots go in,
+For robot code there are three more: [robot-doglog](robot-doglog/) is a whole robot project that logs with DogLog,
+[robot-shot-counter](robot-shot-counter/) counts by a beam in the goal how many shots go in,
 and [robot-cycle-timer](robot-cycle-timer/) prints the times that a stopwatch of the field measured.
 
 These are for learning and for changing. To put a stop button, a light, a clock or a sensor on the field without

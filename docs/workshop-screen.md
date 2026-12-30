@@ -16,6 +16,7 @@ display can be changed to **Workshop** in the table on that page.
 | Robot check: what is not in order | This Galaxia has the robot check |
 | Code on the robot: branch, version, changes not committed, since when | The program says its version ([robot data](robot-data.md)). Since when: this Galaxia keeps the journal of robot code |
 | Last run: score or what a drill came to, time, marks, lowest battery | With the practice tile, after a run |
+| Cameras: whether they record, and which of them is in trouble, by its short name ([the recording light](recording-light.md)) | The camera program reports to this Galaxia |
 | Field devices: those that are quiet | A device is let in |
 | New computer: a code to scan, how many wait or are here | Galaxia Field runs on the field's computer |
 

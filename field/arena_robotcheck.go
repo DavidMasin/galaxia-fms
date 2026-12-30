@@ -17,7 +17,7 @@ const (
 
 // CheckRobot says what is wrong with the robot. It needs no lock of the arena, and only reads.
 func (arena *Arena) CheckRobot() robotcheck.Result {
-	return robotcheck.Judge(arena.Robot.Facts(checkWindow), time.Now())
+	return robotcheck.Look(arena.Robot, checkWindow)
 }
 
 // watchRobotLink tells the robot's recorder what the field's radio and a driver station say of the robot's link.

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/fieldctl"
 	"github.com/DavidMasin/galaxia-fms/guard"
+	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/network"
 	"io"
 	"maps"
@@ -342,7 +343,7 @@ func (e *evening) switchOn() {
 		return says(e.atStation(), "/api/state", true, 10*time.Second, "field", "found")()
 	})
 	e.must("the cameras' computer gets a token and starts its two programs", func() error {
-		token, err := e.makeToken("Cameras")
+		token, err := e.makeToken("Cameras", model.RoleReadOnly)
 		if err != nil {
 			return err
 		}
@@ -437,8 +438,8 @@ func (e *evening) boardIs(state string) error {
 var tokenOnPage = regexp.MustCompile(`id="newToken" value="([^"]+)"`)
 
 // makeToken makes an API token on the accounts page, which shows it once.
-func (e *evening) makeToken(name string) (string, error) {
-	form := url.Values{"name": {name}, "role": {"read-only"}}
+func (e *evening) makeToken(name string, role model.Role) (string, error) {
+	form := url.Values{"name": {name}, "role": {string(role)}}
 	request, err := http.NewRequest("POST", "http://"+e.fms.address()+"/setup/tokens", strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err

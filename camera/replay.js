@@ -4,7 +4,9 @@
 // The page's time is in seconds since the start of the first recording. The second one has its own, which is the page's and
 // what lines the two up. robots.json and robot.json say where each log begins in its recording.
 
-import { getJSON, noFilm, send } from "/static/common.js";
+import { evening } from "/recordings/timeline.js";
+import { getJSON, leaveDriverStationKeys, noFilm, send } from "/static/common.js";
+import { showTiming } from "/static/timing.js";
 
 const $ = id => document.getElementById(id);
 const minutes = at => `${at < 0 ? "-" : ""}${Math.floor(Math.abs(at) / 60)}:${String(Math.floor(Math.abs(at) % 60)).padStart(2, "0")}`;
@@ -65,6 +67,7 @@ const isBattery = name => name === "/sys/battery" || /(^|\/)batteryvoltage$/i.te
 
 let list = [], listed = {}, first = null, second = null, chosen = null;
 let at = 0, last = 0, playing = false, speed = 1, opening = 0, moments = [];
+let logShift = 0;        // By how much somebody slid an opened log against the films.
 let view = [0, 1];       // What the time line shows.
 let clip = [null, null];
 let cells = [];          // What has to be written again as the time goes: functions.
@@ -96,8 +99,9 @@ const title = one => [one.match, one.run?.part, one.run?.driver].filter(Boolean)
 
 // One recording with all that belongs to it. shift is what to add to its own time for the page's.
 class Side {
-  constructor(recording) {
+  constructor(recording, values = "") {
     this.recording = recording;
+    this.values = values; // Where the robot's values are, when they are from a log file that somebody opened.
     this.robots = [];  // From the FMS's match logs.
     this.kept = [];    // From the robot itself.
     this.films = [];
@@ -111,8 +115,9 @@ class Side {
     const get = async file => {
       try { return await getJSON(`/recordings/${encodeURIComponent(this.recording.id)}/${file}`, 20000); } catch { return null; }
     };
-    const { robot_log: hasLog, robot_data: hasData, alliances } = this.recording;
-    const [logs, values] = await Promise.all([hasLog ? get("robots.json") : null, hasData ? get("robot.json") : null]);
+    const { robot_log: hasLog, alliances } = this.recording, hasData = this.values || this.recording.robot_data;
+    const [logs, values] = await Promise.all([hasLog ? get("robots.json") : null,
+      this.values ? getJSON(this.values, 20000).catch(() => null) : hasData ? get("robot.json") : null]);
     this.notes = [];
     if (hasLog && !logs || hasData && !values) this.notes.push("The robots' data of this recording could not be read.");
     if (logs?.clock_unknown || values?.clock_unknown) this.notes.push("The clocks of the FMS's computer and this one were compared only after this was recorded. If one was set in between, the graphs are off by as much against the film.");
@@ -128,6 +133,12 @@ class Side {
     for (const robot of this.robots) robot.color = alliances[allianceOf(robot)]?.color || "";
     this.robots.sort((a, b) => allianceOf(a) - allianceOf(b));
     this.kept = values?.recordings || [];
+    if (this.values) {
+      for (const one of this.kept) one.starts_at += logShift;
+      // A log has everything, so what somebody chose another time is likely to be in it.
+      const names = this.names();
+      await Promise.all((shownNames || []).slice(0, MOST_ROWS).filter(name => names.has(name)).map(name => this.fetch(name).catch(() => {})));
+    }
     // In normal mode the driver stations are not linked to the FMS, and its log knows less than the robot itself.
     const told = this.kept.length || this.recording.run;
     if (told && !this.robots.some(({ plays }) => plays.some(({ samples }) => samples.connected.some(Boolean)))) this.robots = [];
@@ -169,7 +180,8 @@ class Side {
     for (const robot of this.kept) {
       if (robot.series.some(series => series.name === name) || !robot.names.some(one => one.name === name)) continue;
       const query = new URLSearchParams({ robot: robot.id, name });
-      robot.series.push(await getJSON(`/recordings/${encodeURIComponent(this.recording.id)}/value?${query}`, 40000));
+      const from = this.values ? this.values.replace(/robot\.json$/, "") : `/recordings/${encodeURIComponent(this.recording.id)}/`;
+      robot.series.push(await getJSON(`${from}value?${query}`, 40000));
     }
     this.nameSensors();
   }
@@ -213,7 +225,8 @@ class Side {
   }
 }
 
-const same = (a, b) => a.id === b.id && a.robot_log === b.robot_log && a.robot_data === b.robot_data;
+const same = (a, b) => a.id === b.id && a.robot_log === b.robot_log && a.robot_data === b.robot_data &&
+  JSON.stringify(a.marks) === JSON.stringify(b.marks);
 
 async function refresh() {
   try {
@@ -254,6 +267,8 @@ async function openAsked(done) {
   const asked = new URLSearchParams(location.search), id = asked.get("id"), run = asked.get("run"), robot = asked.get("robot");
   const fits = one => id ? one.id === id : run ? String(one.run?.id) === run : (one.robots || []).includes(robot);
   const wanted = id || run || robot;
+  const values = asked.get("values") || "";
+  if (values.startsWith("/recordings/open/")) return openLog(done.find(one => one.id === id), values, asked);
   const one = wanted ? done.find(one => fits(one) && one.kind !== "clip") || done.find(fits) :
     done.find(one => one.robot_data || one.robot_log) || done[0];
   if (one) {
@@ -268,11 +283,31 @@ async function openAsked(done) {
   if (wanted) $("which").value = "";
 }
 
-async function open(one, other = null) {
+// The values of a log file beside a recording, or alone. The page /recordings/open has this one in a frame.
+async function openLog(one, values, asked) {
+  logShift = Number(asked.get("shift")) || 0;
+  $("which").hidden = $("with").parentElement.hidden = true;
+  if (!one) {
+    const log = await getJSON(values, 20000).catch(() => null);
+    if (!log) return say("This log is not open any more. Choose the file again.");
+    one = { id: "", kind: "hand", match: log.title, started: Date.now(), seconds: log.seconds, cameras: [], marks: [], alliances: [] };
+  }
+  await open(one, null, values);
+  if (Number.isFinite(Number(asked.get("at")))) seek(Number(asked.get("at")));
+}
+
+addEventListener("log-moved", ({ detail }) => {
+  if (!first?.values) return;
+  for (const one of first.kept) one.starts_at += detail.shift - logShift;
+  logShift = detail.shift;
+  show();
+});
+
+async function open(one, other = null, values = "") {
   const mine = ++opening;
   pause();
   for (const side of first ? sides() : []) for (const { video } of side.films) { video.removeAttribute("src"); video.load(); }
-  first = new Side(one);
+  first = new Side(one, values);
   second = other && other.id !== one.id ? new Side(other) : null;
   chosen = null;
   clip = [null, null];
@@ -280,7 +315,7 @@ async function open(one, other = null) {
   $("with").value = second?.recording.id ?? "";
   const address = new URLSearchParams({ id: one.id });
   if (second) address.set("with", other.id);
-  history.replaceState(null, "", "?" + address);
+  if (!values) history.replaceState(null, "", "?" + address);
   document.title = `${one.match}: replay`;
   $("main").hidden = $("line").hidden = false;
   showKept(one);
@@ -291,15 +326,18 @@ async function open(one, other = null) {
   lineUp();
   showFilms();
   prepare();
-  // The cameras' films can begin later than the recording.
-  at = Math.max(first.films.length ? Math.min(...first.films.map(film => film.starts)) : 0, 0);
+  // The cameras' films can begin a little later than the recording, and each at its own time. One that came much later is not waited for.
+  const begins = Math.max(0, ...first.films.map(film => film.starts).filter(starts => starts < 3));
+  at = begins && begins + 0.01;
   settle();
 }
 
-function showKept({ kept, kind }) {
+function showKept({ id, kept, kind, robots }) {
   $("keep").setAttribute("aria-pressed", !!kept);
   $("keep").textContent = kept ? "★ Kept" : "Keep";
   $("keep").hidden = kind === "clip" || kind === "hand"; // These stay anyway.
+  $("save-log").hidden = !robots?.length || !!first.values;
+  $("show-folder").hidden = !id;
 }
 
 // ---- Two recordings on one time line
@@ -667,7 +705,7 @@ function showRows() {
   }
 
   const axis = row(make("small", {}, "Time in the film"), 18), length = view[1] - view[0];
-  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(step => length / step <= 14) || 3600;
+  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 1800].find(step => length / step <= 14) || Math.ceil(length / 14 / 3600) * 3600;
   for (let time = Math.ceil(view[0] / step) * step; time < view[1]; time += step) {
     axis.drawing.append(draw("text", { x: `${x(time)}%`, y: 13, "text-anchor": x(time) < 1 ? "start" : "middle" }, step < 1 ? exact(time) : minutes(time)));
   }
@@ -745,7 +783,8 @@ function zoom(factor, around = at) {
 
 function seek(time) {
   const [from, to] = whole();
-  at = Math.min(Math.max(time, from), to);
+  // A film begins some seconds before its recording, and the robot was enabled in those.
+  at = Math.min(Math.max(time, Math.min(from, ...sides().flatMap(side => side.films.map(film => film.starts + side.shift)))), to);
   last = performance.now();
   settle();
 }
@@ -773,7 +812,7 @@ function showFilms() {
       const own = side.recording.cameras.filter(camera => camera.name === name);
       const gap = make("p", { className: "gap" });
       const its = own.filter(camera => camera.file).map(({ file, starts_at, seconds }) =>
-        ({ video: make("video", { muted: true, playsInline: true, preload: "auto", src: file }), starts: starts_at, seconds, side }));
+        ({ video: make("video", { muted: true, playsInline: true, preload: "auto", src: file }), name, starts: starts_at, seconds, side }));
       side.films.push(...its);
       side.places.push({ gap, its, name });
       return make("figure", { className: side === second ? "second" : "" }, gap, ...its.map(({ video }) => video),
@@ -795,6 +834,7 @@ function showFilms() {
   $("films").replaceChildren(...(figures.length ? figures : [make("p", {}, "No camera filmed this. The data is below.")]));
   document.body.classList.toggle("no-film", !figures.length);
   $("clip").hidden = !first.recording.cameras.some(camera => camera.file);
+  showTiming(first, () => at, time => { pause(); seek(time); }, settle);
   columns();
 }
 
@@ -908,6 +948,9 @@ $("save").onclick = async () => {
   showPart();
 };
 
+$("share").onclick = async () => (await import("/recordings/share.js")).openShare({ id: first.recording.id, at: Math.min(Math.max(at, 0), first.recording.seconds),
+  ...(clip[0] != null || clip[1] != null ? { from: clip[0] ?? 0, to: clip[1] ?? first.recording.seconds } : {}), values: rowNames().map(([name]) => name).slice(0, 4) });
+
 // ---- Buttons and keys
 
 $("keep").onclick = async () => {
@@ -916,6 +959,23 @@ $("keep").onclick = async () => {
     await send(`/recordings/${encodeURIComponent(first.recording.id)}/keep`, { kept: wanted });
     showKept({ ...first.recording, kept: wanted });
   } catch (problem) { say("This was not saved: " + problem.message); }
+};
+
+// A recording has a log for each time that the robot was enabled in it.
+$("save-log").onclick = async () => {
+  const { id, robots } = first.recording;
+  try {
+    for (const robot of robots) {
+      const href = `/recordings/${encodeURIComponent(id)}/log.wpilog?robot=${encodeURIComponent(robot)}`;
+      const { ok } = await fetch(href, { method: "HEAD" });
+      if (!ok) throw new Error(await (await fetch(href)).text());
+      make("a", { href, download: "" }).click();
+    }
+  } catch (problem) { say("The log was not saved. " + problem.message); }
+};
+
+$("show-folder").onclick = async () => {
+  try { await send(`/recordings/${encodeURIComponent(first.recording.id)}/folder`); } catch (problem) { say(problem.message); }
 };
 
 $("add").onchange = async () => {
@@ -945,9 +1005,11 @@ $("which").onchange = $("with").onchange = () => {
   const one = list.find(one => one.id === $("which").value);
   if (one) open(one, list.find(other => other.id === $("with").value));
 };
+leaveDriverStationKeys(document);
 document.addEventListener("keydown", event => {
   if (!first || event.ctrlKey || event.metaKey || event.altKey || event.target.matches("select, input")) return;
-  if (event.key === " " && !event.target.matches("button, a")) toggle();
+  // Not the space bar: the Driver Station hears it from any window, and stops an enabled robot.
+  if (event.key.toLowerCase() === "k") toggle();
   else if (event.key === "ArrowLeft") seek(at - (event.shiftKey ? 0.1 : 1));
   else if (event.key === "ArrowRight") seek(at + (event.shiftKey ? 0.1 : 1));
   else if (event.key === ",") { pause(); seek(at - PICTURE); }
@@ -959,6 +1021,22 @@ document.addEventListener("keydown", event => {
   else return;
   event.preventDefault();
 });
+
+evening({
+  place: document.querySelector("header"),
+  now: () => first && { id: first.recording.id, at, end: whole()[1], playing, alone: !second },
+  open: async (id, { at: place, play }) => {
+    if (!list.some(one => one.id === id)) await refresh();
+    const one = list.find(one => one.id === id);
+    if (!one) throw new Error("it is not on this computer any more");
+    await open(one);
+    if (place != null) seek(place);
+    if (play && !playing) toggle();
+  },
+});
+const marker = document.querySelector("mark-button");
+marker.where = () => first && { id: first.recording.id, at };
+marker.addEventListener("marked", refresh);
 
 await refresh();
 setInterval(refresh, 3000);

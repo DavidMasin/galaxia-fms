@@ -59,6 +59,8 @@ simulator.
 computer and its user are left out. To see whose code is on the robot, set `withNames = true` in the gradle file, or call
 `field.start(names=True)`.
 
+What the program logs besides, with DogLog: [the programmers' page](../../docs/programming.md#logging-with-doglog).
+
 ## At home
 
 [tools/pretend-field](../../tools/pretend-field/) stands in for the field beside the simulator. See

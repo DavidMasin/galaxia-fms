@@ -64,6 +64,8 @@ type app struct {
 	ready readiness
 	robot robotProbe
 	strip stationStrip
+	// The window with the films; see recordings.go.
+	recordings recordingsWindow
 }
 
 // fieldView is the field app as this driver station sees it.
@@ -111,6 +113,7 @@ func (a *app) run(ctx context.Context) {
 	go a.runReach(ctx)
 	go a.checkLoop(ctx)
 	go a.runStrip(ctx)
+	go a.runCameraLight(ctx, cameraProgram)
 	ticker := time.NewTicker(1500 * time.Millisecond)
 	defer ticker.Stop()
 	for {
@@ -623,8 +626,9 @@ func (a *app) keepArranged() {
 	}
 }
 
-// closePanel closes the stops and the strip when the app closes.
+// closePanel closes the stops, the strip and the recordings' window when the app closes.
 func (a *app) closePanel() {
+	a.closeRecordings()
 	a.stripBar.close()
 	a.stops.close()
 }
@@ -749,6 +753,7 @@ func (a *app) routes() http.Handler {
 		})
 	}
 	a.stripRoutes(mux)
+	a.recordingsRoutes(mux)
 	mux.HandleFunc("GET /api/panel", func(w http.ResponseWriter, r *http.Request) {
 		a.mutex.Lock()
 		field := a.field

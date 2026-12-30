@@ -330,6 +330,7 @@ func (receiver *Receiver) comparePlaces() {
 		decoded, err := jpeg.Decode(bytes.NewReader(picture))
 		if err == nil {
 			now := newScene(decoded)
+			receiver.Watch.lookedAt(name, now)
 			var result comparison
 			if result, err = receiver.compareScenes(name, now); errors.Is(err, os.ErrNotExist) {
 				// The first time that a camera is seen, wherever it is then is right.

@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"github.com/DavidMasin/galaxia-fms/obs"
 	"log"
 	"math"
@@ -83,6 +84,9 @@ type Studio struct {
 	lastFilm      string
 	filmProblem   string
 	uploadRates   []float64 // Of the last test of the internet connection.
+	testingUpload bool
+	noBlur        bool   // The camera program cannot cover parts of a picture.
+	together      string // Why this computer cannot stream and record at once, by the last test; empty when it can.
 	replaying     bool
 	replayReady   bool
 	titleUntil    time.Time
@@ -104,11 +108,18 @@ type health struct {
 	SlowPct      float64 `json:"slow_percent"`    // Pictures this computer was too slow for, of the last seconds.
 	CpuPct       float64 `json:"cpu_percent"`     // Of OBS.
 	Reconnecting bool    `json:"reconnecting"`
-	Verdict      string  `json:"verdict"` // good, poor or bad; empty while not streaming.
-	Advice       string  `json:"advice,omitempty"`
+	// Congestion is how full OBS's buffer for the internet is, 0 to 1, before any picture is lost. load/ goes by it.
+	Congestion float64 `json:"congestion"`
+	WantedKbps int     `json:"wanted_kbps"`
+	// Pictures that this stream lost so far, in all, by the same two reasons. The second counts since OBS was opened.
+	DroppedTotal int    `json:"dropped_total"`
+	SlowTotal    int    `json:"slow_total"`
+	Verdict      string `json:"verdict"` // good, poor or bad; empty while not streaming.
+	Advice       string `json:"advice,omitempty"`
 
-	bytes, skipped, total, slow, rendered float64
-	at                                    time.Time
+	bytes, skipped, total float64
+	stats                 obsStats
+	at                    time.Time
 }
 
 // NewStudio makes the programme with the settings in the file at path.
@@ -188,6 +199,7 @@ func (studio *Studio) SetConfig(config Config) error {
 	}
 	// These have commands of their own. The page that sends the settings may have been open since before the last one.
 	config.Cameras.Off, config.Cameras.Seen = previous.Cameras.Off, previous.Cameras.Seen
+	config.Cameras.FacesShown = previous.Cameras.FacesShown
 	config.Auto.On, config.Title = previous.Auto.On, previous.Title
 	if err := config.save(studio.path); err != nil {
 		studio.lock.Unlock()
@@ -282,10 +294,16 @@ func (studio *Studio) watchCameras(ctx context.Context) {
 			problem = "The camera program on this computer is too old for OBS, so the cameras stay black there. Put the newest one on it."
 		}
 	}
+	faces, blurs := receiver.faces(ctx)
 	streaming := studio.director.Status().Streaming
 	studio.lock.Lock()
 	defer studio.lock.Unlock()
+	studio.noBlur = !blurs
+	studio.keepFacesOff(faces)
 	studio.greet(cameras, streaming)
+	for i := range cameras {
+		_, cameras[i].Faces = faces[cameras[i].Name]
+	}
 	studio.cameraProblem = problem
 	studio.pictures = map[string][]byte{}
 	for i := range cameras {
@@ -764,6 +782,13 @@ func (studio *Studio) checks() []check {
 	default:
 		checks = append(checks, check{State: "good", Text: fmt.Sprintf("All %d cameras are live.", live)})
 	}
+	if studio.noBlur && len(studio.cameras) > 0 && studio.cameraProblem == "" {
+		checks = append(checks, check{State: "note", Text: "Nothing is blurred on the stream: viewers see all that the cameras see."})
+	}
+	if faces := facesOnStream(studio.cameras); len(faces) > 0 {
+		checks = append(checks, check{State: "note", Text: "Viewers see faces on " + strings.Join(faces, ", ") +
+			". They are blurred in films only, not live."})
+	}
 	if len(off) > 0 {
 		checks = append(checks, check{State: "note", Text: "Kept off the stream: " + strings.Join(off, ", ") + "."})
 	}
@@ -803,6 +828,9 @@ func (studio *Studio) checks() []check {
 		result := judgeUpload(studio.uploadRates, studio.config.Quality)
 		add(result.Enough, "note", result.Text, result.Text, "quality")
 	}
+	if studio.together != "" {
+		checks = append(checks, check{"note", studio.together, "quality"})
+	}
 	if studio.diskKnown && studio.diskFree < littleSpace {
 		checks = append(checks, check{State: "note", Text: fmt.Sprintf("Only %d GB are free on the disk that OBS records to. "+
 			"Make room before a long recording.", studio.diskFree>>30)})
@@ -821,7 +849,7 @@ func (studio *Studio) lookForObs() {
 	open := isLocal(studio.config.Obs.Address)
 	studio.lock.Unlock()
 	if open {
-		running, err := obsRunning()
+		running, err := load.ObsRuns()
 		open = running && err == nil
 	}
 	studio.lock.Lock()
@@ -978,15 +1006,15 @@ func (studio *Studio) watchHealth(ctx context.Context, status obs.Status) {
 	}
 	var stream struct {
 		Reconnecting bool    `json:"outputReconnecting"`
+		Congestion   float64 `json:"outputCongestion"`
 		Duration     float64 `json:"outputDuration"`
 		Bytes        float64 `json:"outputBytes"`
 		Skipped      float64 `json:"outputSkippedFrames"`
 		Total        float64 `json:"outputTotalFrames"`
 	}
 	var stats struct {
-		Cpu      float64 `json:"cpuUsage"`
-		Slow     float64 `json:"renderSkippedFrames"`
-		Rendered float64 `json:"renderTotalFrames"`
+		Cpu float64 `json:"cpuUsage"`
+		obsStats
 	}
 	if studio.director.Call(ctx, "GetStreamStatus", nil, &stream) != nil ||
 		studio.director.Call(ctx, "GetStats", nil, &stats) != nil {
@@ -1000,30 +1028,26 @@ func (studio *Studio) watchHealth(ctx context.Context, status obs.Status) {
 	}
 	studio.health = studio.health.next(health{
 		Seconds: int(stream.Duration / 1000), CpuPct: stats.Cpu, Reconnecting: stream.Reconnecting, bytes: stream.Bytes,
-		skipped: stream.Skipped, total: stream.Total, slow: stats.Slow, rendered: stats.Rendered, at: studio.now(),
+		skipped: stream.Skipped, total: stream.Total, stats: stats.obsStats, at: studio.now(), Congestion: stream.Congestion,
 	}, qualities[studio.config.Quality].Bitrate)
 }
 
 // next works out the rates since the last look, smoothed over some seconds, and what they mean.
 func (last health) next(now health, wanted int) health {
+	now.WantedKbps = wanted
+	now.DroppedTotal, now.SlowTotal = int(now.skipped), int(now.stats.Slow+now.stats.Unencoded)
 	seconds := now.at.Sub(last.at).Seconds()
 	if last.at.IsZero() || seconds <= 0 || now.bytes < last.bytes || now.total < last.total {
 		now.Verdict = "good"
 		return now
 	}
 	smooth := func(before, latest float64) float64 { return 0.8*before + 0.2*latest }
-	share := func(part, whole float64) float64 {
-		if whole <= 0 {
-			return 0
-		}
-		return 100 * max(0, part) / whole
-	}
 	now.Kbps = int((now.bytes - last.bytes) * 8 / 1000 / seconds)
 	if last.Kbps > 0 {
 		now.Kbps = int(smooth(float64(last.Kbps), float64(now.Kbps)))
 	}
 	now.DroppedPct = smooth(last.DroppedPct, share(now.skipped-last.skipped, now.total-last.total))
-	now.SlowPct = smooth(last.SlowPct, share(now.slow-last.slow, now.rendered-last.rendered))
+	now.SlowPct = smooth(last.SlowPct, now.stats.missed(last.stats))
 	now.Verdict = "good"
 	switch {
 	case now.Reconnecting:

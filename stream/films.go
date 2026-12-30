@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"log"
 	"os"
 	"os/exec"
@@ -51,6 +52,23 @@ type recordedVideo struct {
 	File     string  `json:"file"`
 	StartsAt float64 `json:"starts_at"`
 	Seconds  float64 `json:"seconds"`
+	// Blur is there when somebody wants parts of this camera's picture blurred. Its file is blurred once that is ready.
+	Blur *struct {
+		State string `json:"state"`
+	} `json:"blur"`
+}
+
+// blurred leaves out the videos that could not be blurred, and says whether others still wait for it.
+func (recording *recording) blurred() (waits bool) {
+	recording.Cameras = slices.Clone(recording.Cameras)
+	for i, camera := range recording.Cameras {
+		if camera.Blur == nil || camera.Blur.State == "ready" {
+			continue
+		}
+		waits = waits || camera.Blur.State == "waiting"
+		recording.Cameras[i].File = ""
+	}
+	return waits
 }
 
 // activityLog remembers how much moved in front of each camera, so that a film can be cut afterwards.
@@ -285,6 +303,9 @@ func (studio *Studio) watchFilms(ctx context.Context) {
 		if one.Kind != "match" || one.GoingOn || studio.now().Sub(one.Started) > filmMaxAge || slices.Contains(done, one.ID) {
 			continue
 		}
+		if one.blurred() {
+			continue // A film is made to be given away.
+		}
 		path, err := studio.makeFilm(ctx, one, receiver.address)
 		if errors.Is(err, errInterrupted) {
 			return // Again later.
@@ -345,7 +366,7 @@ func (studio *Studio) makeFilm(ctx context.Context, recording recording, receive
 		}
 	})
 	command := exec.CommandContext(making, ffmpeg, filmArguments(recording, cuts, receiver, unfinished)...)
-	inBackground(command)
+	load.Background(command)
 	output, err := command.CombinedOutput()
 	if err != nil {
 		if ctx.Err() != nil || len(interrupted) > 0 {

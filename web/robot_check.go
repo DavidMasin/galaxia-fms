@@ -60,7 +60,7 @@ func (web *Web) measureRobot(ctx context.Context) (robotcheck.Result, error) {
 			err := web.arena.Robot.Measure(context.Background(), measureFor)
 			result := web.arena.CheckRobot()
 			if err == nil {
-				result = robotcheck.Judge(web.arena.Robot.Facts(measureFor), time.Now())
+				result = robotcheck.Look(web.arena.Robot, measureFor)
 			}
 			measuring.mutex.Lock()
 			measuring.result, measuring.going = result, nil

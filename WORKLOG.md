@@ -4499,6 +4499,440 @@ away, and a recording that a power cut ends keeps its marks and is not lost from
 
 **Not tried:** anything real. The soak's power cut is an ended program and shortened files, not a disk that lost power.
 
+## 2026-12-29: A client for DogLog's Cloud API
+
+Thread "Talk to DogLog's Cloud API" of the round "robot logs with video". `doglog/` lists the team's runs and files and sends
+changes; `tools/pretend-doglog` is a Cloud that is not there, for tests and for trying things by hand.
+
+**Decided:** all changes are checked before the first is sent. Two changes that touch the same file or run never share a
+request, so that after a timeout the list says of each one whether it took effect, and only what is missing goes out again. The
+key is asked for by a function, kept in memory, asked for again after a 401, and goes to no other address, not even by a
+redirect. The pretend Cloud checks requests with DogLog's own OpenAPI file and not with our types, so that a mistake in the types
+shows. Where that file is silent, it does what DogLog's public server code was seen to do (commit 5ab1aaa); nothing was copied.
+
+**Not tried:** DogLog's real Cloud, with any key.
+
+## 2026-12-29: What a recording is called in DogLog Studio
+
+Thread "Name and describe runs in DogLog" of the round of logs with video. New package `doglog/runs`: the key, the details, the
+paths and the camera names of a run, and which changes DogLog's Cloud needs when a recording changes. It sends nothing itself.
+
+**Decided:** an enable has no match, only the event "Enable", because Studio then lists it by its time, and because a match that
+begins with P, Q or E is filed as one of a tournament. A practice run is `RUN12`. All films of one camera have one camera name,
+and each log has a file name of its own, since Studio finds a log's run by that name. No typed name of a recording, part, driver
+or note is sent; a camera's name is, and `Options.CameraNames` can replace it. What a person changed in Studio is not
+overwritten. A file goes out of the storage before Cloud forgets it, or Studio would register it again.
+
+**Checked** against a stand-in for DogLog's server, and with the real client against `tools/pretend-doglog` (pull request 239).
+**Not checked:** the real Cloud and Studio.
+
+## 2026-12-29: Logs and films go into the team's storage
+
+Thread "Put logs and films into storage" of the round "robot logs with video". New package `doglog/storage/`: an S3 bucket
+(Cloudflare R2 first) or a folder behind one interface, and `pretends3/`, a bucket in memory to test against. No page or
+program uses it yet; the queue that does comes with its own pull request.
+
+**Decided:** no new dependency, requests are signed by about 80 lines of our own, tested with Amazon's example and by a
+server that is not ours. Parts of 8 MB, one after another. What is unfinished is written down on the PC before the
+storage is asked for anything, so a power cut leaves no parts that nobody knows of. A file of Galaxia carries a mark in
+the bucket itself, which stays when the PC is installed anew; without the mark nothing is replaced or deleted, but for the
+picture that Studio makes of a film, which goes with our film. A checksum
+that is not made Amazon's way is not trusted: the file is read back then.
+
+**Tried** with a pretended bucket, and by hand with the S3 server versitygw: 200 MB, killed in the middle, went on where it
+was. **Not tried:** Cloudflare R2 itself, and Windows.
+
+## 2026-12-29: From the FMS's pages to the film and to DogLog
+
+The Robot page, one recording's page, the code journal, the evening page and the practice runs lead to the film of what they
+show (only on the computer that has it) and to its run in DogLog Studio, or say in a word where that stands. The cameras page
+says how it goes with DogLog for the whole field. The camera program sends it with its report (`FmsFollower.DoglogStates`); an
+older one sends nothing, and then nothing is shown.
+
+**Decided:** a DogLog problem never turns the cameras' sign on Match Play red, as no match waits for it. The FMS shows only links
+to a run at `https://doglog.studio/runs/`. DogLog does not describe the link to a run; it was read from Studio's public files and can change.
+Only the newest 200 recordings are known to the FMS, so older ones have no links.
+
+**Not tried:** a real run in DogLog Studio, and the queue that fills in the states, which is another pull request.
+
+## 2026-12-29: Keeping recordings, storage and DogLog in step
+
+Thread "Repair and catch up DogLog records" of the round "logs with video". `doglog/repair` compares the recordings on the
+driver station PC, the files in the team's storage and DogLog's list, mends what is out of step after showing it, and sends
+recordings from before DogLog was connected, the newest first. `galaxia-camera doglog check`, `repair` and `push` and the
+part "In step?" of the DogLog page ask the camera program that runs, so that only one program sends.
+
+**Decided:** it deletes no file anywhere. A recording that is only in the cloud stays there, as this PC may have been
+set up anew. What a person did in Studio (another offset or run, a record taken off) is shown and stays, unless somebody
+chooses that very finding. When DogLog and the storage have no file in common, it is taken for the wrong storage and
+nothing is mended or sent. Catching up stops when the room for the cloud is full.
+
+**Not tried:** the real DogLog and a real bucket. How DogLog treats a change was read in its public code (cloud/convex/runs.ts
+at 5ab1aaa): a request counts whole or not at all, and a run goes with its last file. Until the parts of the other threads
+are joined to it, the program says that DogLog is not connected.
+
+## 2026-12-29: Open a log file with its films
+
+Thread "Open a log file with its videos" of the round "Robot logs with video". New page `/recordings/open` of the camera program:
+somebody chooses a `.wpilog`, sees each time the robot was enabled in it, and opens it beside the films of that time
+([docs/log-files.md](docs/log-files.md)). `logfile/` reads the log and finds the film; the replay page shows it.
+
+**Decided:** the page keeps the file and streams it to the program on the same computer, so that nothing is copied and no
+page can name a path to read. A log's clock is not believed alone: the lengths of the enables say by how much it is off. Text
+in a log is not shown. On the replay page K plays now and the space bar does nothing, as the Driver Station hears it.
+
+**Checked** with made logs, simulated films, a real browser on Linux, and a 1 GB file (11 seconds, 160 MB of memory).
+**Not checked:** a log of a real robot, the program's window on Windows, a real USB drive.
+
+## 2026-12-29: Moving between an evening's recordings
+
+Thread "Move between an evening's recordings" of the round on robot logs with video. The replay page has the evening above the
+films (`camera/timeline.go`, `camera/timeline.js`, `docs/evening-strip.md`); the grid takes the same strip with one call.
+
+**Decided:** one film is one block. Breaks are drawn shorter than true, or forty short recordings would be slivers. Play on is on
+from the start, waits three seconds and stops at the end of the evening. The place is kept by the camera program and not by the
+browser, so it holds in the app's window and in any browser. K plays on the replay page in place of the space bar, which the
+Driver Station hears from any window.
+
+**Not tried:** a real robot, a real FMS, real cameras, Windows, the app's window.
+
+## 2026-12-29: Robot code that logs with DogLog
+
+One of the threads for David's "I want each log to be with a video". This part is what the programmers do on the robot.
+
+- **Logging with DogLog** in `docs/programming.md`: the lines for `Robot.java`, what each costs, how to see on the Robot page that it
+  works, and where the robot keeps its file.
+- `examples/robot-doglog`: a 2027 project with those lines. Its test runs the program in WPILib's simulation with a field attached
+  and checks what is on NetworkTables and in the file. `robot-example.yml` builds it on GitHub when it changes. A light strip
+  that flashes at each enable and is logged in the same loop shows whether a film is in step with the log.
+- `tools/pretend-robot` says what a program with DogLog 2027 says (`-year 2026` for older ones) and writes the robot's own file.
+  Its test compares that file with one that the example wrote.
+- **Check the robot** says so when a program publishes no values of its own.
+
+**Found:** our guide said that DogLog stops with a field attached. That was so up to 2026. DogLog 2027 publishes under
+`/Telemetry/` with a field or without, and `withNtPublish` is gone.
+
+**Decided:** the guide advises against DogLog Studio's own upload from the robot, because every log would be there twice.
+
+**Not tried:** a real SystemCore. The folders, the names and the deleting of files there were read in WPILib's source; the light
+strip was not wired; what DogLog's extras cost on the robot is not known.
+
+## 2026-12-29: Recordings in the driver station app
+
+Thread "Add recordings to Galaxia DS", a part of "Robot logs with video". Galaxia Driver Station has a button **Recordings** that
+opens a window with every film on that computer, by evening, with pictures, search, filters and two to compare
+(`cmd/galaxia-ds/recordings.go`, `camera/library.*`). `camera/static/viewer_bar.js` is the top bar that all pages for recordings share.
+
+**Decided:** a window of its own, between the strip, the stops and the Driver Station, so that nothing of the stops moves. The list
+is made from the JSON of `/recordings.json`, so what others add to a recording is in it by itself. What the robot said is read
+once per recording and kept in `library.json` beside the films. The pictures are those of the thread "Make films quick
+to browse". The strip shows what the camera program says of its recording (`/rec-light.json`) and has a button that marks the
+moment on the film (`/recordings/mark`); both stay away while that program does not know them. No page uses the space bar or Enter:
+the Driver Station hears them from every window.
+
+**Not tried:** the driver station computer itself, real films, and the window beside a real Driver Station.
+
+## 2026-12-29: The robot's own logs
+
+Part `robot-log` of the round "robot logs with video". The FMS can fetch the `.wpilog` that DogLog or WPILib writes on the robot
+and cut out each recording (`robotlog/`, `robotdata/ownlog.go`), so that a run in DogLog has everything the program logged.
+
+**Decided:** off until somebody turns it on; the logins that robots come with are tried, and a robot's key is remembered so that
+another computer at its address gets none. A login of the team's own waits until a person looked at the robot. Studio's own upload from the robot is not used: it sends whole files, one for each
+start of the program, and puts the storage's credentials on the robot.
+**Checked** against the file server of the SystemCore image (OS 2027.0.0-beta17) in an emulator, with a real DogLog file of 2025, and
+the whole program with a pretend robot, its pages in a browser at two widths. **Not checked:** a real robot and its radio, a USB
+stick, a roboRIO, a file that a 2027 program wrote.
+
+## 2026-12-29: The page DogLog
+
+Thread "Set up DogLog from Galaxia" of the round "robot logs with video". http://localhost:8791/doglog leads through DogLog's
+team, a bucket at Cloudflare R2 and its CORS policy and tokens, then checks the whole way with a run that it takes away
+again. Afterwards it shows what did not arrive. The settings are `doglog.json` (package `doglog/settings`), without secrets.
+The guide is `docs/doglog.md`.
+
+**Decided:** everything is off until a good check and a press on the button, which stands below what leaves the computer and who
+sees it. Another bucket, server or root folder turns it off again. Galaxia and Studio get a token each. A missing CORS policy
+is a warning, as Studio's desktop app needs none. The check takes its file out of the bucket before it takes the run out of
+Cloud, as Studio could list a file that is left by itself.
+
+**Not tried:** Cloudflare, DogLog's Cloud and Studio with an account. This program alone cannot send: the storage and the API
+come with other pull requests of the round, through `DoglogParts`.
+
+## 2026-12-29: Room in the cloud for DogLog's films
+
+Part "cloud-room" of the round that puts each log with its video into DogLog. New package `doglog/room` and its part of the DogLog
+page (`camera/static/doglog_room.js`); guide in `docs/doglog-room.md`. Nothing calls it yet: `doglog/sync` and the DogLog page do, in
+pull requests of their own.
+
+**Decided:** all recordings with a robot go, clips do not; copies of 720p and at most 1.5 Mbit/s; 9 GB; the oldest films that nobody marked
+Keep leave first and their logs stay; an old recording never pushes out a newer one; when it would not be enough, nothing leaves. A copy that
+has not exactly the film's picture times is not used. Copies are made
+only from the file that `Room.Share` gives, which is the blurred one where a camera has blur.
+
+**Not tried:** real cameras, Windows, a real bucket. The lowest priority on Windows was only built, not run.
+
+## 2026-12-29: Every recording goes to DogLog by itself
+
+Thread "Send every recording to DogLog" of the round of logs with video. `doglog/sync` is a queue on the disk with one worker:
+it brings a finished recording's log and films into the team's storage and then tells DogLog's Cloud, as one run. The camera
+program feeds it (`camera/doglog*.go`), and fetches the robot's logs from the FMS. **Nothing is connected in this change
+alone**: the storage, the Cloud, the names, the offsets and the page to set it up are other pull requests, and
+`camera/doglog_parts.go` is where they come together. Until then the program sends nothing to anybody.
+
+**How it holds together:** each round compares what was sent, as written down, with what there is now, and sends the
+difference. A late log, a corrected offset, a mark in a log and the first sending are the same thing. Everything is written down
+before and after it is done; a test ends the program between any two steps and finds everything there once.
+
+**Decided:** recordings that end after DogLog was turned on go by themselves, older ones when somebody asks. The newest goes first.
+Films wait ten minutes at most for the FMS to say which log is theirs. The PC's disk limit changes nothing in DogLog;
+a person's Delete takes a recording out everywhere, later if there is no internet. Taking away goes from the storage first,
+as Studio looks through the storage by itself. A full storage gets the log without the films.
+What somebody deletes in Studio stays deleted, and nothing new goes into a run that was deleted there, until a person presses
+"send again". What Cloud is about to be told is written down first, so that our own change is never taken for a person's.
+
+**Not tried:** the real DogLog, a real storage, a real robot.
+
+## 2026-12-29: Each film lies right beside the robot's log
+
+Thread "Line up video with the log" of the round "DogLog runs with video". DogLog wants one number for each film, its offset.
+
+**Found:** DogLog Studio counts a log from the earliest value in it, and with several logs in a run from the earliest of
+all. Its own log reader was run here on eight small logs. ffmpeg takes a stream of JPEGs for 25 pictures a second, also with
+`-use_wallclock_as_timestamps`: the films of phones, small network cameras and the Pi's own camera ran at the wrong speed,
+with 30 a second a fifth too slow. Each picture now gets the time at which it came (`camera/source.go`). The NetworkTables
+client kept its best comparison of the clocks for ever, though clocks drift by up to a third of a second in an hour.
+
+**Made:** `doglog/timing` (the offset of each film, how sure it is and why, and one log out of all the robot's recordings of
+a film, also when its program started again in between), `camera/timing.go`, *Film and log* on the replay page, where a person
+says in which picture the robot was enabled, and `tools/lineup`, which measures the error from the picture.
+
+**Measured** on one computer, four films with 31 changes of a light: 12 to 19 ms off in the middle, 32 ms at most, and the
+same for smaller copies. One more change, of a light that went out with the robot's program, is in no log.
+
+**Decided:** all logs of a run begin 3 s before its recording (or with the robot, up to 30 s before), so that the offset is
+the same whichever log is open. A camera's own delay is taken as 0 until somebody has checked that camera.
+
+**Not tried:** real cameras, the Pi's camera, a real robot, DogLog Cloud.
+
+## 2026-12-29: The cameras' films in the phone app
+
+More has a row **Films** when a computer of the field records its cameras: what it filmed, by evening, how each film stands
+with DogLog, and the robot's recording that goes with it. A film that is registered opens in DogLog Studio. No film and no
+picture of one comes to the phone.
+
+**Mark this moment** works while the robot is enabled and recorded. It is the mark of the Robot page (`POST /api/v1/robot/marks`),
+which the camera program takes beside its film, and not the referee's, which only a match has. When the field does not answer,
+the app looks into the recording before it sends again, so one press is one mark, at the moment of the press.
+
+**Decided:** the phone opens only addresses of the form `https://doglog.studio/runs/<id>`, as anybody who may watch the field can
+send a camera report. The names in the list and Keep are read only.
+
+**Checked** in a browser against the real FMS and camera program with a pretend robot and simulated cameras, with answers lost
+on purpose, against Galaxia 1.2.0, and in the demo. **Not checked:** a real phone, DogLog Studio, a real run.
+stick, a roboRIO. A short file that DogLog 2027 wrote in simulation is in the tests.
+
+## 2026-12-29: The livestream goes on undisturbed
+
+Thread "Keep the livestream undisturbed" (`stream-safe`) of the round "Robot logs with video". The computer that streams will also
+make films smaller and upload them.
+
+**Built:** `load/`, the one place that says what may run now: recording never asks, the stream comes next, everything
+else asks. During a stream uploads begin after a minute, slowly, and stop at the first sign of trouble; nothing makes films
+smaller. The livestream program now also passes on how full OBS's buffer is, and notices pictures that were drawn but never
+encoded, which it had missed until now. **Check everything** says whether the computer manages a stream and the
+recordings at once. `tools/load-trial` measures all this with OBS and a line of a chosen speed. Areas to blur are covered in
+the page that OBS shows; a camera with faces to blur is kept off the stream. DogLog 2027's names (`/Telemetry/`) are known.
+
+**Decided:** uploads get at most 2 Mbit/s beside a stream and half of what it leaves; when OBS is open and nobody can say
+whether it streams, that counts as a stream; the blur is in the page and not in a filter of OBS, so it cannot be missing from one
+scene.
+
+**Not tried:** real cameras, YouTube, the school's internet, a graphics card.
+
+## 2026-12-29: Marks and code facts in the robot's log
+
+Thread "Put marks and code into logs" of the round "robot logs with video". `doglog/annotate` copies a log and adds entries under
+`/GalaxiaField/`: marks, mode, practised part, commit and branch, battery, where a camera did not film. Marks are in a group of WPILib
+alerts too, as Studio draws those on its time line without a graph. `camera/marks.go` marks a moment with one press (key X) and adds
+notes afterwards. Guide: `docs/log-marks.md`.
+
+**Decided:** no name of a person goes in, and typed text only when `withTexts` is given; no entry is earlier than the log's first
+value, which is where Studio counts from. Nothing sends such a log yet: that is the part `sync` of the same round.
+
+## 2026-12-29: One autonomous over the code versions
+
+Thread "Compare autonomous between code versions" of the round for logs with video. The camera program finds which autonomous and
+which code each recording ran, keeps it beside the film (`auto.json`), and `/recordings/compare` shows the runs of one autonomous in a
+box for each code: marks, one value of all runs, and the films of up to three from the start of autonomous. *What broke it?* opens
+the last run that worked and the first after it that did not.
+
+**Decided:** changes that were not committed are never called the same code, except while one build stays on the robot. The name says
+how sure it is, and a person's word wins. Good and Bad of the Robot page count where there is no mark; marks are not sent back.
+Commit messages and notes are asked of the FMS each time and not kept. The films use the clock of the page with all cameras; without
+it the replay page shows two of them.
+
+**Checked** with the real FMS and camera program, simulated cameras and a pretend robot that changes its code, and in a browser.
+Joined with pull request 255 on the side, two and three films of different runs played less than 1 ms apart by the browser's clock,
+to which a picture's own 33 ms are added. **Not checked:** a real robot or camera, Windows.
+
+## 2026-12-29: Every camera at once
+
+Thread "Show all cameras in one grid" of the round "robot logs with video". `/recordings/grid` on the driver station PC shows every
+film of a recording on one clock, with the robot's mode, battery and chosen values below, or what the cameras see now, with
+*Back 30 seconds* from the recorder's tape. Guide: `docs/all-cameras.md`.
+
+**Decided:** the clock is the page's own and each film is held to it by running up to a fifth faster or slower; it jumps only when it
+is more than 0.3 s off. All wait for a film that loads, 3 seconds at most. Films are served in parts of 2 MB: a browser has six connections to one
+address, and a film that is asked for whole keeps one. Space and Enter do nothing, as the FIRST Driver Station hears them from any window.
+*Pictures only* fills the window and never the screen, so that the stops stay in sight.
+
+**Measured** in headless Chromium on Linux, 4 processors and no graphics card, six 720p films with their picture's number in the picture,
+read twice a second: over 610 s, with the test suite running beside it for much of the time, the films were 33 ms apart in the middle case and 53 ms in 19
+of 20, 139 ms at worst, and no further apart at the end than at the start. Films that begin at different parts of a picture are up to 33 ms apart
+by themselves. On the quiet machine, 45 s: 30 ms, 63 ms and 80 ms, and 3 of 8196 pictures left out.
+**Not tried:** the driver station PC, WebView2, the FIRST Driver Station beside it, real cameras. A camera whose clock runs faster than
+another's is not put right: a recording has one start for each film.
+
+## 2026-12-29: Recordings open in DogLog Studio
+
+`<studio-button>` and `<studio-follow>` (`/recordings/studio.js`) are for the pages of the recordings: one press opens the same
+recording at the same second in DogLog Studio on this computer, and the films can follow Studio's cursor. The pages get them
+from their own pull requests. `studiolink/` starts Studio's `doglog` command.
+
+**Decided:** only `window list`, `source get`, `source update`, `timeline get`, `timeline update`, `run list`, and `source delete` for
+a log that was opened from here are ever run; the command could also write to the robot. `source update` without a run or a file
+connects Studio to the robot, so that is checked before anything starts. On Windows the program behind `doglog.cmd` is started, as
+a `.cmd` reads its arguments like a shell. A Studio that the button started stays when the camera program ends
+(`camera/process_windows.go`). A recording that is not in DogLog goes over as the FMS's log, without films, and the copy is deleted
+at once. Following costs one short process a second, one in three seconds while Studio stands still, and none while a film is made
+or nobody looks.
+**Checked** with the real Studio 2026.8.0 for Linux without internet: opening, moving, one recording after another, a file name with
+quotes, `&` and Hebrew. **Not checked:** Windows, a run in DogLog's Cloud, its films, and being signed in.
+
+## 2026-12-29: No enable is left out of the recordings
+
+Thread "Recover enables that left no video" of the round "Robot logs with video". It stands on the pull request that records every
+enable. That one films as it happens; `camera/missed.go` looks afterwards.
+
+**Decided:** every enable that the FMS saw is a recording. It is found in the FMS's events, which know of enables shorter than a
+second. What no film shows is saved from the cameras' last minute, bounded in time and written a little at a time beside the queue
+of the films that are being made, so that it cannot cost those their pictures. Without a memory of it there is a recording with no
+film that says why; this goes back 15 minutes, and what is older is only listed. The memory stays 60 seconds: with six simulated
+cameras at 4 Mbit/s the program took 325 MB after a minute and 443 MB while it saved a film and made another. Twice as long
+would cost about that much again, and only help when the network is gone for more than a minute.
+`robotdata` keeps recordings from 0.1 seconds on (it was one second), so that a short enable has its log too.
+
+**Cannot be found:** an enable that begins and ends while the FMS itself does not run. Only the robot's own log knows of it.
+
+**Not tried:** a real robot, real cameras, Windows.
+
+## 2026-12-29: A light that says whether the cameras record
+
+Thread "Show that the cameras are recording" (`rec-light`) of the round "robot logs with video". Guide: `docs/recording-light.md`.
+
+`camera/watch.go` looks once a second, from outside the recorder: at the files on the disk, not at what the recorder counted, and
+it asks the FMS itself whether the robot is enabled. The light is on the cameras page (`camera/static/rec_light.js`), on the
+workshop screen, and as one line of JSON for the driver station app. `web/camera_light.go` makes notices of it.
+
+**Decided:** red only while a file grows. DogLog that is not reached never makes the light amber. Notices only while the field is in
+use, or every dark night would tell. The workshop screen has a camera's short name and not its label, as it asks for no sign-in.
+
+**Measured** with six simulated cameras of 720p, 20 seconds of film: 1.00 s of processor time in place of 0.81 s, and 672 of 672
+pictures in every film with and without it. **Not tried:** real cameras, a real disk that fills or hangs, Windows.
+
+## 2026-12-29: blur in the recordings
+
+David asked to blur parts of the picture in each camera's recordings, and for a button for people's faces. The page **Blur**
+of the camera program does both. When a film is finished a blurred copy is made beside it, with the same picture times, and
+whatever leaves the computer is to be made from that copy (`Recorder.ShareFile`). Faces are found by YuNet, a small
+network that runs in plain Go inside the program (`blur/net.go`); no picture goes anywhere. [docs/blur.md](docs/blur.md) says
+what it does not do.
+
+**Tried** with simulated cameras that show public photos of groups, and in a browser. **Not tried:** the real cameras, the
+driver station PC, Windows.
+
+## 2026-12-29: Clips to share
+
+Thread "Save video clips to share" of the round "robot logs with video". From the replay page (and the grid, when it is
+there) a part of a recording is saved as one MP4 in a folder that the person chooses: one camera, or several in one picture,
+with a title and up to four of the robot's values under it if wanted ([docs/clips.md](docs/clips.md)).
+
+**Decided:** one camera with nothing drawn on it is copied out of its film as before; everything else is made by ffmpeg at
+the lowest priority, one at a time, never during a recording, its finish or a stream, and what waits survives a restart.
+Words and graphs are drawn in Go (`golang.org/x/image`, and the font Rubik as a TTF), because an ffmpeg without font support
+would fail and none of them writes Hebrew the right way round. No camera name, recording name, driver or note gets into the
+file unless it was typed or ticked for this clip.
+
+**Not tried:** Windows, a real phone, a thumb drive, real cameras.
+
+## 2026-12-29: Every enable is recorded, from the start
+
+David: "I want in general to it to record each enable." The camera program did that only when somebody had turned it on, missed
+enables under about two seconds, and stopped for good after 20 minutes. Now it is on unless somebody turned it off
+(`camera/enables.go`, `camera/choices.go`). The FMS's recording of the robot says when an enable really began and how long it was, so a
+film begins at the right moment also when this heard of it late, and an enable that nobody saw is saved from the cameras' last minute. What
+cannot be saved is told on *Recordings* with its reason.
+
+**Decided:** a `settings.json` from before with `"enables": false` stays off and the page asks once, as nobody can tell whether
+somebody wanted that. The room is 100 GB instead of 50. With less than 10 GB free on the disk only films of enables from earlier days make
+room. An enable has its own film also while somebody records by hand. Several enables within 5 seconds stay one film. No page of the
+cameras uses the space bar any more (K plays): the Driver Station hears it from every window as an emergency stop.
+
+**For other parts of the program:** `OnFinished`, `OnChanged`, `OnDeleted` (`camera/recorder_news.go`) and `keepsBeside` (`camera/recorder.go`).
+
+**Not tried:** anything real. Simulated cameras and a pretend robot on Linux, with the program killed and the FMS restarted in between.
+**After the review:** in the Recordings window of a 1366 x 768 laptop (1246 x 488) the other pages' bar and evening left the pictures 83 px.
+Now the pictures have at least half of a low window, the strip below gives way first, and the evening stands beside the title. The clock
+begins with the earliest film, 3 s before the recording's 0.
+
+## 2026-12-29: No enable is left out of the recordings
+
+Thread "Recover enables that left no video" of the round "Robot logs with video". It stands on the pull request that records every
+enable. That one films as it happens; `camera/missed.go` looks afterwards.
+
+**Decided:** every enable that the FMS saw is a recording. It is found in the FMS's events, which know of enables shorter than a
+second. What no film shows is saved from the cameras' last minute, bounded in time and written a little at a time beside the queue
+of the films that are being made, so that it cannot cost those their pictures. Without a memory of it there is a recording with no
+film that says why; this goes back 15 minutes, and what is older is only listed. The memory stays 60 seconds: with six simulated
+cameras at 4 Mbit/s the program took 325 MB after a minute and 443 MB while it saved a film and made another. Twice as long
+would cost about that much again, and only help when the network is gone for more than a minute.
+`robotdata` keeps recordings from 0.1 seconds on (it was one second), so that a short enable has its log too.
+
+**Cannot be found:** an enable that begins and ends while the FMS itself does not run. Only the robot's own log knows of it.
+
+**Not tried:** a real robot, real cameras, Windows.
+
+## 2026-12-29: Films that are quick to browse
+
+Each finished film gets a sheet of small pictures, and each recording one picture for the list, from the moment where most moves
+(`camera/preview.go`). `/recordings/{id}/thumb.jpg`, `/recordings/{id}/strip` and `/recordings/preview.js` give them to the pages.
+
+**Decided:** ffmpeg gets a film of only the pictures that are needed, so three minutes of film take half a second and three hours
+less than that; one recording at a time, never while one is recorded or finished or OBS streams. A route makes nothing, it only puts
+a recording first in the queue. When the blur of a camera changes, its small pictures are not shown until they are made again.
+
+**Found on the way:** beside six open films a browser loads nothing else from the same address, as each film holds one of its six
+connections. A player now gets a film in parts of 1 MB, which also makes jumping in six films a third quicker.
+
+**Not tried:** Windows, David's cameras, and Chrome with a graphics card.
+
+## 2026-12-29: The recordings viewer tried on Windows
+
+Thread "Try the recordings viewer on Windows". The cameras' recordings and their viewer are written on Linux and used on
+Windows, so `.github/workflows/viewer-windows.yml` now tries them on GitHub's Windows computer: a pretended robot is enabled
+again and again, and every page opens in a WebView2 window like the driver station app's, with Hebrew letters in the folders'
+names. It runs when the viewer's own files change in a pull request, and by hand with the name of any branch.
+
+**Found and given to the owners:** six films on one page held all six connections a browser has to one address, so anything
+else on the page waited up to 46 seconds. Answering a player in pieces of 1 MB cures it. And
+a film that a page had open could not be deleted on Windows; opened through `os.Root` it can.
+
+**Decided:** what depends on the computer's speed is written down and never fails a run. A page that a version does not have
+is named as missing, so the same runs fit main and later branches.
+
+**Not tried:** a graphics card, real cameras, a real robot, DogLog Studio, a computer that sleeps, and the firewall's question,
+which Windows Server does not ask.
 ## 2026-12-30: The app's first screen keeps still
 
 When the connection came back while somebody was on Fields, the demo's part of the page went away and Connect moved from under the

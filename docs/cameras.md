@@ -104,6 +104,8 @@ computers use the same sentences, and so does `check.bat`.
 | **Windows' firewall keeps out the cameras** | The cameras of the other computers cannot come in | *Open the setup page*, then *Let them in* |
 | **The Pi gets too little power** | It can drop off the network, and its card can break | Its own power supply, a short cable |
 | **Recordings: ... nearly full** | From 10 GB free. Below 5 GB nothing is recorded | Make room on the disk |
+| **The robot is not recorded when it is enabled**, on *Recordings* | The FMS does not answer, is older than 1.3.0, or does not let the camera program ask about the robot | What the sentence says: the FMS's computer, its version, or a token of the Team role |
+| **... enables have no film**, on *Recordings* | Afterwards the FMS told of enables that nothing was recorded of. A click shows when and why | If the camera program did not run: `start-receiver.bat` |
 | **The camera program has stopped** | Nothing comes to this page | It starts again by itself. If not within half a minute, `start-receiver.bat` |
 | **The camera program on ... does not report any more** (in the FMS) | The FMS has heard nothing from the driver station PC for 10 seconds | `start-receiver.bat` there, or the network between the two PCs |
 | **Stop did not arrive** | The follow program did not get the Stop | **Let go of L1**, or disable the robot |
@@ -119,17 +121,30 @@ everything and says what to do.
 
 ## Matches and practice are recorded
 
-Every match and every practice run of the FMS is recorded on the driver station PC, and in normal mode also the field app's
-practice timer. Without a camera a run still gets a recording, with the robot's data only. Tell the people at the field that they are
-recorded.
+Every match, every practice run and **every other time the robot is enabled** is recorded on the driver station PC, and in normal mode
+also the field app's practice timer. Without a camera there is still a recording, with the robot's data only. Tell the people at the
+field that they are recorded.
 
-*Recordings* on the cameras page says how full it is, what goes when, and how much film the disk still takes. **Change** there chooses:
+A film of an enable begins 3 seconds before it and ends 5 seconds after the robot is disabled. A new enable within those 5 seconds,
+as driving after autonomous, is in the same film. After 20 minutes it goes on in a new film, "part 2". While somebody records by hand
+each enable still gets a film of its own; during a match or a run there is only that one.
+
+**No enable is left out.** What was too short to be seen, or came while the network was gone, is saved a few seconds later from the last
+minute, which the cameras keep in memory. Under a second it is a small entry in the list. If that minute is over too, or no camera
+was on, there is an entry with the robot's data that says why it has no film. The one thing nobody can tell is an enable that began
+and ended while the FMS itself was not running.
+
+*Recordings* on the cameras page says how full it is, what goes when, and how many evenings like the last ones fit. If an enable could not be
+recorded, it says so and why. **Change** there chooses:
 
 | Choice | At first |
 |--------|----------|
-| Also record every time the robot is enabled, for the programming team | Off |
-| Room for recordings. Above it the oldest go, films of enables before those of runs and matches. With 0 nothing goes, and recording stops when the disk has less than 5 GB free | 50 GB, about 9 hours of film from 3 cameras |
+| Record every time the robot is enabled, also without a match or practice | On. A computer whose settings are from before that stays as it was, and the page asks once |
+| Room for recordings. Above it the oldest go, films of enables before those of runs and matches. With 0 nothing goes, and recording stops when the disk has less than 5 GB free | 100 GB, about 17 hours of film from 3 cameras |
 | Days to keep them | No limit |
+
+When something else fills the disk and less than 10 GB is free, films of enables from earlier days go too, so that tonight's can still be
+recorded. Matches and practice runs do not go for that.
 
 A recording marked **Keep** never goes by itself, and neither do clips and what you record by hand.
 
@@ -139,13 +154,14 @@ On the driver station PC, *Replay with data* at a recording opens `http://localh
 
 ![Two practice runs beside each other, lined up at the start of the shift](images/replay-two-runs.jpg)
 
-- **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. Space plays; the
-  arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
+- **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. K plays and
+  pauses; the arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
 - **Values:** the battery, what is pinned on the FMS's Robot page, limits that were passed, and the field's sensors. *Show another value*
   adds any other that the robot told; × takes one away. This computer remembers the choice.
 - **Moments** at the side: the match's phases, *Mark* pressed during the run, the robot's alerts, a sensor that saw something, the lowest
   battery. A click goes to 2 seconds before it. `[` and `]` go from one to the next.
 - **beside** puts a second run next to the first one, lined up at the start of the same phase or at the moment the robot was enabled.
+- **One autonomous over many codes:** [Compare autonomous](compare-autonomous.md) shows its runs, what worked, and what changed.
 - **A clip:** *Clip starts here*, *Clip ends here*, a name, *Save clip*. From 1 second to 10 minutes; it has an ordinary video for each
   camera to download, and the graphs of that time.
 
@@ -156,8 +172,23 @@ How exact the two fit is in the [cameras guide](../field-devices/camera/README.m
 **Who sees it:** the page opens only on the driver station PC, and the films never leave it by themselves. The driver's name
 of a run is kept beside its film: *Clear Practice Data* in the FMS does not delete it here, so delete the recording too.
 
+### Check that a film fits the robot's log
+
+The program compares the clocks of this PC, the FMS and the robot by itself, and is right to within a tenth of a second.
+What it cannot know is how long a camera needs until its picture reaches the computer: more for a network camera than for
+one on USB. Check each camera once, in a minute:
+
+1. Film the robot while it is enabled, with its signal light in the picture.
+2. Open that recording in *Replay* and, at the bottom, *Film and log*. Press *Go to the enable*.
+3. Step with the keys `,` and `.` to the first picture in which the signal light changes, and press *Enabled in this picture*.
+4. Look at it once more with *Go to the enable*, and press *Save*. With the tick it goes for what this camera films from now
+   on too. *◂ Film* and *Film ▸* move it by one picture.
+
+Below the title it says how sure the program is, and why when it is a guess.
+
 ## More
 
+- [Blur](blur.md): areas and faces that nobody is to see in a recording
 - [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
 - [Measuring the places](../field-devices/camera/positions/README.md)
 - [Robot follow](../field-devices/follow/README.md): what it does, and its limits. It is not a safety device

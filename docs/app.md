@@ -154,7 +154,8 @@ driver station. When the field is not heard, the clock stands still and says so.
 | Radio firmware, changing switch ports, network map, share, profile of the field app | not in the app: on the field's computer |
 | Printing, taking a backup away, restoring the database | not in the app: on the field's computer |
 | Driver station app: windows, layouts, driving | not in the app: it belongs on the driver station |
-| Live camera video, recordings, the live stream | not in the app |
+| The cameras' films: which there are, how they stand with DogLog, opening a run in DogLog Studio, marking a moment while the robot is enabled | yes, with a field that records its cameras; no film plays in the app |
+| Live camera video, the live stream | not in the app |
 
 A role sees only what it may do. The field checks each request itself; what the app hides is only a courtesy.
 

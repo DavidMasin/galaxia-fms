@@ -1,0 +1,16 @@
+NOT MERGED. To try only.
+========================
+
+Films of every time the robot is enabled, a viewer for them, and the way to DogLog: the work of the night of 29 December 2026,
+all put together. None of it is in main or in a release. It has not met the real field, a real robot, real cameras or the real
+DogLog. The robot and the three cameras in here are pretended. Your own camera is not used, and nothing is sent anywhere.
+
+1. Close Galaxia on this PC, if it is open. It stays installed as it is.
+2. Unpack this whole zip into a new folder.
+3. Double-click start-trying.exe.
+   - "Windows protected your PC": More info, Run anyway. The program has no paid signature.
+   - The firewall asks: Cancel is fine.
+4. Go on with what-to-try-first.md, which lies beside this zip.
+
+Do not start it on the field PC or the driver station PC. It pretends to be the field.
+To stop, close the black window. Deleting the folder removes everything, the films too.

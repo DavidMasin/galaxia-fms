@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"image/jpeg"
 	"io"
 	"log"
@@ -118,6 +119,7 @@ type Receiver struct {
 	Recorder *Recorder         // nil: nothing is recorded.
 	Fms      *FmsFollower      // nil: no FMS is followed.
 	Practice *PracticeFollower // nil: the practice timer is not followed.
+	Watch    *Watch            // Says whether all of it works; see watch.go.
 
 	Viewers     []netip.Prefix // Who may look besides this computer.
 	ViewersFile string         // More of them, from the field app; see guard.ViewersPath. "" for none.
@@ -137,6 +139,7 @@ type Receiver struct {
 	challenges challenges
 
 	followAddress string
+	doglog        doglogPage
 
 	aimMutex sync.Mutex       // Around what follows, and never held while waiting for mutex.
 	places   map[string]place // Nil until it is read.
@@ -155,6 +158,7 @@ func NewReceiver(folder string) (*Receiver, error) {
 	if err := os.MkdirAll(filepath.Join(folder, "history"), 0o755); err != nil {
 		return nil, err
 	}
+	receiver.Watch = newWatch(receiver)
 	receiver.Clear()
 	receiver.loadKnown()
 	return receiver, receiver.writeStatus()
@@ -175,6 +179,7 @@ func (receiver *Receiver) Clear() {
 func (receiver *Receiver) Run(stop <-chan struct{}) {
 	go receiver.watchPlaces(stop)
 	go receiver.watchAims(stop)
+	go receiver.Watch.run(stop)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -324,7 +329,7 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	if receiver.serveView(w, r) {
+	if receiver.serveView(w, r) || receiver.serveBlur(w, r) {
 		return
 	}
 	switch {
@@ -334,13 +339,19 @@ func (receiver *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			receiver.Practice.show(&state)
 		}
 		answerJson(w, http.StatusOK, state)
+	case r.URL.Path == "/rec-light.json" && ip.IsLoopback():
+		receiver.Watch.serve(w)
 	case r.URL.Path == "/fms/events" && receiver.Fms != nil && ip.IsLoopback():
 		receiver.Fms.passEvents(w, r)
+	case receiver.Recorder != nil && strings.HasPrefix(r.URL.Path, "/doglog"):
+		receiver.doglog.serve(w, r, receiver.Recorder.folder)
 	case receiver.Recorder != nil && (r.URL.Path == "/recordings.json" || strings.HasPrefix(r.URL.Path, "/recordings/")):
 		receiver.Recorder.ServeHTTP(w, r)
 	case r.URL.Path == "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(page)
+	case r.URL.Path == "/load.json" && ip.IsLoopback():
+		load.ServeHTTP(w, r)
 	case r.URL.Path == "/phone" && ip.IsLoopback():
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		_, _ = w.Write(phoneCodePage)

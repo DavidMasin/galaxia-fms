@@ -3,7 +3,9 @@
 # of the automatic tests:
 #   test_obs.ps1 -Programs <folder with galaxia-camera.exe, ffmpeg.exe and galaxia-stream.exe> -Version 33.0.3
 #       -Results <folder for pictures and logs>
-param([string]$Programs, [string]$Version, [string]$Results)
+# With -Trial it also streams to this same computer, and measures what recordings, uploads and smaller films cost the
+# stream: tools/load-trial, whose program is then in the same folder.
+param([string]$Programs, [string]$Version, [string]$Results, [switch]$Trial)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue' # Drawing it takes longer than the download.
 if ($env:CI -ne 'true') { throw 'Not here: this replaces the OBS of this computer and its settings.' }
@@ -97,12 +99,18 @@ try {
     Within 180 'the test has ended' { -not (State).test.running }
     $found = @((State).test.results)
     $found | ForEach-Object { Write-Host "    $($_.state): $($_.text)" }
-    $bad = @($found | Where-Object { $_.state -eq 'bad' -and $_.text -notlike 'The internet: *' })
+    # Without a graphics card OBS misses pictures of the usual size whatever else runs. That says something about this
+    # computer and nothing about OBS. The trial below measures it with pictures that such a computer can draw.
+    $slow = 'A stream and the recordings at once are too much for this computer: OBS missed *'
+    $bad = @($found | Where-Object { $_.state -eq 'bad' -and $_.text -notlike 'The internet: *' -and $_.text -notlike $slow })
     if ($bad) { throw "Check everything found: $($bad.text -join ' ')" }
     # A step that was left out must not look like one that went well.
     foreach ($text in 'OBS shows 3 of 3 cameras, and they move.', 'The overlay is open in OBS.',
         'A replay was played.', 'A recording was made, and removed again.') {
         if ($found.text -notcontains $text) { throw "Check everything did not say: $text" }
+    }
+    if (-not ($found.text -match '^(A stream and the recordings at once |This computer can stream and record at once)')) {
+        throw 'Check everything did not say whether this computer can stream and record at once.'
     }
 
     foreach ($layout in 'full', 'insets', 'all', 'title') {
@@ -114,6 +122,13 @@ try {
     $state = State
     if ($state.obs.streaming -or $state.service.key_set) { throw 'OBS streams or has a stream key. This test gives it none.' }
     Write-Host "All is well with OBS $Version."
+
+    if ($Trial) {
+        & "$Programs\load-trial.exe" -small -line 8 -step 30s -ffmpeg "$Programs\ffmpeg.exe" -report "$Results\trial.md"
+        $good = $LASTEXITCODE -eq 0
+        if ($env:GITHUB_STEP_SUMMARY) { Get-Content "$Results\trial.md" >> $env:GITHUB_STEP_SUMMARY }
+        if (-not $good) { throw 'The livestream lost something to what else runs on the computer.' }
+    }
 } finally {
     Get-Process obs64, obs-browser-page -ErrorAction SilentlyContinue | Stop-Process -Force
     $started | Stop-Process -Force -ErrorAction SilentlyContinue

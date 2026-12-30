@@ -6,6 +6,7 @@
 //	go run ./tools/rehearsal -race      (with Go's race detector in the FMS; needs a C compiler)
 //	sudo go run ./tools/rehearsal -network   (another evening, on a network of pretended computers; see evening.go)
 //	sudo go run ./tools/rehearsal -team      (the team's own evening there: programming and practice; see team_evening.go)
+//	sudo go run ./tools/rehearsal -logs      (an evening of enables, filmed and sent to DogLog; see logs_evening.go)
 //
 // It uses the driver stations' fixed ports, so it does not run beside another FMS, and it is not for the field's
 // computer: it answers on every network that computer is on.
@@ -25,14 +26,18 @@ func main() {
 	race := flag.Bool("race", false, "Build the FMS with Go's race detector")
 	onNetwork := flag.Bool("network", false, "Play the evening on a network of pretended computers (Linux, as root)")
 	ownEvening := flag.Bool("team", false, "Play the team's own evening on such a network: programming and practice")
-	programs := flag.String("programs", "", "With -network or -team, the folder of programs that are built already")
+	ofLogs := flag.Bool("logs", false, "Play an evening of enables on such a network: films, logs and DogLog")
+	enables := flag.Int("enables", 8, "With -logs, how many times about the robot is enabled")
+	programs := flag.String("programs", "", "With -network, -team or -logs, the folder of programs that are built already")
 	flag.Parse()
 	begin := time.Now()
 	play := run
-	if *onNetwork || *ownEvening {
+	if *onNetwork || *ownEvening || *ofLogs {
 		packages, evening := eveningPrograms, playEvening
 		if *ownEvening {
 			packages, evening = teamEveningPrograms, playTeamEvening
+		} else if *ofLogs {
+			packages, evening = logsEveningPrograms, playLogsEvening(*enables)
 		}
 		play = func(repository string, race bool, out io.Writer) ([]finding, error) {
 			return runOnNetwork(repository, *programs, packages, evening, race, out)

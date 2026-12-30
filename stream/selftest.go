@@ -222,10 +222,11 @@ func (studio *Studio) testRecording(ctx context.Context) []check {
 	studio.lock.Lock()
 	studio.replayFile = ""
 	studio.lock.Unlock()
-	results, ready := []check{}, false
-	for range 2 * testRecordSec {
-		time.Sleep(500 * time.Millisecond)
-	}
+	ready := false
+	time.Sleep(time.Second) // Its start is work of its own.
+	effort := studio.beginEffort(ctx)
+	time.Sleep((testRecordSec - 1) * time.Second)
+	results := studio.judgeEffort(ctx, effort)
 	for range 10 {
 		studio.lock.Lock()
 		ready = studio.replayReady

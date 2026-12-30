@@ -6,6 +6,7 @@
 //	galaxia-camera card            makes a Raspberry Pi's SD card into a field camera's
 //	galaxia-camera check           says what works on this computer and what does not
 //	galaxia-camera demo            a receiver with simulated cameras, for trying things out
+//	galaxia-camera doglog check    whether the recordings, the team's storage and DogLog are in step; see doglog.go
 //
 // And the parts by themselves:
 //
@@ -23,6 +24,7 @@ import (
 	"fmt"
 	"github.com/DavidMasin/galaxia-fms/camera"
 	"github.com/DavidMasin/galaxia-fms/guard"
+	"github.com/DavidMasin/galaxia-fms/load"
 	"io"
 	"log"
 	"net"
@@ -68,12 +70,16 @@ func main() {
 		err = check(ctx)
 	case "demo":
 		err = demo(ctx, os.Args[2:])
+	case "doglog":
+		err = dogLog(ctx, os.Args[2:], os.Stdin, os.Stdout)
 	case "receive":
 		err = receive(ctx, os.Args[2:])
 	case "send":
 		err = send(ctx, os.Args[2:])
 	case "controls": // Started by the program itself.
 		err = camera.DoControls(os.Stdin, os.Stdout)
+	case "blur-film": // Too.
+		err = camera.DoBlur(ctx, os.Stdin, os.Stdout)
 	case "compare":
 		if len(os.Args) < 4 {
 			log.Fatal("Give a picture of the camera from before, and one or more later ones.")
@@ -105,7 +111,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|receive|send|list|compare [options]   "+
+	fmt.Fprintln(os.Stderr, "Usage: galaxia-camera start|run|card|check|demo|doglog|receive|send|list|compare [options]   "+
 		"(-h after a command shows its options)")
 	os.Exit(2)
 }
@@ -120,10 +126,10 @@ func receive(ctx context.Context, arguments []string) error {
 	fieldApp := flags.String("field-app", "", "the field app's address, to record practice by its timer (default: the "+
 		"FMS's computer)")
 	recordings := flags.String("recordings", "", "where recordings go (default: recordings in the folder)")
-	keepGb := flags.Int64("keep-gb", 50, "delete the oldest recorded matches above this many GB; 0 keeps all. "+
+	keepGb := flags.Int64("keep-gb", 100, "delete the oldest recordings above this many GB; 0 keeps all. "+
 		"What is chosen on the cameras page wins")
-	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, and practice by the field "+
-		"app's timer")
+	recordMatches := flags.Bool("record-matches", true, "record every match of the FMS, practice by the field "+
+		"app's timer, and every enable of the robot unless that was turned off on the cameras page")
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
@@ -157,13 +163,22 @@ func receive(ctx context.Context, arguments []string) error {
 	if receiver.Recorder, err = camera.NewRecorder(*recordings, *keepGb<<30); err != nil {
 		return err
 	}
+	if !*recordMatches {
+		receiver.Recorder.OnlyWhenAsked()
+	}
 	if *fms != "" {
 		receiver.Fms, err = camera.NewFmsFollower(*fms, *fmsToken, receiver, receiver.Recorder, *recordMatches)
 		if err != nil {
 			return err
 		}
+	}
+	if err := camera.StartDogLog(ctx, receiver.Recorder, receiver.Fms); err != nil {
+		log.Printf("No recording goes to DogLog: %v", err) // The recordings go on all the same.
+	}
+	if receiver.Fms != nil {
 		go receiver.Fms.Run(ctx)
 		go camera.NewEnableFollower(receiver.Fms, receiver.Recorder).Run(ctx)
+		go camera.NewMissedEnables(receiver.Fms, receiver.Recorder).Run(ctx)
 		if *recordMatches {
 			receiver.Practice, err = camera.NewPracticeFollower(*fieldApp, receiver.Fms, receiver.Recorder)
 			if err != nil {
@@ -172,11 +187,28 @@ func receive(ctx context.Context, arguments []string) error {
 			go receiver.Practice.Run(ctx)
 		}
 	}
+	blurred := make(chan struct{})
+	go func() {
+		defer close(blurred)
+		ffmpeg, err := findFFmpeg()
+		program, itself := os.Executable()
+		if err = errors.Join(err, itself); err != nil {
+			log.Printf("Films cannot be blurred, and those that have to be stay on this computer: %v", err)
+			return
+		}
+		receiver.Recorder.Blur(ctx, ffmpeg, camera.BlurIn(program), nil)
+	}()
+	ffmpeg, ffmpegErr := findFFmpeg()
+	go receiver.Recorder.MakePreviews(ctx, ffmpeg, ffmpegErr)
 	recorded := make(chan struct{})
 	go func() {
 		receiver.Recorder.Run(ctx.Done())
 		close(recorded)
 	}()
+	go load.Watch(ctx, receiver.Recorder.Films)
+	if ffmpeg, err := findFFmpeg(); err == nil {
+		go receiver.Recorder.ShareClips(ctx, ffmpeg)
+	}
 	receiver.Viewers, receiver.ViewersFile = mayLook, guard.ViewersPath()
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
@@ -204,6 +236,7 @@ func receive(ctx context.Context, arguments []string) error {
 	}
 	receiver.Clear()
 	<-recorded
+	<-blurred
 	return nil
 }
 

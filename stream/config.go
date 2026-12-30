@@ -63,6 +63,8 @@ type CamerasConfig struct {
 	// these two; settings from the page keep them as they are.
 	Off  []string `json:"off,omitempty"`
 	Seen []string `json:"seen,omitempty"`
+	// FacesShown are cameras whose films have faces blurred, and that a person let on the stream all the same.
+	FacesShown []string `json:"faces_shown,omitempty"`
 }
 
 // FmsConfig says where the FMS is and what is shown and done with its match.

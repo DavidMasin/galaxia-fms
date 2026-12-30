@@ -1,0 +1,33 @@
+name: Robot example
+
+# Builds examples/robot-doglog, and with it the field's Java library, with WPILib's own tools, and runs the program in WPILib's
+# simulation. Only when one of them changes: it fetches much, and nothing else of Galaxia goes by it.
+on:
+  pull_request:
+    paths: [examples/robot-doglog/**, sdk/robot/java/**, .github/workflows/robot-example.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: robot-example-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the robot program and run it in simulation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+      - name: Build and test
+        working-directory: examples/robot-doglog
+        run: ./gradlew --console=plain build

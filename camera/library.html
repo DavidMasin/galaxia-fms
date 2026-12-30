@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Recordings</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/recordings/library.css">
+</head>
+<body>
+<viewer-bar page="library"></viewer-bar>
+<div id="tools">
+  <input id="search" type="search" placeholder="Search: a name, driver, team, code or time" aria-label="Search the recordings" autocomplete="off">
+  <div id="kinds" role="group" aria-label="Which kind"></div>
+  <a id="go-on" class="button" hidden></a>
+  <button id="kept" aria-pressed="false">★ Kept</button>
+  <button id="alerts" aria-pressed="false">With alerts</button>
+</div>
+<p id="notice" role="status" hidden></p>
+<main id="main" tabindex="-1"></main>
+<div id="compare" role="status" hidden></div>
+<script src="/static/viewer_bar.js" defer></script>
+<script src="/recordings/library.js" type="module"></script>
+</body>
+</html>

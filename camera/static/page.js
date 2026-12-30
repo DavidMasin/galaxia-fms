@@ -1,5 +1,5 @@
 // The cameras' page: the wall of cameras, looking back, the map, the follow program and what the FMS and the stream say.
-import { $, ask, clock, getJSON, kept, make, notice, repeat, send } from "/static/common.js";
+import { $, ask, clock, getJSON, kept, leaveDriverStationKeys, make, notice, repeat, send } from "/static/common.js";
 import { advise } from "/static/aim.js";
 import { FieldMap } from "/static/map.js";
 import { Player } from "/static/player.js";
@@ -122,12 +122,31 @@ class Tile {
     this.holder.style.cssText = "position:absolute;inset:0;transform-origin:0 0";
     this.player = new Player(this.holder, name);
     this.holder.append(this.still);
+    // Somebody at another computer does not see the areas that are blurred in the recordings. The faces they do.
+    if (!["localhost", "127.0.0.1"].includes(location.hostname)) {
+      this.holder.style.visibility = "hidden";
+      import("/static/blur_cover.js").then(({ cover }) => cover(this.holder, name, this.player), () => this.withoutCover());
+    }
     $("cameras").append(this.element);
     save.onclick = () => this.save();
     this.more.onclick = () => change(this.camera);
     this.toAir.onclick = () => send("http://localhost:8792/command", { command: "camera", camera: name })
       .catch(problem => notice("The stream program did not take it: " + problem.message));
     this.mouse();
+  }
+
+  // Nothing here can cover an area: only a camera that has none is shown.
+  withoutCover() {
+    const instead = make("div", { className: "off", hidden: true }, make("b", {}, "Not shown"),
+      make("span", {}, "Parts of this camera's picture are to be blurred, and this page cannot do that."));
+    this.stage.after(instead);
+    repeat(async () => {
+      let areas;
+      try { areas = (await getJSON("/blur.json")).cameras[this.name]?.areas || []; } catch { }
+      this.holder.style.visibility = areas?.length === 0 ? "" : "hidden";
+      instead.hidden = areas?.length === 0 || !this.off.hidden;
+      return 2000;
+    });
   }
 
   wanted(yes) {
@@ -484,6 +503,7 @@ async function change(camera) {
   if (camera.can_lock && camera.live) {
     buttons.push(camera.locked ? act("Unlock exposure and focus", { lock: false }) : act("Lock exposure and focus", { lock: true }));
   }
+  buttons.push(make("a", { className: "button", href: "/blur?camera=" + encodeURIComponent(camera.name) }, "Blur parts or faces"));
   buttons.push(make("button", { type: "button", onclick: () => remove(camera, path) }, "Remove"));
   if (camera.key === "own") buttons.push(make("button", { type: "button", onclick: () => takeKeyBack(camera) }, "Take its key back"));
   if (camera.check) buttons.unshift(make("button", { type: "button", onclick: () => {
@@ -872,22 +892,24 @@ let recordBusy = false;
 function openLinked() {
   const id = new URLSearchParams(location.hash.slice(1)).get("recording");
   if (!id) return;
-  history.replaceState(null, "", location.pathname);
   show("recordings");
-  if (!recordings.openById(id)) notice("That recording is not on this computer any more.");
+  const found = recordings.openById(id);
+  if (!found && recordings.askForAll()) return; // It may be an older one. The next answer has them all.
+  history.replaceState(null, "", location.pathname);
+  if (!found) notice("That recording is not on this computer any more.");
 }
 addEventListener("hashchange", () => { if (!$("record").hidden) openLinked(); });
 
 repeat(async () => {
   let list = null;
-  try { list = await getJSON("/recordings.json"); } catch { }
+  try { list = await getJSON("/recordings.json" + recordings.query()); } catch { }
   $("views").querySelector("[data-view=recordings]").hidden = $("record").hidden = $("clip").hidden = !list;
   if (!list) { if (view === "recordings") show("both"); return 10000; }
   recordings.tell(list);
   openLinked();
   // A match is recorded by itself. The button is for a recording by hand.
   const going = list.by_hand ?? list.recordings.some(recording => recording.going_on);
-  const match = !!list.recording && !going;
+  const match = !!list.recording && !going && list.recordings.some(({ going_on, kind }) => going_on && kind === "match");
   $("record").classList.toggle("on", going || match);
   $("record").disabled = match || recordBusy;
   $("record").textContent = match ? "Recording" : going ? "Stop recording" : "Record";
@@ -934,7 +956,7 @@ document.addEventListener("keydown", event => {
   else if (view === "recordings") return;
   else if (digit) enlarge(digit === big ? null : digit);
   else if (event.key === "0" || event.key === "Escape") enlarge(null);
-  else if (event.key === " " && !event.target.matches("button, a, input")) playOrPause();
+  else if (event.key.toLowerCase() === "k" && !event.target.matches("input")) playOrPause();
   else if (event.key === "l") goLive();
   else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     const step = event.key === "ArrowLeft" ? -1000 : 1000;
@@ -949,10 +971,11 @@ function fullScreen() {
 
 $("help").onclick = () => ask("Keys", [make("dl", {}, ...[
   ["1 to 9", "One camera large; the same key again shows all"], ["0 or Esc", "All cameras"],
-  ["Wheel, drag", "Zoom into the large camera and move around"], ["Space", "Pause and look back, or play"],
-  ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["F", "Full screen"],
+  ["Wheel, drag", "Zoom into the large camera and move around"], ["K", "Pause and look back, or play"],
+  ["← →", "One second back or on"], ["L", "Back to live"], ["M", "Map beside the cameras, or not"], ["X", "Mark this moment in what is being recorded"], ["F", "Full screen"],
 ].flatMap(([key, what]) => [make("dt", {}, key), make("dd", {}, what)]))], { yes: "Close", only: true });
 
+leaveDriverStationKeys(document);
 for (const button of $("views").children) button.onclick = () => show(button.dataset.view);
 new ResizeObserver(() => { arrange(); drawCorners(); }).observe($("cameras"));
 document.addEventListener("visibilitychange", play);

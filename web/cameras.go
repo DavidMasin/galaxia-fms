@@ -39,7 +39,8 @@ const (
 
 // What the cameras' computer reads all the time to follow the match, and where it reports.
 var cameraPaths = []string{"/api/v1/cameras", "/api/v1/events", "/api/v1/game", "/api/v1/match",
-	"/api/v1/match_logs", "/api/v1/time", "/api/v1/practice/runs", "/api/v1/robot"}
+	"/api/v1/match_logs", "/api/v1/time", "/api/v1/practice/runs", "/api/v1/robot",
+	"/api/v1/robot/code/journal"}
 
 var validCameraName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,29}$`)
 
@@ -86,10 +87,11 @@ type reportedRecording struct {
 	// RobotLog says that the robots' match logs are kept beside the film, to be looked at together.
 	RobotLog bool `json:"robotLog"`
 	// RobotData says so of the values that the robot told of itself, and Robots are the ids of its recordings here.
-	RobotData bool     `json:"robotData"`
-	Robots    []string `json:"robots,omitempty"`
-	Run       int      `json:"run,omitempty"` // The practice run it is of.
-	Kept      bool     `json:"kept"`          // Somebody marked it, so that it is never deleted by itself.
+	RobotData bool         `json:"robotData"`
+	Robots    []string     `json:"robots,omitempty"`
+	Run       int          `json:"run,omitempty"` // The practice run it is of.
+	Kept      bool         `json:"kept"`          // Somebody marked it, so that it is never deleted by itself.
+	Doglog    *reportedRun `json:"doglog,omitempty"`
 }
 
 // cameraReport is what a receiver sends every few seconds.
@@ -103,6 +105,8 @@ type cameraReport struct {
 	ClockAhead float64             `json:"clockAhead"` // Seconds that this FMS's clock is ahead of the receiver's.
 	Cameras    []reportedCamera    `json:"cameras"`
 	Recordings []reportedRecording `json:"recordings"`
+	Doglog     *reportedDoglog     `json:"doglog,omitempty"`
+	Light      *cameraLight        `json:"light,omitempty"` // Nil from a camera program that has none.
 }
 
 // cameraReceiver is a receiver as the API shows it.
@@ -151,6 +155,7 @@ func (report *cameraReport) check() error {
 	}
 	shorten(&report.Computer)
 	shorten(&report.Problem)
+	report.checkDoglog()
 	for i := range report.Cameras {
 		camera := &report.Cameras[i]
 		if !validCameraName.MatchString(camera.Name) {
@@ -187,6 +192,7 @@ func (report *cameraReport) check() error {
 			shorten(text)
 		}
 	}
+	report.Light.check()
 	if report.Cameras == nil {
 		report.Cameras = []reportedCamera{}
 	}

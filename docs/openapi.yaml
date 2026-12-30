@@ -4698,6 +4698,92 @@ paths:
         "403": {$ref: "#/components/responses/Error"}
         "409": {$ref: "#/components/responses/Error"}
         "502": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/own-logs:
+    get:
+      summary: How the robot's own logs are fetched
+      description: >
+        The logs that the robot's program writes on the robot, through DogLog or WPILib's DataLogManager. They are only read.
+      responses:
+        "200":
+          description: The settings without the password, and what goes on
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotOwnLogs"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Change how the robot's own logs are fetched
+      description: >
+        Needs the robot_code permission. What is not sent stays as it is. The password is kept on the field's computer and is
+        never given out again; another user without a password forgets it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                "on": {type: boolean}
+                user: {type: string, maxLength: 100, description: "Empty for the logins that robot controllers come with"}
+                password: {type: string, maxLength: 100}
+                port: {type: integer, minimum: 0, maximum: 65535, description: "Of the robot's SSH, or 0 for the usual one"}
+                mostBytes: {type: integer, description: The most that is fetched of one log at once}
+      responses:
+        "200":
+          description: The settings
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotOwnLogs"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/own-logs/check:
+    post:
+      summary: Sign in to the robot and list its logs
+      description: >
+        Needs the robot_code permission. The robot controller that answers is accepted from then on, also if another one was
+        there before. 409 says why it cannot be done now, such as that the robot is enabled.
+      responses:
+        "200":
+          description: What was found
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotOwnLogs"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/recordings/{id}/own.wpilog:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    get:
+      summary: The robot's own log of a recording
+      description: >
+        The part of the log on the robot from the recording's start until 3 seconds after its end. It begins exactly at startUs,
+        on the same clock as log.wpilog. 404 says why there is none.
+      responses:
+        "200":
+          description: The file
+          content:
+            application/octet-stream: {}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+  /api/v1/robot/recordings/{id}/own-log:
+    parameters:
+      - {name: id, in: path, required: true, schema: {type: string}}
+    post:
+      summary: Fetch the robot's own log of a recording, or try once more
+      responses:
+        "200":
+          description: The recording, whose ownLog says how it goes
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RobotRecording"}
+        "400": {$ref: "#/components/responses/Error"}
+        "401": {$ref: "#/components/responses/Error"}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
 components:
   securitySchemes:
     apiToken:
@@ -5277,6 +5363,46 @@ components:
         usedBytes: {type: integer, description: What its recordings take}
         freeBytes: {type: integer}
         clockAhead: {type: number, description: Seconds that the FMS's clock is ahead of this computer's}
+        doglog:
+          type: object
+          description: How it goes with DogLog; missing where the camera program knows nothing of it
+          required: [connected, waiting]
+          properties:
+            connected: {type: boolean}
+            storage: {type: string, description: What the team calls its storage}
+            waiting: {type: integer, description: Recordings that are not in DogLog yet}
+            problem: {type: string}
+        light:
+          type: object
+          description: >
+            What the recording light on that computer says (camera/watch.go). Missing from a camera program that has none.
+          properties:
+            state: {type: string, description: "recording, saving, ready, wrong, off or none"}
+            recording: {type: boolean, description: "A film grows on the disk now, whatever else is wrong"}
+            level: {type: string}
+            text: {type: string, description: The line that the light shows}
+            title: {type: string}
+            cameras: {type: integer, description: "That are being recorded, or could be"}
+            expected: {type: integer, description: That should be there}
+            saved:
+              type: [object, "null"]
+              description: What became of the last film; for some seconds after it
+              properties:
+                id: {type: string}
+                text: {type: string}
+                whole: {type: boolean}
+            problems:
+              type: array
+              description: What is wrong, at most 40
+              items:
+                type: object
+                properties:
+                  code: {type: string, description: "gone, no_video, black, dark, frozen, late, film_stuck, no_film, disk, no_cameras, doglog; more may come"}
+                  camera: {type: string}
+                  level: {type: string, description: "warn, or info for what does the films no harm"}
+                  short: {type: string}
+                  text: {type: string}
+                  do: {type: string, description: What to do about it}
         cameras:
           type: array
           maxItems: 32
@@ -5322,6 +5448,15 @@ components:
                 description: The robot's own recordings (/api/v1/robot/recordings) whose values those are
               run: {type: integer, description: The practice run it is of; missing without one}
               kept: {type: boolean, description: "Somebody marked it, so that it is never deleted by itself"}
+              doglog:
+                type: object
+                description: Its run in DogLog; missing without one
+                required: [state]
+                properties:
+                  state: {type: string, enum: ["off", waiting, copying, registered, problem]}
+                  run: {type: string, description: The run's name in DogLog}
+                  link: {type: string, format: uri, description: "Opens the run in DogLog Studio, for who is in the team there"}
+                  problem: {type: string}
     MatchState:
       type: string
       description: >-
@@ -6017,6 +6152,7 @@ components:
         branch: {type: string}
         changed: {type: boolean, description: Built with changes that were not committed}
         built: {type: string}
+        changedTold: {type: boolean, description: "The program said whether it had such changes. Missing when it did not, and changed then says nothing"}
     RobotSeries:
       type: object
       required: [name, kind, unit, times, values]
@@ -6102,6 +6238,21 @@ components:
         incomplete: {type: boolean, description: "Some values are missing, as the disk was too slow"}
         bytes: {type: integer}
         startUs: {type: integer, description: "The start by the robot's clock, which the log's times are in"}
+        ownLog:
+          type: object
+          description: The log that the robot itself wrote. Left out when it was never wanted
+          required: [state, bytes, problem, sure]
+          properties:
+            state: {type: string, enum: [waiting, copying, ready, none]}
+            bytes: {type: integer}
+            problem: {type: string, description: Why there is none}
+            sure: {type: boolean, description: "The log has the robot enabled at the recording's start; otherwise only the clocks agree"}
+        timing:
+          type: [object, "null"]
+          description: How the robot's clock lies on the FMS's, null in recordings from before it was measured
+          properties:
+            startedAt: {type: string, format: date-time, description: "When the robot's clock showed startUs"}
+            withinMs: {type: number, description: How far that can be off}
     RobotSettings:
       type: object
       properties:
@@ -6341,7 +6492,7 @@ components:
       properties:
         id: {type: integer, description: Grows with each one that is told}
         key: {type: string, description: "What it is about, such as robot.battery"}
-        kind: {type: string, description: "computer, robot, battery, code, device, access, disk or field_app; more may come"}
+        kind: {type: string, description: "computer, robot, battery, code, device, access, disk, camera or field_app; more may come"}
         level: {type: string, enum: [info, warning, problem]}
         title: {type: string}
         text: {type: string}
@@ -6639,3 +6790,32 @@ components:
         problem: {type: string, description: What went wrong with the last message, or empty}
         applePhones: {type: integer}
         listeningPhones: {type: integer}
+    RobotOwnLogs:
+      type: object
+      required: ["on", user, hasPassword, port, mostBytes, waiting, copying, done, of, holds, problem, checkedAt, signedInAs,
+        files]
+      properties:
+        "on": {type: boolean}
+        user: {type: string}
+        hasPassword: {type: boolean}
+        port: {type: integer}
+        mostBytes: {type: integer}
+        waiting: {type: integer, description: How many recordings wait for the robot's own log}
+        copying: {type: string, description: "The recording whose log is being fetched, or empty"}
+        done: {type: integer, description: Bytes fetched of it}
+        of: {type: integer}
+        holds: {type: string, description: "Why nothing is fetched now, or empty"}
+        problem: {type: string, description: "What went wrong the last time, or empty"}
+        checkedAt: {type: [string, "null"], format: date-time}
+        signedInAs: {type: string}
+        files:
+          type: array
+          description: The newest logs on the robot
+          items:
+            type: object
+            required: [folder, name, bytes, modified]
+            properties:
+              folder: {type: string}
+              name: {type: string}
+              bytes: {type: integer}
+              modified: {type: string, format: date-time, description: By the robot's clock}

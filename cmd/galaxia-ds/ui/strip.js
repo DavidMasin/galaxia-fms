@@ -29,7 +29,32 @@ function itemNode(item) {
     };
     node.append(button);
   }
+  if (item.mark) node.append(markButton());
   return node;
+}
+
+// Only for the mouse: the Driver Station hears Space and Enter from every window, so nobody should learn to press them
+// here. It acts as it is pressed, because what stands beside it changes every second and the button with it.
+let marked = "Mark this moment";
+function markButton() {
+  const button = part("button", "ask now", marked);
+  button.title = "Puts a mark on the film, to find this moment again";
+  button.tabIndex = -1;
+  const say = (text) => {
+    marked = text;
+    for (const one of document.querySelectorAll(".now")) one.textContent = text;
+  };
+  button.onpointerdown = async (event) => {
+    event.preventDefault();
+    if (event.button || marked === "Marking…") return;
+    say("Marking…");
+    const response = await fetch("/api/recordings/mark", { method: "POST" }).catch(() => null);
+    say(response?.ok ? "Marked" : "Not marked");
+    setTimeout(() => { if (marked !== "Marking…") say("Mark this moment"); }, 1500);
+  };
+  button.onmousedown = (event) => event.preventDefault(); // It does not take the keyboard.
+  button.onclick = (event) => { event.preventDefault(); event.stopPropagation(); }; // Nor follow the link it stands in.
+  return button;
 }
 
 // fit hides what does not fit whole, half a sensor's name says nothing: from the end, and last what needs a look.

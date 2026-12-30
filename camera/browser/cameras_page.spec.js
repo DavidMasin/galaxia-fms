@@ -101,6 +101,7 @@ test("a recording says when a camera was away, and has its films from before and
   const recordings = page.locator("#recordings"), entry = recordings.locator(".list button").first();
   await expect(entry).toContainText(`${ALL.length} cameras`, { timeout: 20_000 });
   await expect(entry.locator(".broken")).toHaveText(`Not whole: ${DROPS}`);
+  await expect(recordings.getByRole("link", { name: "Open the recordings page" })).toHaveAttribute("href", "/recordings/library");
   await entry.click();
   const away = recordings.locator(".marks .broken");
   await expect(away).toHaveText(new RegExp(`^${DROPS}: No film from \\d:\\d\\d to \\d:\\d\\d$`));
@@ -338,4 +339,27 @@ test("a new camera computer is let in by a press", async ({ cameras: page }) => 
   await question.getByRole("button", { name: "Let it in" }).click();
   await expect(question).toBeHidden();
   expect(said).toEqual([["POST", "/api/computers/abc", { let_in: true }]]);
+});
+
+test("the recording light says whether a film is being made, and never takes the keyboard", async ({ cameras: page }) => {
+  const light = page.locator("rec-light"), says = light.locator("[role=status]");
+  await expect(says).toHaveText(/^Records only by hand|^Nothing starts by itself|^Ready/);
+  await page.locator("#play").focus();
+  await page.locator("#record").click();
+  await expect(says).toHaveText(new RegExp(`^Recording, ${ALL.length} cameras`), { timeout: 10_000 });
+  await page.locator("#play").focus();
+  await light.locator("button").click();
+  expect(await page.evaluate(() => document.activeElement.id)).toBe("play");
+  await page.waitForTimeout(1600);  // The button waits so long after a press.
+  await page.locator("#record").click();
+  await expect(says).toHaveText(new RegExp(`^Saved: .*${ALL.length} cameras`), { timeout: 10_000 });
+  await expect(says).not.toHaveText(/^Saved/, { timeout: 15_000 });
+
+  // Without the camera program an old word must not stay.
+  await page.route("**/rec-light.json", route => route.abort());
+  await expect(says).toHaveText("Not recording. The camera program does not answer", { timeout: 5_000 });
+  await page.unroute("**/rec-light.json");
+  // And one from before the light has none.
+  await page.route("**/rec-light.json", route => route.fulfill({ status: 404 }));
+  await expect(light).toBeHidden();
 });

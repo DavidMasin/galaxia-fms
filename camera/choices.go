@@ -17,13 +17,27 @@ const (
 	choicesFile = "settings.json"
 	mostKeepGb  = 100_000
 	mostDays    = 3650
+	// Where the disk is nearly full, only enables that are older than this make room: something else may have filled it,
+	// and that must not cost what was filmed tonight.
+	oldEnough = 12 * time.Hour
 	// So much of what was recorded last says how much room recording takes.
 	measuredSeconds = 1800
 )
 
+// What the page has to tell once about recording every enable, until somebody answers.
+const (
+	askNewOn      = "new_on"     // It is on, and nobody chose that.
+	askOldOff     = "old_off"    // It is off, and the file is from when that was so unless somebody turned it on.
+	askUnreadable = "unreadable" // It is off, as nobody knows what was chosen.
+)
+
 // Choices are what was chosen about the recordings.
 type Choices struct {
-	Enables  bool   `json:"enables"`           // Record every time a robot is enabled, also outside of a run or a match.
+	Enables bool `json:"enables"` // Record every time a robot is enabled, also outside of a run or a match.
+	// EnablesChosen: somebody said so. A file from before every enable was recorded from the start does not have this, and
+	// its "enables": false can be from somebody who changed only the room.
+	EnablesChosen bool `json:"enables_chosen,omitempty"`
+
 	KeepGb   *int64 `json:"keep_gb,omitempty"` // As the option -keep-gb; nil when nobody has chosen.
 	KeepDays int    `json:"keep_days"`         // Delete automatic recordings that are older; 0 for no such limit.
 }
@@ -39,9 +53,10 @@ func (recorder *Recorder) loadChoices() {
 	path := filepath.Join(recorder.folder, choicesFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
+		recorder.choices.Enables, recorder.enablesAsk = true, askNewOn
 		return
 	}
-	var choices Choices
+	choices := Choices{Enables: true}
 	if err == nil {
 		err = json.Unmarshal(data, &choices)
 	}
@@ -52,12 +67,25 @@ func (recorder *Recorder) loadChoices() {
 	if err != nil {
 		// What is on the disk is what counts: without knowing how long, nothing may be deleted.
 		log.Printf("Could not read %s: %v. No recording is deleted until somebody chooses again.", path, err)
-		recorder.keepBytes = 0
+		recorder.keepBytes, recorder.enablesAsk = 0, askUnreadable
 		return
+	}
+	if !choices.Enables && !choices.EnablesChosen {
+		recorder.enablesAsk = askOldOff
 	}
 	recorder.choices = choices
 	if choices.KeepGb != nil {
 		recorder.keepBytes = *choices.KeepGb << 30
+	}
+}
+
+// OnlyWhenAsked leaves enables off unless somebody chose them on the page, for a program that was told not to record by
+// itself.
+func (recorder *Recorder) OnlyWhenAsked() {
+	recorder.mutex.Lock()
+	defer recorder.mutex.Unlock()
+	if recorder.enablesAsk == askNewOn {
+		recorder.choices.Enables, recorder.enablesAsk = false, ""
 	}
 }
 
@@ -76,7 +104,7 @@ func (recorder *Recorder) choose(change choicesChange) (Choices, error) {
 	}
 	choices := recorder.choices
 	if change.Enables != nil {
-		choices.Enables = *change.Enables
+		choices.Enables, choices.EnablesChosen = *change.Enables, true
 	}
 	if change.KeepGb != nil {
 		choices.KeepGb = change.KeepGb
@@ -90,7 +118,7 @@ func (recorder *Recorder) choose(change choicesChange) (Choices, error) {
 	if err != nil {
 		return Choices{}, err
 	}
-	recorder.disk.add(func() { err = replaceFile(filepath.Join(recorder.folder, choicesFile), data) })
+	recorder.disk.add(func() { err = keepFile(filepath.Join(recorder.folder, choicesFile), data) })
 	recorder.disk.flush()
 	if err != nil {
 		return Choices{}, errors.New("This could not be saved: " + plainDisk(err))
@@ -100,8 +128,11 @@ func (recorder *Recorder) choose(change choicesChange) (Choices, error) {
 	if choices.KeepGb != nil {
 		recorder.keepBytes = *choices.KeepGb << 30
 	}
+	if choices.EnablesChosen {
+		recorder.enablesAsk = ""
+	}
 	if !choices.Enables {
-		recorder.enablesProblem = ""
+		recorder.enablesProblem, recorder.enablesWaits = "", ""
 	}
 	recorder.mutex.Unlock()
 	recorder.disk.add(recorder.checkDisk)
@@ -110,7 +141,8 @@ func (recorder *Recorder) choose(change choicesChange) (Choices, error) {
 
 // tooOld gives the recordings that have to go: the oldest first, and never what somebody marked or asked for. Where there
 // are too many, those of enables go before those of runs and matches, so that a robot that is left enabled does not push
-// out an evening's runs. The newest one stays whatever the numbers say, as somebody has just made it. The caller holds
+// out an evening's runs. On a disk that is nearly full enables from earlier days go too, before recording has to stop; with
+// no limit nothing is ever deleted. The newest one stays whatever the numbers say, as somebody has just made it. The caller holds
 // the mutex.
 func (recorder *Recorder) tooOld(now time.Time, sizes map[*Recording]int64) (old []*Recording) {
 	var may []*Recording
@@ -139,10 +171,15 @@ func (recorder *Recorder) tooOld(now time.Time, sizes map[*Recording]int64) (old
 			old = append(old, recording)
 		}
 	}
+	free := int64(min(recorder.freeBytes, littleFree)) + recorder.usedBytes - used
 	for _, recording := range may {
-		tooMuch := recorder.keepBytes > 0 && used > recorder.keepBytes
-		if tooMuch && !recorder.tooLong(recording, now) {
+		if recorder.keepBytes == 0 || recorder.tooLong(recording, now) {
+			continue
+		}
+		nearlyFull := free < littleFree && recording.Kind == KindEnable && now.Sub(recording.ended()) > oldEnough
+		if used > recorder.keepBytes || nearlyFull {
 			used -= sizes[recording]
+			free += sizes[recording]
 			old = append(old, recording)
 		}
 	}
@@ -184,6 +221,6 @@ func (recorder *Recorder) Keep(id string, kept bool) error {
 		return os.ErrNotExist
 	}
 	recording.Kept = kept
-	recorder.save(recording)
+	recorder.saveChange(recording)
 	return nil
 }

@@ -247,6 +247,8 @@ type State struct {
 	Chapters      string       `json:"chapters,omitempty"`
 	Checks        []check      `json:"checks"`
 	Test          selfTest     `json:"test"`
+	Upload        *upload      `json:"upload,omitempty"` // The last test of the internet connection.
+	TestingUpload bool         `json:"testing_upload"`
 	Fms           fmsState     `json:"fms"`
 	Robot         robotState   `json:"robot"`
 }
@@ -298,6 +300,10 @@ func (studio *Studio) State() State {
 		FilmProblem: studio.filmProblem, Test: studio.test,
 		Fms:   fmsState{Address: fms, Connected: fmsThere, SignIn: studio.fms.wantsSignIn(), Match: studio.match},
 		Robot: robotState{Connected: robotThere, Problem: robotProblem, Tiles: tiles},
+	}
+	if state.TestingUpload = studio.testingUpload; studio.uploadRates != nil {
+		result := judgeUpload(studio.uploadRates, studio.config.Quality)
+		state.Upload = &result
 	}
 	if status.LastFile == studio.removedFile {
 		state.Obs.LastFile = ""

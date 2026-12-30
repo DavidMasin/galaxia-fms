@@ -17,10 +17,13 @@
     <button data-view="cameras">Cameras</button><button data-view="both">Cameras and map</button><button
       data-view="map">Map</button><button data-view="recordings" hidden>Recordings</button>
   </nav>
+  <a href="/doglog">DogLog</a>
+  <rec-light></rec-light>
   <span id="count" role="status" hidden></span>
   <div id="match" hidden></div>
   <span class="space"></span>
   <a id="stream" href="http://localhost:8792" target="_blank" rel="noopener" hidden></a>
+  <mark-button hidden></mark-button>
   <button id="clip" class="quiet" hidden>Save last 30 s</button>
   <button id="record" class="quiet" hidden></button>
   </div>
@@ -68,16 +71,20 @@
 </main>
 <main id="recordings" hidden></main>
 <footer id="time">
-  <button id="play" title="Pause and look back (Space)">Pause</button>
+  <button id="play" title="Pause and look back (K)">Pause</button>
   <div id="track"><input id="when" type="range" min="0" max="120" step="0.1" value="120"
     aria-label="Look back over the last two minutes"><output id="ago">Live</output></div>
   <button id="live" class="main" hidden>Back to live</button>
   <button id="aim" class="quiet" hidden title="Which way to tilt each camera to see more of the field">Aim the cameras</button>
+  <a id="blur" class="button" href="/blur" title="Areas and faces that are blurred in what each camera records">Blur</a>
   <button id="add" class="quiet" hidden>Add a camera</button>
   <button id="help" class="quiet" title="Keys and tips">Keys</button>
 </footer>
 <dialog id="dialog"></dialog>
+<script src="/static/viewer_bar.js" defer></script>
 <script src="/static/bar.js" defer></script>
+<script type="module" src="/static/mark_button.js"></script>
+<script src="/static/rec_light.js" defer></script>
 <script type="module" src="/static/page.js"></script>
 </body>
 </html>

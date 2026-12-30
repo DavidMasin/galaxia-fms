@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: "17 3 * * *"
   pull_request:
-    paths: [stream/**, obs/**, camera/**, cmd/galaxia-stream/**, cmd/galaxia-camera/**, .github/workflows/obs.yml]
+    paths: [stream/**, obs/**, load/**, tools/load-trial/**, camera/**, cmd/galaxia-stream/**, cmd/galaxia-camera/**, .github/workflows/obs.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -39,7 +39,7 @@ jobs:
       - name: Build the programs
         run: |
           $ProgressPreference = 'SilentlyContinue'
-          go build -o "$env:RUNNER_TEMP\programs\" ./cmd/galaxia-camera ./cmd/galaxia-stream
+          go build -o "$env:RUNNER_TEMP\programs\" ./cmd/galaxia-camera ./cmd/galaxia-stream ./tools/load-trial
           if ($LASTEXITCODE) { exit 1 }
           $zip = "$env:RUNNER_TEMP\ffmpeg.zip"
           Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/8.1/ffmpeg-8.1-essentials_build.zip -OutFile $zip
@@ -60,7 +60,8 @@ jobs:
         id: check
         env:
           VERSION: ${{ steps.newest.outputs.version }}
-        run: ./stream/test_obs.ps1 -Programs "$env:RUNNER_TEMP\programs" -Version $env:VERSION -Results "$env:RUNNER_TEMP\results\newest"
+        run: ./stream/test_obs.ps1 -Programs "$env:RUNNER_TEMP\programs" -Version $env:VERSION -Results "$env:RUNNER_TEMP\results\newest" `
+            -Trial:($env:GITHUB_EVENT_NAME -ne 'schedule')
       - name: Say whether OBS or this repository broke it
         if: failure() && steps.check.outcome == 'failure'
         env:

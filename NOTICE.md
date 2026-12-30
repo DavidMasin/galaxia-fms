@@ -31,10 +31,13 @@ library in `lib_deps` of `field-devices/kits/firmware/platformio.ini`, and run `
 ## Fonts and icons
 
 - The font Rubik (`look/fonts/`) is copyright the Rubik Project Authors, under the SIL Open Font License in
-  [look/fonts/Rubik-OFL.txt](look/fonts/Rubik-OFL.txt).
+  [look/fonts/Rubik-OFL.txt](look/fonts/Rubik-OFL.txt). `camera/share_font.ttf` is the same font at one weight.
 - The icons in `cmd/galaxia-field/ui/icons.js` are from [Lucide](https://lucide.dev), under the ISC licence, some of them
   from Feather, under the MIT licence. Both are in
   [cmd/galaxia-field/ui/icons-LICENSE.txt](cmd/galaxia-field/ui/icons-LICENSE.txt).
+- The face finder of the camera program, `blur/yunet_2023mar.onnx`, is YuNet from the
+  [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), under the MIT licence in
+  [blur/yunet_LICENSE](blur/yunet_LICENSE).
 
 ## Libraries of note
 

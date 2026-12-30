@@ -121,3 +121,13 @@ func TestActivityLogForgets(t *testing.T) {
 	assert.Equal(t, 8.0, activity.between("a", start.Add(7*time.Hour), start.Add(9*time.Hour)))
 	assert.Zero(t, activity.between("b", start, start.Add(time.Hour)))
 }
+
+func TestAFilmUsesOnlyWhatMayBeSeen(t *testing.T) {
+	var recording recording
+	require.NoError(t, json.Unmarshal([]byte(`{"cameras":[{"name":"a","file":"a"},{"name":"b","file":"b",
+		"blur":{"state":"ready"}},{"name":"c","file":"c","blur":{"state":"problem"}}]}`), &recording))
+	assert.False(t, recording.blurred())
+	assert.Equal(t, []string{"a", "b", ""}, []string{recording.Cameras[0].File, recording.Cameras[1].File, recording.Cameras[2].File})
+	require.NoError(t, json.Unmarshal([]byte(`{"cameras":[{"name":"a","file":"a","blur":{"state":"waiting"}}]}`), &recording))
+	assert.True(t, recording.blurred())
+}

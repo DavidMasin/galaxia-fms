@@ -1,6 +1,6 @@
 // The first screen, and the way to another field: the fields this phone knows, and how to find a new one.
 
-import { type Href, router, useIsFocused, useNavigation } from 'expo-router';
+import { type Href, router, useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { messageOf } from '@/api/client';
@@ -33,8 +33,13 @@ const go = (signedIn: boolean, field: SavedField) => (signedIn ? enterField(fiel
 export default function Fields() {
   const { fields, addField, chooseField, forgetField, field, demo, startDemo, leaveDemo } = useSession();
   const { online } = useOnline();
-  // A screen of its own that needs no field. The app does not have it yet everywhere this screen is.
-  const hasStopwatch = (useNavigation().getState()?.routeNames as string[] | undefined)?.includes('stopwatch') ?? false;
+  // The connection can come back just as somebody presses a button on the lower half of this screen. So what was once shown
+  // there stays while the screen is open, and what goes leaves its room: a shorter page would move under the finger.
+  const [wasAway, setWasAway] = useState(!online);
+  if (!online && !wasAway) {
+    setWasAway(true);
+  }
+  const [lowerHeight, setLowerHeight] = useState(0);
   const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
@@ -162,27 +167,32 @@ export default function Fields() {
         {trouble !== null && <TroubleNotice trouble={trouble} testID="fields.error" />}
         <Button title={t.connect.haveCode} onPress={() => router.push('/join')} testID="fields.join" />
       </Section>
-      {/* Only a press leads into the demo, never a connection that failed, and nobody is offered it while a field is there. */}
-      {!online && (
-        <Section title={demoWords.section} note={demoWords.offerNote}>
-          <Button
-            title={demoWords.offer} testID="fields.demo"
-            onPress={() => {
-              startDemo();
-              enterField(demoSaved);
-            }}
-          />
-        </Section>
-      )}
-      {!online && hasStopwatch && (
-        <Section note={firstWords.stopwatchNote}>
-          <Button title={firstWords.stopwatch} icon="timer" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
-        </Section>
-      )}
-      {/* Last: it comes and goes by itself, and must not move what somebody is about to press. */}
-      {around !== null && around.trouble !== null && trouble === null
-        ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
-        : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
+      <View
+        style={{ gap: space.xl, minHeight: lowerHeight }}
+        onLayout={({ nativeEvent: { layout } }) => setLowerHeight((before) => Math.max(before, Math.ceil(layout.height)))}
+      >
+        {/* Only a press leads into the demo, never a connection that failed, and nobody gets in while a field is there. */}
+        {wasAway && (
+          <Section title={demoWords.section} note={demoWords.offerNote}>
+            <Button
+              title={demoWords.offer} testID="fields.demo" disabled={online}
+              onPress={() => {
+                startDemo();
+                enterField(demoSaved);
+              }}
+            />
+          </Section>
+        )}
+        {wasAway && (
+          <Section note={firstWords.stopwatchNote}>
+            <Button title={firstWords.stopwatch} icon="timer" onPress={() => router.push('/stopwatch' as Href)} testID="fields.stopwatch" />
+          </Section>
+        )}
+        {/* Last: it comes and goes by itself, and must not move what somebody is about to press. */}
+        {around !== null && around.trouble !== null && trouble === null
+          ? <TroubleNotice trouble={around.trouble} trying testID="fields.trouble" />
+          : fields.length === 0 && <Notice tone="brand" text={t.connect.wifi} />}
+      </View>
     </Screen>
   );
 }

@@ -87,6 +87,9 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -o galaxia-mock-systemcore/galaxia-sc-setup.exe ./cmd/galaxia-sc-setup
           cp galaxia-mock-systemcore/galaxia-sc-setup.exe apps/
           zip -qr -X "galaxia-mock-systemcore.$version.zip" galaxia-mock-systemcore
+          # The camera programs have a folder of their own, for the driver station PC, the field PC and a Raspberry Pi.
+          bash field-devices/camera/build.sh cameras
+          (cd cameras && zip -qr -X "../galaxia-cameras.$version.zip" galaxia-cameras)
           bash tools/installer/build.sh "${version#v}" installers
 
       - name: Publish the release
@@ -101,7 +104,7 @@ jobs:
               > "$notes"
           fi
           mkdir release
-          mv galaxia-fms.*.zip galaxia-mock-systemcore.*.zip apps/* installers/* release/
+          mv galaxia-fms.*.zip galaxia-mock-systemcore.*.zip galaxia-cameras.*.zip apps/* installers/* release/
           (cd release && sha256sum -- * > ../SHA256SUMS.txt)
           gh release create "$VERSION" --target "$GITHUB_SHA" --title "Galaxia FMS $VERSION" --notes-file "$notes" \
             release/* SHA256SUMS.txt

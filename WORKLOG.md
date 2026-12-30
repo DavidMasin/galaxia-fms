@@ -4939,3 +4939,13 @@ When the connection came back while somebody was on Fields, the demo's part of t
 finger, as a simulator run showed. What was once shown there now stays while the page is open; the demo's button is off while a
 field answers. The practice stopwatch had no button on that page, as the page looked for its screen under another name.
 **Checked** in a browser with an FMS that goes and comes back: Connect moved 186 points before and 20 now, which is the stop bar getting lower.
+
+## 2026-12-30: Release 1.4.0
+
+David asked for a release on the morning of 30 December, to have everything ready for Friday. It holds the evening of 29 December
+(pull request 237), the films of every enable with the recordings viewer and DogLog (268), and the app's fixes (264, 266, 267).
+New in the release's files: `galaxia-cameras.v1.4.0.zip`, built by `field-devices/camera/build.sh`, because the camera programs were
+in no release and no setup program. The notes say what to do before installing and how to go back; `docs/try-for-real.md` is
+the list for the first real try. No Android file is in the release.
+**Checked:** all checks of 268; the viewer and the recording on GitHub's Windows computer on main at 5cff92ac.
+**Not tried:** real cameras, a real robot, the real DogLog Cloud and R2, the field's computers, and the release workflow's new step.

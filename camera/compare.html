@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Compare autonomous</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  /* The three runs that are looked at. They can be told apart by people who see colours in another way, and each has its
+     letter and its own kind of line too. */
+  :root { --a: #2b9cc0; --b: #d95926; --c: #a8a020; --others: #637983; }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); }
+  h1, h2, p { margin: 0; } h1, h2 { font-size: 16px; font-weight: 600; }
+  button, select, input { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 5px 12px; }
+  button { cursor: pointer; font-weight: 500; white-space: nowrap; } button:hover { border-color: var(--muted); }
+  button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
+  button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; }
+  button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
+  :focus-visible { outline: 3px solid var(--brand-text); outline-offset: 2px; }
+  a { color: var(--brand-text); }
+  .quiet, small { color: var(--muted); font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; }
+  viewer-bar:not(:defined) { display: none; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 9px 14px; background: var(--bg-2); border-bottom: 1px solid var(--line); }
+  header label { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+  #auto { width: 300px; } #broke { margin-left: auto; }
+  #message { padding: 7px 14px; background: var(--panel); color: var(--amber); }
+  #empty { margin: auto; max-width: 560px; text-align: center; color: var(--muted); padding: 20px; display: grid; gap: 10px; }
+  #main { flex: 1; min-height: 0; display: grid; grid-template-columns: 400px minmax(0, 1fr); }
+  #codes { overflow: auto; padding: 10px; border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .code { background: var(--panel); border-radius: var(--radius); padding: 9px 11px; display: grid; gap: 5px; flex: none; }
+  .code h2 { font-size: 15px; overflow-wrap: anywhere; } .code p { overflow-wrap: anywhere; white-space: pre-line; }
+  .code.unknown { background: none; border: 1px dashed var(--line-2); }
+  .top { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; } .top small { white-space: nowrap; }
+  .tag { display: inline-block; border: 1px solid var(--amber); color: var(--amber); border-radius: 999px; padding: 0 8px; font-size: 12px; }
+  .runs { display: flex; flex-wrap: wrap; gap: 5px; }
+  .run { padding: 2px 8px; font-size: 13px; display: flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; }
+  .run .yes, .yes b { color: var(--green); } .run .no, .no b { color: var(--red); } .run span { color: var(--muted); }
+  .letter, .run .letter { color: #fff; }
+  .letter { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 5px; background: var(--side); font-size: 12px; font-weight: 700; flex: none; }
+  .run[aria-pressed=true] { border-color: var(--side); box-shadow: inset 0 0 0 1px var(--side); background: var(--panel-2); }
+  #look { overflow: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 9px; }
+  #found { background: var(--panel); border-left: 4px solid var(--brand); border-radius: 0 var(--radius) var(--radius) 0; padding: 9px 13px; display: grid; gap: 4px; flex: none; }
+  #found ul { margin: 0; padding-left: 18px; font-size: 14px; } #found li { overflow-wrap: anywhere; }
+  #films { flex: 1 0 210px; min-height: 0; display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  #films.none { flex: none; } #films.old { flex: 1 0 460px; } #films > p { place-self: center; color: var(--muted); padding: 8px; }
+  figure { position: relative; margin: 0; background: var(--ink); border-radius: 8px; overflow: hidden; border-top: 3px solid var(--side); display: grid; place-items: center; }
+  figure video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  figcaption { position: absolute; left: 0; bottom: 0; display: flex; gap: 7px; align-items: center; padding: 3px 9px; background: rgba(11, 16, 19, .78); border-radius: 0 8px 0 0; font-size: 13px; }
+  .gap { color: var(--muted); text-align: center; padding: 14px; }
+  iframe { width: 100%; height: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+  #controls { display: flex; flex-wrap: wrap; gap: 7px 10px; align-items: center; flex: none; }
+  #time { min-width: 150px; }
+  #value { flex: 1; max-width: 330px; margin-left: auto; }
+  #plot { position: relative; height: 170px; flex: none; background: var(--panel); border-radius: 8px; cursor: crosshair; touch-action: none; user-select: none; overflow: hidden; }
+  #plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  svg text { fill: var(--muted); font-size: 11px; } svg .grid { stroke: var(--line); } svg .start { stroke: var(--line-2); }
+  svg path { fill: none; stroke-linejoin: round; } svg .others { stroke: var(--others); stroke-width: 1; opacity: .55; }
+  svg .chosen { stroke: var(--side); stroke-width: 2; }
+  #now, #there { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; pointer-events: none; }
+  #now { background: #fff; box-shadow: 0 0 0 1px rgba(11, 16, 19, .6); } #there { background: rgba(255, 255, 255, .35); }
+  #tip { position: absolute; top: 6px; padding: 5px 9px; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; white-space: pre; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #legend { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; flex: none; }
+  #legend svg { width: 26px; height: 8px; margin-right: 5px; vertical-align: middle; }
+  #cards { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); flex: none; }
+  .card { background: var(--panel); border-top: 3px solid var(--side); border-radius: 0 0 8px 8px; padding: 8px 11px; display: grid; gap: 5px; align-content: start; }
+  .card p { overflow-wrap: anywhere; } .marks { display: flex; flex-wrap: wrap; gap: 6px; }
+  .marks button { padding: 3px 10px; } .marks .yes[aria-pressed=true] { border-color: var(--green); } .marks .no[aria-pressed=true] { border-color: var(--red); }
+  .card .value { font-size: 18px; font-weight: 600; }
+  button.link { border: 0; background: none; padding: 0; color: var(--brand-text); font-size: 13px; font-weight: 400; text-decoration: underline; }
+  @media (max-width: 900px) { #main { display: block; overflow: auto; } #codes { max-height: 45vh; border: 0; } #auto { width: 100%; } #cards, #films { grid-auto-flow: row; } figure { aspect-ratio: 16 / 9; } }
+</style>
+</head>
+<body>
+<viewer-bar page="compare"></viewer-bar>
+<header>
+  <h1>Compare autonomous</h1>
+  <select id="auto" aria-label="Autonomous"></select>
+  <label>from <select id="days" aria-label="From when">
+    <option value="1">this evening</option><option value="7">the last 7 days</option><option value="0" selected>all that is kept</option>
+  </select></label>
+  <span id="reading" class="quiet" role="status"></span>
+  <button id="broke" class="main" disabled>What broke it?</button>
+</header>
+<p id="message" role="status" hidden></p>
+<div id="empty" hidden></div>
+<div id="main" hidden>
+  <section id="codes" aria-label="One box for each code, the newest first"></section>
+  <section id="look">
+    <div id="found" hidden></div>
+    <div id="films"></div>
+    <div id="controls">
+      <button id="play">Play</button>
+      <select id="speed" aria-label="Speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+      <span id="time" class="num"></span>
+      <label id="camera-label" class="quiet" hidden>camera <select id="camera"></select></label>
+      <input id="value" list="names" aria-label="The value in the graph" placeholder="Show a value" autocomplete="off">
+      <datalist id="names"></datalist>
+    </div>
+    <div id="plot" tabindex="0" role="slider" aria-label="Seconds since autonomous began"><div id="there" hidden></div><div id="now"></div><div id="tip" hidden></div></div>
+    <div id="legend"></div>
+    <div id="cards"></div>
+  </section>
+</div>
+<datalist id="autos"></datalist>
+<script src="/static/viewer_bar.js" defer></script>
+<script src="/recordings/compare.js" type="module"></script>
+</body>
+</html>

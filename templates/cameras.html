@@ -31,7 +31,7 @@ collects them. Drawn from /api/v1/cameras by static/js/cameras.js.
     <div class="table-responsive">
       <table class="table table-striped table-hover align-middle">
         <thead>
-          <tr><th>Match</th><th>Recorded</th><th>Length</th><th>Cameras</th><th>Fouls</th><th></th></tr>
+          <tr><th>Match</th><th>Recorded</th><th>Length</th><th>Cameras</th><th>Fouls</th><th class="d-none" id="camerasDoglogHead">DogLog</th><th></th></tr>
         </thead>
         <tbody id="camerasRecordingRows"></tbody>
       </table>
@@ -41,5 +41,6 @@ collects them. Drawn from /api/v1/cameras by static/js/cameras.js.
 </div>
 {{end}}
 {{define "script"}}
+<script src="/static/js/film_links.js"></script>
 <script src="/static/js/cameras.js"></script>
 {{end}}

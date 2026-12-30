@@ -1,4 +1,6 @@
 .topbar + main { max-width: 1240px; }
+#recordings { margin-left: auto; align-self: center; }
+#recordings + .live { margin-left: var(--s4); }
 .grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: var(--s4); margin-bottom: var(--s4); }
 @media (max-width: 900px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 .card { padding: 20px; }

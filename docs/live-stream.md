@@ -43,7 +43,8 @@ Cloudflare's public speed test and not to the channel, so nobody sees anything. 
 the stream will use, before the first stream of the day.
 
 **Check everything** tries each part without going live: that every camera moves in OBS and is not black, the overlay,
-the space on the disk, a short recording with a replay (removed again), and the internet. It takes about a minute
+the space on the disk, a short recording with a replay (removed again), whether this computer manages a stream and the
+recordings at once, and the internet. It takes about a minute
 and says in words what to do about what it finds. Do it before each event.
 
 The first line at the side says it in a few words: **Not ready: 1 thing missing**, **Ready to go live**, or while streaming **Live, all is
@@ -71,6 +72,12 @@ is on air, another camera takes its place at once. A camera that nobody has seen
 such as somebody's phone, starts out kept off, until a person lets it on. The recordings and short films of the match
 still have every camera.
 
+**Areas to blur**, chosen per camera on the cameras' side, are covered on the stream as well, in every layout, in replays
+and in what OBS records, and a change shows within a second or two. A camera shows no picture until it is known what to
+cover. **Faces** are not blurred live: finding them in every picture in time is more than this computer can do beside
+the rest. A camera whose films have faces blurred is therefore kept off the stream, until a person lets it on. With a
+camera program that cannot blur, the page says that nothing is blurred.
+
 While the follow program (`field-devices/follow`) runs on the same computer and knows where the robot is, movement
 counts up to twice for the cameras near it. People who walk past another camera then do not take the picture from the
 robot. This only reads the follow program's status, and never sends it anything.
@@ -87,14 +94,15 @@ robot. This only reads the follow program's status, and never sends it anything.
   program needs an API token then ([how](../field-devices/camera/README.md#recordings-and-the-fms)).
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
-  the names begin with `/Robot/`, and a unit given in the robot's code is taken over. A value that has not arrived, or a
+  the names begin with `/Telemetry/` (`/Robot/` up to 2026), and a unit given in the robot's code is taken over. A value that has not arrived, or a
   robot that is off, leaves no empty box.
   With all cameras shown, the values have a column of their own at the left, and the cameras stand beside it.
 
-  **DogLog stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
+  **DogLog up to 2026 stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
   go as soon as a match is run from the FMS. The last ones would stay on NetworkTables and look alive, so they are taken
   off the picture, and the page says why. In the robot's code:
-  `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already).
+  `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already). With DogLog
+  2027 the values go on in a match, and there is nothing to set.
 - **Everything drawn over the cameras is shown 0.4 s late**, because the cameras' pictures are too; otherwise the score
   would change before the shot. Under **Picture, sound and timing** it can be 0 to 500 ms. To set it: start a match with
   a camera on the field's timer, or on a screen that shows it, and change it until both change together.
@@ -112,6 +120,35 @@ Making one takes the computer some work, so it happens at the lowest priority, a
 recording or a replay to be made again afterwards. It also waits while the follow program can drive a robot. Matches of
 the last 24 hours are taken when it is turned on. It needs the `ffmpeg.exe` that the camera program brings, in the same
 folder.
+
+## What else runs on this computer meanwhile
+
+The computer that streams also receives the cameras, records every match and enable, and may make films smaller and
+upload them. In this order:
+
+1. **Recording** always goes on, and never waits for the stream. It costs the computer little: the video is written to
+   the disk as it comes. If the computer cannot do both, **Check everything** says so before anybody watches, and the
+   list on the page keeps saying it.
+2. **The stream** comes next.
+3. **Everything else** asks first. The camera program looks once a second at how the stream does:
+
+| | Films made smaller | Uploads |
+|---|---|---|
+| Nothing goes on | yes | 60 % of what **Test the internet** measured, or 16 Mbit/s when nobody tested it |
+| A film is recorded or finished | after it | the same; a quarter of it while a robot is enabled, as somebody may drive from home |
+| Live, all is well | after the stream | nothing in the first minute, then 0.5 Mbit/s and slowly up to 2, and never more than half of what the stream leaves |
+| Live, a first sign of trouble | after the stream | stop within two seconds, for a minute or longer; then half as fast, and never again as fast as when the trouble came |
+| **Test the internet** or **Check everything** runs | after it | wait |
+| OBS is open, but this program does not run or has no connection to it | after OBS is closed | 0.24 Mbit/s, as nobody can say whether viewers watch |
+
+The first sign of trouble is OBS's own buffer: it fills for a while before the first picture is lost. Too slow a
+computer counts too, also when only OBS's encoder does not keep up.
+
+After an evening with a stream, leave the computer on for a while: what waited goes up then. Press **Test the internet**
+once on a new connection, also when you never stream: until then uploads can take all of a line slower than 16 Mbit/s. What may run now, and why
+not more, is at `http://localhost:8791/load.json`; programs ask the package `load/`.
+
+What it costs was measured with `tools/load-trial`; see [below](#what-was-tried-and-what-was-not).
 
 ## Who drives OBS
 
@@ -155,8 +192,8 @@ None of this has been tried with the real cameras yet. In this order, as each st
 4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
    change **Overlay later by**.
 5. A practice match with the FMS and a robot, with **Record each match to its own file**: the score, the clock and the
-   robot's values are right on the recording (turn that on for this test). If the robot's values stop when the match starts, its DogLog needs
-   `withNtPublish(true)`.
+   robot's values are right on the recording (turn that on for this test). If the robot's values stop when the match starts and its DogLog
+   is from 2026 or older, it needs `withNtPublish(true)`.
 6. A minute of driving with **Choose cameras by itself**: it follows the robot and is not nervous.
 7. The driver station while OBS records: nothing about driving feels slower. If it does, stream from another computer.
 8. YouTube with a **Private** broadcast for ten minutes, watched on a phone away from the school's network.
@@ -194,6 +231,26 @@ Only with stand-ins: simulated cameras, a simulated robot, and a stream to a ser
 - **On Windows**, with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card): setting up, all
   layouts, 30 changes of camera, recordings, replays, **Check everything**, and being started and ended by the camera
   program's keeper. OBS and three cameras took about a tenth of the processor while recording. No robot, no FMS there.
+
+**What else runs beside a stream**: with OBS 32.2.0 on Linux, a line of 8 Mbit/s that the stream shares with the
+uploads, three simulated cameras, recordings of ten seconds one after the other, four uploads at once, and films made
+smaller. OBS drew a small picture, as there was no graphics card. `tools/load-trial` does this again; GitHub does it on
+Windows when something here changes; these are its numbers of 2026-12-29 too, with OBS 33.0.3.
+
+| | Stream | Lost by the stream | Uploads | Missing from the films | Processor |
+|---|---|---|---|---|---|
+| Linux: stream alone | 4.1 Mbit/s | nothing | | | 65 % |
+| With recordings | 4.2 Mbit/s | nothing | | 1.0 of 60 s | 64 % |
+| With uploads and smaller films that ask first | 4.2 Mbit/s | nothing | 0.3 Mbit/s | 1.1 of 60 s | 66 % |
+| The same without asking | 3.3 Mbit/s, then none | its connection to the server, and 124 pictures before | 6.7 Mbit/s | 1.0 of 60 s | 90 % |
+| Windows: stream alone | 3.9 Mbit/s | nothing | | | 49 % |
+| With recordings | 4.0 Mbit/s | nothing | | 1.2 of 60 s | 50 % |
+| With uploads and smaller films that ask first | 4.0 Mbit/s | nothing | 0.3 Mbit/s | 1.2 of 60 s | 50 % |
+| The same without asking | 1.5 Mbit/s | 471 of 608 pictures | 4.4 Mbit/s | 1.4 of 62 s | 100 % |
+
+The second that is missing is the same with and without a stream: the last 0.2 s of each film, which are still on their way when
+a recording ends. Films that are watched on the same computer during a stream were not measured: they take the graphics card,
+so rather watch them afterwards.
 
 Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
 internet connection of the field, and the computer at the field.

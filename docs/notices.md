@@ -24,6 +24,7 @@ is well.
 | The robot's battery is low | Under 11.9 V for 30 seconds while it is disabled, or under 8.5 V for 5 seconds while it drives | The same |
 | The robot's program says an error, or a limit of the Robot page is passed | At once | The same |
 | A field device does not answer, or holds a stop | After 20 seconds, or at once | Those who look after devices or run matches |
+| A camera is black, frozen or gone, a film is not written or not whole, or the camera program stopped ([the recording light](recording-light.md)) | After 5 to 15 seconds, while the field is in use | Those who may see the robot, look after devices or run matches |
 | Access ends soon | 10 minutes before | That person, and those who may let in |
 | The disk is nearly full, or Galaxia Field stopped | At once, or after 20 seconds | Those who set up the field |
 

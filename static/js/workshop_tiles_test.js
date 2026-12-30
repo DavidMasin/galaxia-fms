@@ -93,3 +93,18 @@ test("a lost connection leaves nothing that looks like now", () => {
   assert.deepStrictEqual(drawn.main.map((tile) => tile.big), ["Not known", "Not known", "Not known"]);
   assert.deepStrictEqual(drawn.other, []);
 });
+
+test("the cameras say whether they record, and which is in trouble", () => {
+  const tile = (more) => draw({cameras: {state: "ready", records: false, cameras: 3, expected: 3, lines: [], more: 0,
+    ...more}}).other[0];
+  assert.strictEqual(tile({}).big, "Ready to record");
+  assert.strictEqual(tile({}).tone, "");
+  assert.strictEqual(tile({state: "recording", records: true}).big, "Recording");
+  const wrong = tile({state: "wrong", records: true, cameras: 2, lines: [{state: "warn", words: "left is frozen"}]});
+  assert.strictEqual(wrong.big, "Recording");
+  assert.strictEqual(wrong.tone, "look");
+  assert.deepStrictEqual(wrong.lines.map((line) => line.text), ["2 of 3 cameras", "left is frozen"]);
+  assert.strictEqual(tile({state: "wrong"}).big, "Look at them");
+  assert.strictEqual(tile({state: "silent"}).big, "Not recording");
+  assert.deepStrictEqual(draw({cameras: null}).other, []);
+});

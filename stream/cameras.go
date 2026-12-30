@@ -34,6 +34,8 @@ type camera struct {
 	// How long after it was taken a picture reaches the receiver. The camera's own delay and OBS's come on top.
 	LateMs float64 `json:"late_ms,omitempty"`
 	Off    bool    `json:"off"` // Kept off the stream.
+	// Faces are to be blurred in this camera's films. Live nothing finds them.
+	Faces bool `json:"faces,omitempty"`
 }
 
 // receiver asks the camera receiver on this computer. Never through a proxy.

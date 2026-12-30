@@ -47,6 +47,8 @@
   #line { flex: none; padding: 4px 16px 12px; }
   #controls, #clip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-bottom: 8px; font-variant-numeric: tabular-nums; }
   #clip { padding: 8px 0 0; color: var(--muted); } #clip input { width: 190px; } #clip button { color: var(--text); }
+  #timing { color: var(--muted); padding-top: 8px; } #timing summary { cursor: pointer; } #timing button, #timing select { color: var(--text); }
+  #timing p { max-width: 90ch; } #timing div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding-top: 8px; font-variant-numeric: tabular-nums; }
   #time { min-width: 116px; }
   #key { margin-left: auto; display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 13px; }
   #key i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; }
@@ -80,6 +82,7 @@
 </style>
 </head>
 <body>
+<viewer-bar page="review"></viewer-bar>
 <header>
   <h1>Replay</h1>
   <select id="which" class="first" aria-label="Recording"></select>
@@ -88,6 +91,8 @@
   <label id="camera-label" hidden>camera <select id="camera"></select></label>
   <span id="sides"></span>
   <button id="keep" aria-pressed="false" title="A kept recording is never deleted by itself">Keep</button>
+  <button id="save-log" title="The robot's values of this recording as a file, for DogLog Studio or AdvantageScope" hidden>Save the log file</button>
+  <button id="show-folder" title="The films of this recording, in the computer's own window for files" hidden>Show in folder</button>
 </header>
 <p id="message" role="status" hidden></p>
 <div id="main" hidden>
@@ -104,6 +109,7 @@
     <button id="closer" title="See a shorter time, larger (key +)" aria-label="Closer">+</button>
     <button id="wider" title="See a longer time (key -)" aria-label="Wider">−</button>
     <input id="add" list="names" placeholder="Show another value" aria-label="Show another value" autocomplete="off" hidden>
+    <mark-button hidden></mark-button>
     <datalist id="names"></datalist>
     <div id="key"></div>
   </div>
@@ -114,10 +120,14 @@
     <span id="length"></span>
     <input id="name" placeholder="What the clip shows" aria-label="Name of the clip" maxlength="60">
     <button id="save" disabled>Save clip</button>
+    <button id="share">Save to share...</button>
   </div>
+  <details id="timing" hidden></details>
 </section>
 <p id="clip-message" role="status" hidden></p>
 <script src="/static/bar.js" defer></script>
+<script src="/static/viewer_bar.js" defer></script>
+<script src="/static/mark_button.js" type="module"></script>
 <script src="/recordings/replay.js" type="module"></script>
 </body>
 </html>

@@ -45,6 +45,7 @@ var reviewPages = map[string]struct {
 }{
 	"review":    {"text/html; charset=utf-8", replayPage},
 	"replay.js": {"text/javascript; charset=utf-8", replayScript},
+	"share.js":  {"text/javascript; charset=utf-8", shareScript},
 }
 
 // robotLog is one robot in one match. What was measured is passed on as the FMS gave it.
@@ -103,7 +104,8 @@ func (follower *FmsFollower) askRobotLog(ctx context.Context, empty map[string]*
 	for _, known := range slices.Backward(recorder.list) {
 		tried := empty[known.Id]
 		waits := tried != nil && (tried.times >= mostEmptyAnswers || now.Before(tried.again))
-		if !known.GoingOn && !known.RobotLog && !waits {
+		// An enable outside of a match has none, and there are hundreds of them.
+		if !known.GoingOn && !known.RobotLog && !waits && known.Kind != KindEnable {
 			recording = known.clone()
 			break
 		}
@@ -180,6 +182,6 @@ func (recorder *Recorder) keepBeside(id, file string, data []byte, note func(*Re
 		return err
 	}
 	note(recording)
-	recorder.save(recording)
+	recorder.saveChange(recording)
 	return nil
 }

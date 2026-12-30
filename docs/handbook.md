@@ -227,8 +227,7 @@ best. **Progress** shows the weeks, and **Big clock** is for a screen that the d
 **The coach's phone** can do the same: on **Practice** in the app hold **Start**, and press the big button each time the robot scores. With
 no field, **Stopwatch on this phone** counts too.
 
-**Watch a run again:** on the computer that records the cameras, **Recordings**, **Replay with data** shows the film above the battery and the
-robot's values. See [Cameras](cameras.md).
+**Watch a run again:** press **Recordings** at the top of Galaxia Driver Station. See [Films of what the robot did](#films-of-what-the-robot-did).
 
 If the page says **This is only a clock**, the field is in another mode, and only the Driver Station enables and stops the robot. More
 is in [Driver practice](practice.md).
@@ -358,6 +357,41 @@ The page only reads, so the robot is stopped at its Driver Station as always. Mo
   code that a new laptop scans. It stops nothing. See [The workshop screen](workshop-screen.md).
 - **The phone beside the laptop:** in the app, **Programming**, **Side screen** shows the robot and the values you chose.
 
+### Films of what the robot did
+
+The field's cameras film the robot every time it is enabled, on the driver station computer. Tell the people at the field that they are
+filmed. All of this is on that computer. The pages are for looking only: stop a robot at its Driver Station, as always.
+
+1. **Before you start**, look at the recording light on the cameras page, `http://localhost:8791`. Grey, **Ready, 3 cameras**, is what you want.
+   While the robot is enabled it is red. Amber means that something is wrong: press the words, they say what to do. The light says
+   nothing about the robot.
+2. **Something odd while it drives?** Press **Mark this moment** on the strip of Galaxia Driver Station or in the phone app, or X on the
+   cameras page. The mark stands 3 seconds before your press.
+3. **To look at it**, press **Recordings** at the top of Galaxia Driver Station. Choose a recording. N is the next one, P the one before, K
+   plays and stops. **All cameras** shows every film at once on one clock, and **Graphs** the films above the robot's values.
+4. **Keep** what should stay. When the room for films is full, the oldest go first.
+
+- **A log file from the robot's USB drive:** **Open a log file**, and drop the `.wpilog` on the page. It opens beside the films of that time.
+- **It worked before and now it does not:** **Compare** shows the same autonomous with the older and the newer code side by side.
+- **To send somebody a moment:** in the replay, **Save to share...**, choose the cameras and a folder, then **Save clip**.
+- **Somebody should not be seen:** **Blur** on the cameras page covers a part of a camera's picture, or faces. The blurred film is made after
+  the recording, and only that one can leave the computer. Faces are sometimes missed. Draw the parts again when a camera was moved.
+- **No film?** The recording says why. No enable is left out of the list.
+- **From another computer:** **Run**, **Robot** in Galaxia FMS lists the recordings. The phone app has them under **More**, **Films**. The
+  films themselves stay on the driver station computer.
+
+**In DogLog Studio too.** Once somebody has set it up at `http://localhost:8791/doglog`, each recording also goes to your DogLog team, with its
+log and its films. Nothing is sent before that. **Open in DogLog Studio** shows the same moment there.
+
+- Uploads are slow during a livestream, and films are made smaller only after it. Leave the driver station computer on for a while
+  after the evening.
+- **Delete** on a recording takes it out of DogLog and the cloud as well. What the disk's limit removes here stays there.
+- Leave **Upload logs automatically** in DogLog Studio off, or each log is there twice.
+- The robot's own logs come along if you want: **Run**, **Robot**, **Settings**, **The robot's own logs**. They are fetched only while the
+  robot is disabled.
+
+More is in [Cameras](cameras.md), [All cameras at once](all-cameras.md), [Log files](log-files.md), [Blur](blur.md) and [DogLog](doglog.md).
+
 ### Choose which computers reach the robot
 
 Without this, every computer on the field's network can drive your robot in Normal mode. A list on the robot itself can limit that. It
@@ -416,9 +450,11 @@ SystemCore that has internet. Setting it up is once, beside the robot and at hom
    teams, matches and results, and the accounts too, so do not give it away.
 4. **After a change in the setup** (a new device, account or cable), also make a backup of the field: **Setup**, **Back up and move**. Give
    it a password and write the password down somewhere else.
-5. In Galaxia Field, the **Health** tab shows what dropped out this evening. **Download report** saves it. **Start a new event** clears it
+5. If recordings go to DogLog, leave the driver station computer on until the DogLog page says that nothing waits. If you shut it down, they
+   go the next time.
+6. In Galaxia Field, the **Health** tab shows what dropped out this evening. **Download report** saves it. **Start a new event** clears it
    for next time.
-6. Close Galaxia FMS, Galaxia Field and Galaxia Driver Station. Each asks first. Then shut down the computers, and only then turn off
+7. Close Galaxia FMS, Galaxia Field and Galaxia Driver Station. Each asks first. Then shut down the computers, and only then turn off
    the switch and the radio.
 
 You can leave the field in FMS mode. It comes up in it next time.
@@ -443,6 +479,9 @@ what to do first, and have a button where they can do it themselves.
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
 | The robot page says **Not connected** in Normal mode | Galaxia Field, tab **Field**, **Reach the robot** |
+| The recording light on the cameras page is amber | Press the words beside it. They say what is wrong and what to do |
+| DogLog does not get the recordings | On the driver station computer, `http://localhost:8791/doglog`, **Check everything**. The first line that is not **Works** says what to do |
+| One recording is missing in DogLog | The recording says why. **Send again** puts back what is not there. For many at once: **Compare now** on the DogLog page, then **Mend** |
 | Galaxia FMS was closed by mistake | Open it again from the desktop. Teams, matches and results are still there |
 
 Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log`, in
@@ -467,6 +506,11 @@ These open on GitHub, so they need internet.
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·
+[All cameras at once](all-cameras.md) ·
+[Blur](blur.md) ·
+[Clips to share](clips.md) ·
+[Log files](log-files.md) ·
+[Recordings in DogLog](doglog.md) ·
 [Live stream](live-stream.md) ·
 [Who can reach what](access.md) ·
 [Which computers can open which](computers.md) ·

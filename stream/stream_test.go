@@ -382,6 +382,7 @@ func TestRobotReadings(t *testing.T) {
 	assert.Len(t, tiles[0].Graph, 1)
 	assert.Empty(t, tiles[2].Kind)
 	assert.Equal(t, "/Robot/Battery", robot.list()[0].Name)
+	assert.True(t, isLogged("/Telemetry/Arm/Angle"), "a DogLog of 2027")
 	assert.Equal(t, "/Dashboard/Mode", robot.list()[2].Name)
 
 	robot.configure(RobotConfig{Address: server.Address(), Tiles: []Tile{{Topic: "/Dashboard/Mode"}}})
@@ -527,23 +528,25 @@ func TestHealth(t *testing.T) {
 	start := time.Now()
 	now := health{}.next(health{at: start}, 4000)
 	assert.Equal(t, "good", now.Verdict)
-	run := func(bytes, total, skipped, rendered, slow float64) health {
+	run := func(bytes, total, skipped, rendered, slow, unencoded float64) health {
 		result := now
 		for i := range 15 {
 			seconds := float64(i + 1)
 			result = result.next(health{at: start.Add(time.Duration(i+1) * time.Second), bytes: bytes * seconds,
-				total: total * seconds, skipped: skipped * seconds, rendered: rendered * seconds, slow: slow * seconds}, 4000)
+				total: total * seconds, skipped: skipped * seconds, stats: obsStats{Rendered: rendered * seconds, Slow: slow * seconds,
+					Encoded: rendered * seconds, Unencoded: unencoded * seconds}}, 4000)
 		}
 		return result
 	}
-	good := run(500_000, 30, 0, 30, 0)
+	good := run(500_000, 30, 0, 30, 0, 0)
 	assert.Equal(t, "good", good.Verdict)
 	assert.InDelta(t, 4000, good.Kbps, 1)
-	assert.Equal(t, "poor", run(400_000, 30, 1, 30, 0).Verdict)
-	internet := run(200_000, 30, 15, 30, 0)
+	assert.Equal(t, "poor", run(400_000, 30, 1, 30, 0, 0).Verdict)
+	internet := run(200_000, 30, 15, 30, 0, 0)
 	assert.Equal(t, "bad", internet.Verdict)
 	assert.Contains(t, internet.Advice, "internet")
-	assert.Contains(t, run(500_000, 30, 0, 30, 15).Advice, "computer")
+	assert.Contains(t, run(500_000, 30, 0, 30, 15, 0).Advice, "computer")
+	assert.Contains(t, run(500_000, 30, 0, 30, 0, 15).Advice, "computer", "drawn, but never encoded")
 }
 
 func TestAnObsThatIsOpenAndSilentIsNotCalledClosed(t *testing.T) {

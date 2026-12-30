@@ -49,6 +49,9 @@ type stationStrip struct {
 	// Galaxia shows the robot to people who sign in only.
 	robotClosed bool
 	useAt       time.Time
+	// What the camera program on this computer says of its recording, and when.
+	cameras   *cameraLight
+	camerasAt time.Time
 }
 
 // The parts of Galaxia's answers (docs/openapi.yaml) that the strip shows. Galaxia before 1.3.0 has none of them.
@@ -96,12 +99,13 @@ type galaxiaDevice struct {
 
 // stripItem is one thing on the strip, in words.
 type stripItem struct {
-	// robot, battery, code, sensor, practice or access.
+	// robot, battery, code, cameras, sensor, practice or access.
 	Kind string `json:"kind"`
 	// What it is, small, and what it says.
 	Label string `json:"label,omitempty"`
 	Text  string `json:"text"`
-	// "", "on" (enabled, a sensor that is on), "off", "warn" or "bad". It is never the only thing that says it.
+	// "", "on" (enabled, a sensor that is on), "off", "rec" (being filmed), "warn" or "bad". It is never the only thing
+	// that says it.
 	Level string `json:"level,omitempty"`
 	// More, for a mouse that rests on it.
 	Title string `json:"title,omitempty"`
@@ -109,6 +113,8 @@ type stripItem struct {
 	Link string `json:"link,omitempty"`
 	// A press asks the field for more time.
 	Ask bool `json:"ask,omitempty"`
+	// A press marks this moment on the film.
+	Mark bool `json:"mark,omitempty"`
 	// The field wants to know that this was on the screen.
 	Tell bool `json:"tell,omitempty"`
 }
@@ -127,11 +133,13 @@ type stripFacts struct {
 	practiceAt  time.Time
 	sensors     []galaxiaDevice
 	deviceId    string
+	cameras     *cameraLight
 }
 
 func stripItems(facts stripFacts) []stripItem {
 	items := []stripItem{facts.robotItem()}
-	for _, item := range []*stripItem{facts.batteryItem(), facts.practiceItem(), facts.codeItem(), facts.accessItem()} {
+	for _, item := range []*stripItem{facts.batteryItem(), facts.practiceItem(), facts.codeItem(), facts.accessItem(),
+		facts.camerasItem()} {
 		if item != nil {
 			items = append(items, *item)
 		}
@@ -391,6 +399,9 @@ func (a *app) stripState() []stripItem {
 	}
 	if facts.now.Sub(strip.sensorsAt) < stripFresh {
 		facts.sensors = strip.sensors
+	}
+	if facts.now.Sub(strip.camerasAt) < stripFresh {
+		facts.cameras = strip.cameras
 	}
 	facts.robotClosed = strip.robotClosed
 	return stripItems(facts)

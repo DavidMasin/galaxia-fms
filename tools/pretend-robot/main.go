@@ -5,21 +5,36 @@
 //	go run ./tools/pretend-robot
 //
 // Then, on the robot page, Settings: the address localhost:5810.
+//
+// It speaks as a program of 2027 with DogLog does. More to try:
+//
+//	-logs DIR        also writes the file that such a program writes on the robot, WPILIB_<time>.wpilog
+//	-fms             an FMS is attached, as in FMS mode
+//	-match DEMO_P3   and says which match it is, which the file is then called after
+//	-year 2026       speaks as programs up to 2026 did, whose DogLog falls silent with an FMS
+//	-flash 5s        how often Moment/Light is true for a moment while it is enabled, beside each time it is enabled
 package main
 
 import (
 	"encoding/binary"
 	"flag"
-	"fmt"
-	"github.com/DavidMasin/galaxia-fms/nt4"
 	"log"
 	"math"
-	"math/rand/v2"
 	"net/http"
+	"regexp"
 	"time"
 )
 
-const pass = 20 * time.Millisecond
+const (
+	pass       = 20 * time.Millisecond
+	flashLasts = 330 * time.Millisecond // As examples/robot-doglog does it.
+)
+
+// onFlash hears of every change of the light that is there to line up a film and a log: when it was, by this computer's
+// clock and by the robot's.
+var onFlash = func(at time.Time, robotUs int64, on bool) {}
+
+var matchName = regexp.MustCompile(`^([A-Za-z0-9]*)_([PQE])([0-9]{1,4})$`)
 
 func pose(x, y, angle float64) []byte {
 	data := []byte{}
@@ -29,110 +44,42 @@ func pose(x, y, angle float64) []byte {
 	return data
 }
 
+// options are the flags.
+type options struct {
+	auto, teleop, rest, flash, up time.Duration
+	year                          int
+	fms                           bool
+	match, logs                   string
+}
+
 func main() {
+	var options options
 	listen := flag.String("listen", ":5810", "address to serve on")
-	auto := flag.Duration("auto", 6*time.Second, "length of autonomous")
-	teleop := flag.Duration("teleop", 14*time.Second, "length of driving")
-	rest := flag.Duration("rest", 8*time.Second, "how long it stays disabled")
+	flag.DurationVar(&options.auto, "auto", 6*time.Second, "length of autonomous")
+	flag.DurationVar(&options.teleop, "teleop", 14*time.Second, "length of driving")
+	flag.DurationVar(&options.rest, "rest", 8*time.Second, "how long it stays disabled")
+	flag.DurationVar(&options.flash, "flash", 5*time.Second, "how often the light flashes while enabled; 0 for only once")
+	flag.DurationVar(&options.up, "up", 3*time.Minute, "how long the robot was on before its program started (2027)")
+	flag.IntVar(&options.year, "year", 2027, "speak as a program of this year does, 2026 or 2027")
+	flag.BoolVar(&options.fms, "fms", false, "an FMS is attached")
+	flag.StringVar(&options.match, "match", "", "the match an FMS says, such as DEMO_P3 (event, P, Q or E, number)")
+	flag.StringVar(&options.logs, "logs", "", "folder for the file that the program writes on the robot; none is written without")
 	flag.Parse()
-	robot := nt4.NewServer()
-	go func() { log.Fatal(http.ListenAndServe(*listen, robot)) }()
+	if options.match != "" && !matchName.MatchString(options.match) {
+		log.Fatalf("-match %s is not a match. Write it as DEMO_P3.", options.match)
+	}
+	if options.year != 2026 && options.year != 2027 {
+		log.Fatal("-year is 2026 or 2027.")
+	}
+	robot, err := newProgram(options)
+	if err != nil {
+		log.Fatalf("The robot's own file could not be begun: %v", err)
+	}
+	go func() { log.Fatal(http.ListenAndServe(*listen, robot.server)) }()
 	log.Printf("A pretend robot serves NetworkTables on %s. Stop it with Ctrl+C.", *listen)
-
-	robot.Set("/Robot/Metadata/ProjectName", "string", "", "pretend-robot")
-	robot.Set("/Robot/Metadata/GitBranch", "string", "", "arm-tuning")
-	robot.Set("/Robot/Metadata/BuildDate", "string", "", time.Now().Format("2006-01-02 15:04"))
-	robot.Set("/.schema/struct:Rotation2d", "structschema", "", []byte("double value"))
-	robot.Set("/.schema/struct:Translation2d", "structschema", "", []byte("double x;double y"))
-	robot.Set("/.schema/struct:Pose2d", "structschema", "", []byte("Translation2d translation;Rotation2d rotation"))
-	// What code with the field's library (sdk/robot) says of itself.
-	robot.Set("/Galaxia/Uses/goal/beam", "string", "", "switch")
-	robot.Set("/Galaxia/Uses/goal/strip", "string", "", "lamp")
-	robot.Set("/Galaxia/Code/ProjectName", "string", "", "pretend-robot")
-	robot.Set("/Galaxia/Code/GitBranch", "string", "", "arm-tuning")
-	robot.Set("/Galaxia/Code/BuildDate", "string", "", time.Now().Format(time.RFC3339))
-	robot.Set("/Galaxia/Code/BuiltOn", "string", "", "pretend-laptop")
-	for i := range 40 {
-		robot.Set(fmt.Sprintf("/Robot/Config/Constant%02d", i), "double", "", float64(i)/10)
-	}
-
-	const stats = "/Robot/SystemStats/"
-	robot.Set("/Robot/DriverStation/Joystick0/Name", "string", "", "Pretend gamepad")
-	robot.Set(stats+"CANBus/OffCount", "int", "", int64(0))
-	robot.Set(stats+"Storage/Utilization", "double", "%", 41.0)
-	robot.Set(stats+"CPUTempCelsius", "double", "C", 52.0)
-
-	console := func(text string) {
-		robot.Set("/Robot/Console", "string", "", time.Now().Format("15:04:05 ")+text+"\n")
-	}
-	arm, armSpeed, temp, x, y, heading, charge := 0.0, 0.0, 34.0, 2.0, 4.0, 0.0, 12.9
 	for round := 0; ; round++ {
-		gain := 0.6 + 0.25*float64(round%4)
-		for _, folder := range []string{"/Robot/Metadata/", "/Galaxia/Code/"} {
-			robot.Set(folder+"GitSHA", "string", "", fmt.Sprintf("%07x5d0c", 0xa41b20+round/2*4099))
-			robot.Set(folder+"GitDirty", "string", "", []string{"All changes committed", "Uncommitted changes"}[round%2])
-		}
-		robot.Set("/Tuning/Arm/kP", "double", "", gain)
-		console(fmt.Sprintf("Robot is disabled. Arm kP is %.2f", gain))
-		total := *rest + *auto + *teleop
-		mode := ""
-		start := time.Now()
-		for ticker := time.NewTicker(pass); ; <-ticker.C {
-			elapsed := time.Since(start)
-			if elapsed > total {
-				ticker.Stop()
-				break
-			}
-			now, word := "disabled", int64(0)
-			if elapsed > *rest+*auto {
-				now, word = "teleop", 1
-			} else if elapsed > *rest {
-				now, word = "auto", 3
-			}
-			if now != mode {
-				mode = now
-				robot.Set("/FMSInfo/FMSControlWord", "int", "", word|32)
-				console("Mode: " + mode)
-			}
-			seconds := elapsed.Seconds()
-			goal, drive := 0.0, 0.0
-			if word != 0 {
-				goal = []float64{20, 95, 60}[int(seconds/3)%3]
-				drive = 1.6 + math.Sin(seconds*0.9)
-			}
-			volts := math.Max(-12, math.Min(12, gain*(goal-arm)-0.035*armSpeed))
-			armSpeed += (volts*220 - armSpeed*6) * pass.Seconds()
-			arm += armSpeed * pass.Seconds()
-			current := math.Abs(volts)*3.2 + drive*22 + rand.Float64()*4
-			temp += (current*0.012 - (temp-30)*0.018) * pass.Seconds() * 6
-			charge -= current * 0.0000009
-			battery := charge - current*0.028 + rand.Float64()*0.04
-			heading += drive * 0.4 * pass.Seconds()
-			x += math.Cos(heading) * drive * pass.Seconds()
-			y += math.Sin(heading) * drive * pass.Seconds()
-
-			// It shoots every four seconds while it drives, in a way that every reader sees.
-			robot.Set("/Galaxia/Mark/shot", "boolean", "", mode == "teleop" && math.Mod(seconds, 4) < 0.3)
-			robot.Set("/Robot/Arm/Angle", "double", "deg", arm)
-			robot.Set("/Robot/Arm/Goal", "double", "deg", goal)
-			robot.Set("/Robot/Arm/Volts", "double", "V", volts)
-			robot.Set("/Robot/Arm/MotorTemp", "double", "C", temp)
-			robot.Set("/Robot/Arm/AtGoal", "boolean", "", math.Abs(goal-arm) < 2)
-			robot.Set("/Robot/Drive/Speed", "double", "m/s", drive)
-			robot.Set("/Robot/Drive/Pose", "struct:Pose2d", "", pose(x, y, heading))
-			robot.Set("/Robot/Drive/ModuleCurrents", "double[]", "A",
-				[]float64{current / 4, current / 5, current / 6, current / 4.5})
-			robot.Set(stats+"BatteryVoltage", "double", "V", battery)
-			robot.Set(stats+"BrownedOut", "boolean", "", battery < 6.75)
-			robot.Set(stats+"CANBus/Utilization", "double", "", 0.4+rand.Float64()*0.05)
-			robot.Set(stats+"EpochTimeMicros", "int", "us", time.Now().UnixMicro())
-			robot.Set("/Robot/LoopMs", "double", "ms", 6+rand.Float64()*5)
-			alerts := []any{}
-			if temp > 48 {
-				alerts = append(alerts, "The arm motor is getting hot")
-			}
-			robot.Set("/SmartDashboard/Alerts/warnings", "string[]", "", alerts)
-			robot.Set("/SmartDashboard/Alerts/errors", "string[]", "", []any{})
+		if err := robot.play(round); err != nil {
+			log.Fatalf("The robot's own file could not be written: %v", err)
 		}
 	}
 }

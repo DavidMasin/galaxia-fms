@@ -76,6 +76,7 @@ type noticeSources struct {
 	devicesHeard  map[string]bool
 	fieldAppHeard bool
 	ending        map[string]bool
+	films         filmNotices // See camera_light.go.
 }
 
 func newNoticeSources(feed *notices.Feed) *noticeSources {
@@ -109,7 +110,9 @@ func (web *Web) watchForNotices(ctx context.Context) {
 			if err == nil {
 				sources.computers(computers, now)
 			}
-			sources.robotStatus(web.arena.Robot.Status(), now)
+			robot := web.arena.Robot.Status()
+			sources.robotStatus(robot, now)
+			sources.films.look(sources, web.cameras.view(""), robot.Connected && robot.Enabled != nil && *robot.Enabled, now)
 			sources.devices(web.arena.Devices.Devices(), now)
 			var disk string
 			web.arena.Do(func() { disk = web.arena.DiskWarning })

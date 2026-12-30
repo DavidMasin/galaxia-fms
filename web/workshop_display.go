@@ -59,6 +59,7 @@ type workshopMessage struct {
 	Practice  *workshopPractice  `json:"practice"`
 	Match     string             `json:"match"` // What is on the field, at an event.
 	Devices   *workshopDevices   `json:"devices"`
+	Cameras   *workshopCameras   `json:"cameras"`
 	Computers *workshopComputers `json:"computers"`
 	Join      *workshopJoin      `json:"join"`
 }
@@ -313,7 +314,7 @@ func (web *Web) lookForWorkshop() *workshopMessage {
 		}
 		message.Practice = web.workshopPractice(message.Use)
 	})
-	message.Devices = web.workshopDevices()
+	message.Devices, message.Cameras = web.workshopDevices(), web.workshopCameras()
 	if message.Use != model.UseEvent {
 		message.Robot, message.Code = web.workshopRobot()
 	}

@@ -35,8 +35,10 @@ const (
 	markedLate = 3 * time.Second
 	// Counts that come one after another are one mark.
 	joinMarks = 3 * time.Second
-	// How many recordings the FMS is told of.
+	// How many recordings the FMS is told of, and how many of enables among them while there are others: a week of
+	// enables must not push the matches out.
 	reportRecordings = 200
+	reportEnables    = 100
 	maxFmsAnswer     = 8 << 20
 )
 
@@ -137,12 +139,16 @@ type FmsFollower struct {
 	patient  *http.Client // For the match logs, which the FMS first has to read from its disk.
 	events   *http.Client // For the events, which come for as long as somebody listens.
 	now      func() time.Time
+	// DoglogStates gives what the FMS is told of DogLog, by the recordings' ids; nil where there is no DogLog. It is
+	// called every few seconds and only reads memory.
+	DoglogStates func() (DoglogSummary, map[string]DoglogState)
 
 	mutex    sync.Mutex
 	match    *fmsMatch
 	game     *fmsGame
 	answered time.Time
 	problem  string
+	refused  int // The status of the FMS's answer, when it did answer, but not with the match.
 
 	// Only for the goroutine that asks.
 	clockAhead time.Duration // The FMS's clock, compared to this computer's.
@@ -190,6 +196,10 @@ func NewFmsFollower(address, token string, receiver *Receiver, recorder *Recorde
 		problem: "The FMS has not answered yet",
 	}
 	recorder.askValue = follower.askValue
+	recorder.logFiles.ask = follower.askLogFile
+	recorder.timeline.fms = follower
+	recorder.autos.askJournal = follower.askCodeJournal
+	recorder.opener.askLog = follower.askLog
 	return follower, nil
 }
 
@@ -241,6 +251,13 @@ func (follower *FmsFollower) matchRuns() bool {
 	return follower.match != nil && follower.match.running()
 }
 
+// ahead is how far the FMS's clock is ahead of this computer's.
+func (follower *FmsFollower) ahead() time.Duration {
+	follower.mutex.Lock()
+	defer follower.mutex.Unlock()
+	return follower.clockAhead
+}
+
 func (match *fmsMatch) running() bool {
 	return match.State == "countdown" || match.State == "in_match"
 }
@@ -268,6 +285,7 @@ func alliancesOf(match *fmsMatch, game *fmsGame) []RecordedAlliance {
 func (follower *FmsFollower) Run(ctx context.Context) {
 	go follower.collectRobotLogs(ctx)
 	go follower.collectRobotValues(ctx)
+	go follower.collectAutos(ctx)
 	for {
 		started := time.Now()
 		wait := askFmsEvery
@@ -297,7 +315,7 @@ func (follower *FmsFollower) lost(err error) bool {
 		if follower.problem != problem {
 			log.Printf("Not following the FMS: %s", problem)
 		}
-		follower.match, follower.problem = nil, problem
+		follower.match, follower.problem, follower.refused = nil, problem, refusedWith(err)
 	}
 	follower.mutex.Unlock()
 	return gone
@@ -358,6 +376,15 @@ type fmsRefusal struct {
 }
 
 func (refusal fmsRefusal) Error() string { return refusal.text }
+
+// refusedWith is the status of an answer that was not what was asked for, or 0 when there was no answer.
+func refusedWith(err error) int {
+	var refusal fmsRefusal
+	if errors.As(err, &refusal) {
+		return refusal.status
+	}
+	return 0
+}
 
 func (follower *FmsFollower) request(ctx context.Context, method, path string, body, answer any) error {
 	return follower.requestWith(ctx, follower.client, method, path, body, answer)
@@ -452,25 +479,6 @@ func (follower *FmsFollower) passEvents(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
-}
-
-func (follower *FmsFollower) askClock(ctx context.Context) error {
-	var clock struct {
-		Us int64 `json:"us"`
-	}
-	sent := follower.now()
-	if err := follower.request(ctx, http.MethodGet, "/api/v1/time", nil, &clock); err != nil {
-		return err
-	}
-	trip := follower.now().Sub(sent)
-	follower.mutex.Lock()
-	follower.clockAhead = time.UnixMicro(clock.Us).Sub(sent.Add(trip / 2))
-	ahead := follower.clockAhead.Seconds()
-	follower.mutex.Unlock()
-	follower.recorder.mutex.Lock()
-	follower.recorder.clockAhead = &ahead
-	follower.recorder.mutex.Unlock()
-	return nil
 }
 
 // record starts and ends the recording of a match by the state that the FMS is in, and not by the events, so that it
@@ -605,7 +613,7 @@ func (follower *FmsFollower) mark(event fmsEvent, game *fmsGame) {
 		at = at.Add(-markedLate)
 	}
 	mark := Mark{At: math.Round(at.Sub(session.Started).Seconds()*100) / 100}
-	if mark.At < -recordBefore.Seconds() {
+	if mark.At < 0 {
 		return
 	}
 	var data struct {
@@ -724,7 +732,7 @@ func (recorder *Recorder) setResult(data []byte) {
 				recording.Alliances[i].Score = score
 			}
 		}
-		recorder.save(recording)
+		recorder.saveChange(recording)
 		return
 	}
 }
@@ -747,6 +755,9 @@ type cameraReport struct {
 	FreeBytes  uint64            `json:"freeBytes"`
 	ClockAhead float64           `json:"clockAhead"` // Seconds that the FMS's clock is ahead of this one.
 	Recordings []recordingReport `json:"recordings"`
+	Doglog     *DoglogSummary    `json:"doglog,omitempty"`
+	// Light is what the recording light says here. An FMS from before it does not read it.
+	Light Light `json:"light"`
 }
 
 type recordingReport struct {
@@ -764,15 +775,16 @@ type recordingReport struct {
 	// RobotData: so are the values that the robot told of itself.
 	RobotData bool `json:"robotData"`
 	// Run is the practice run that it is of. Who drove is not told: whoever may look at the cameras would see it.
-	Run    int      `json:"run,omitempty"`
-	Kept   bool     `json:"kept"`
-	Robots []string `json:"robots,omitempty"` // The FMS's own recordings of the robot that fall into it.
+	Run    int          `json:"run,omitempty"`
+	Kept   bool         `json:"kept"`
+	Robots []string     `json:"robots,omitempty"` // The FMS's own recordings of the robot that fall into it.
+	Doglog *DoglogState `json:"doglog,omitempty"`
 }
 
 func (follower *FmsFollower) report(ctx context.Context) error {
 	computer, _ := os.Hostname()
 	report := cameraReport{Computer: computer, Recorder: follower.records, Recordings: []recordingReport{},
-		ClockAhead: math.Round(follower.clockAhead.Seconds()*10) / 10}
+		ClockAhead: math.Round(follower.clockAhead.Seconds()*10) / 10, Light: follower.receiver.Watch.Light()}
 	// As the receiver's own status has them, so that what is new there is told too.
 	cameras, err := json.Marshal(follower.receiver.status().Cameras)
 	if err != nil {
@@ -782,7 +794,7 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 	list := follower.recorder.List()
 	report.Recording, report.Problem = list.Recording, list.Problem
 	report.UsedBytes, report.FreeBytes = list.UsedBytes, list.FreeBytes
-	for _, recording := range list.Recordings[:min(len(list.Recordings), reportRecordings)] {
+	for _, recording := range worthReporting(list.Recordings) {
 		entry := recordingReport{
 			Id: recording.Id, Kind: recording.Kind, Match: recording.Match, MatchId: recording.MatchId,
 			Started: recording.Started.Add(follower.clockAhead), Seconds: recording.Seconds,
@@ -804,5 +816,30 @@ func (follower *FmsFollower) report(ctx context.Context) error {
 		}
 		report.Recordings = append(report.Recordings, entry)
 	}
+	follower.addDoglog(&report)
 	return follower.request(ctx, http.MethodPost, "/api/v1/cameras", report, nil)
+}
+
+// worthReporting picks those that the FMS is told of, the newest first.
+func worthReporting(recordings []Recording) []Recording {
+	others := 0
+	for _, recording := range recordings {
+		if recording.Kind != KindEnable {
+			others++
+		}
+	}
+	enables := max(reportEnables, reportRecordings-others)
+	var picked []Recording
+	for _, recording := range recordings {
+		if recording.Kind == KindEnable {
+			if enables--; enables < 0 {
+				continue
+			}
+		}
+		if len(picked) == reportRecordings {
+			break
+		}
+		picked = append(picked, recording)
+	}
+	return picked
 }

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>All cameras</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  :root { --mark: #4fb9d8; --names: 180px; }
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); overflow: hidden; }
+  p, h1 { margin: 0; }
+  button, select, input { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 5px 11px; }
+  button { cursor: pointer; font-weight: 500; white-space: nowrap; } button:hover { border-color: var(--muted); }
+  button:disabled { background: none; border-color: var(--line); color: var(--faint); cursor: default; }
+  button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; min-width: 78px; }
+  button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
+  :focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+  #controls { position: relative; } #more-button { display: none; }
+  header, #controls { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 7px 12px; }
+  header { background: var(--bg-2); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .space { flex: 1; }
+  .live-dot::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--red); margin-right: 8px; }
+  #message { flex: none; padding: 7px 12px; background: var(--panel); color: var(--amber); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+  #wall { flex: 1 0 45vh; position: relative; overflow: hidden auto; margin: 8px 12px 0; }
+  #empty { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; color: var(--muted); padding: 20px; }
+  .tile { position: absolute; background: var(--ink); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; cursor: pointer; }
+  .tile.large { border-color: var(--brand); }
+  .tile video, .tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .cover { position: absolute; backdrop-filter: blur(18px); background: rgba(80, 100, 110, .35); }
+  .tile .none { position: absolute; inset: 0; display: grid; place-content: center; padding: 14px; text-align: center; color: var(--muted); font-size: 14px; background: var(--ink); overflow: hidden; }
+  .tile .name { position: absolute; left: 0; bottom: 0; max-width: 100%; padding: 2px 9px; background: rgba(11, 16, 19, .78); color: #fff; border-radius: 0 7px 0 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tile .name i { font-style: normal; color: #a3b4bc; margin-right: 7px; }
+  .tile .late { position: absolute; right: 6px; top: 6px; padding: 2px 9px; background: var(--amber); color: var(--ink); border-radius: 6px; font-size: 13px; font-weight: 600; }
+  #time { min-width: 132px; font-variant-numeric: tabular-nums; }
+  #moment { color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+  #shift-label { display: flex; align-items: center; gap: 8px; color: var(--muted); } #shift { width: 200px; padding: 0; } #shift-text { width: 76px; font-variant-numeric: tabular-nums; }
+  #more { display: contents; }
+  #strip { flex: 0 1 auto; min-height: 0; display: flex; position: relative; margin: 0 12px 6px; } /* It gives way before the pictures do. */
+  #rows { flex: 1; position: relative; background: var(--panel); border-radius: 8px; padding: 4px 0; max-height: 32vh; overflow: hidden auto; user-select: none; }
+  .row { flex: none; display: flex; align-items: center; }
+  .row > div { flex: none; width: var(--names); padding: 0 8px; font-size: 13px; line-height: 1.25; display: flex; align-items: baseline; gap: 6px; }
+  .row > div span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); direction: rtl; text-align: left; }
+  .row > div b { font-variant-numeric: tabular-nums; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row > div button { border: 0; background: none; padding: 0 2px; color: var(--muted); line-height: 1; } .row > div button:hover { color: var(--text); }
+  .row > svg { flex: 1; display: block; overflow: hidden; }
+  svg text { fill: var(--muted); font-size: 11px; } svg .in { fill: var(--text); font-size: 12px; font-weight: 600; }
+  svg path.line { fill: none; stroke: var(--mark); stroke-width: 2; stroke-linejoin: round; }
+  #plot { position: absolute; left: var(--names); right: 0; top: 0; min-height: 100%; cursor: crosshair; touch-action: none; }
+  #cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #fff; box-shadow: 0 0 0 1px rgba(11, 16, 19, .6); pointer-events: none; }
+  #plot button { position: absolute; top: 5px; width: 12px; height: 22px; margin-left: -6px; padding: 0; border: 0; background: none; }
+  #plot button::before { content: ""; display: block; width: 8px; height: 8px; margin: 7px auto; background: var(--amber); transform: rotate(45deg); border: 1px solid var(--ink); box-sizing: content-box; margin-left: 1px; }
+  #plot button.error::before { background: var(--red); } #plot button.phase::before { background: #c3cbdb; }
+  footer { flex: none; padding: 0 12px 7px; color: var(--faint); font-size: 13px; }
+  kbd { font: inherit; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; }
+  .bare > :not(#wall, #full-end, #message, script) { display: none !important; } .bare #wall { margin: 0; }
+  #full-end { position: fixed; right: 10px; top: 10px; opacity: .25; z-index: 1; } #full-end:hover, #full-end:focus-visible { opacity: 1; }
+  .framed viewer-bar, .framed #to-live, .framed #to-recordings, .framed studio-button, .barred #to-live { display: none; }
+  /* The evening's strip is under the title over the whole width, and in a low window beside it. */
+  galaxia-evening { order: 1; flex: 0 0 calc(100% + 24px); margin: 0 -12px -8px; }
+  @media (max-width: 800px) { :root { --names: 104px; } footer { display: none; } #rows { max-height: 24vh; } }
+  @media (max-height: 799px) {
+    footer, .space { display: none; }
+    #title { flex: 1 1 180px; } #moment { flex: 1 1 60px; }
+    #more-button { display: block; }
+    #more { position: absolute; right: 12px; bottom: 100%; z-index: 4; display: none; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: min(620px, 100% - 24px); padding: 10px; background: var(--panel); border: 1px solid var(--line-2); border-radius: var(--radius); box-shadow: var(--shadow); }
+    .more #more { display: flex; }
+    .live #more { display: contents; } .live #more-button { display: none; }
+  }
+  @media (max-height: 639px) {
+    .axis { display: none; }
+    header, #controls { padding: 4px 12px; }
+    #wall { flex-basis: 50vh; margin-top: 4px; } #rows { max-height: none; }
+    galaxia-evening { order: 0; flex: 3 1 400px; max-width: 690px; margin: 0; }
+  }
+</style>
+</head>
+<body>
+<viewer-bar page="grid"></viewer-bar>
+<header id="head">
+  <h1 id="title">All cameras</h1>
+  <rec-light></rec-light>
+  <span class="space"></span>
+  <select id="layout" aria-label="How the cameras are shown">
+    <option value="all">All cameras</option><option value="big">One large</option><option value="one">Only one</option>
+    <option value="2">2 in a row</option><option value="3">3 in a row</option><option value="4">4 in a row</option>
+  </select>
+  <button id="full" title="Nothing but the pictures in this window (F)">Pictures only</button>
+  <button id="to-recordings" hidden title="From the cameras now to the newest recording (V)">Newest recording</button>
+  <button id="to-live" title="What the cameras see now (V)">Live</button>
+</header>
+<p id="message" role="status" hidden></p>
+<div id="wall"><p id="empty" hidden></p></div>
+<button id="full-end" hidden title="Everything again (F or Esc)">Show the controls</button>
+<div id="controls">
+  <button id="play" class="main" title="Play or pause (K)">Play</button>
+  <button id="earlier" title="10 seconds back (J)">−10 s</button>
+  <button id="picture-back" title="One picture back (,)" aria-label="One picture back">◂</button>
+  <button id="picture-on" title="One picture forward (.)" aria-label="One picture forward">▸</button>
+  <button id="later" title="10 seconds forward (L)">+10 s</button>
+  <select id="speed" aria-label="Speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+  <span id="time"></span>
+  <button id="moment-back" title="The mark before (Shift M)">◂ Mark</button>
+  <button id="moment-on" title="The next mark (M)">Mark ▸</button>
+  <button id="back30" title="See the last seconds again (B)" hidden>Back 30 seconds</button>
+  <button id="now" title="What the cameras see now (V)" hidden>Back to live</button>
+  <span id="moment"></span>
+  <label id="shift-label" hidden>Log against the film <input id="shift" type="range" min="-10" max="10" step="0.01"><output id="shift-text"></output></label>
+  <span class="space"></span>
+  <button id="share" hidden title="Save a part of it as a film for others">Save a clip</button>
+  <div id="more">
+    <input id="add" list="names" placeholder="Show another value" aria-label="Show another value" autocomplete="off" hidden>
+    <datalist id="names"></datalist>
+    <span id="in-studio"><studio-button></studio-button> <studio-follow></studio-follow></span>
+    <mark-button hidden></mark-button>
+    <button id="copy" title="An address that opens this moment again, on this computer (C)">Copy this moment</button>
+  </div>
+  <button id="more-button" aria-expanded="false" aria-controls="more">More</button>
+</div>
+<div id="strip"></div>
+<footer id="keys"></footer>
+<script src="/static/viewer_bar.js" defer></script>
+<script src="/recordings/grid.js" type="module"></script>
+</body>
+</html>

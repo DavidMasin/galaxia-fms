@@ -124,6 +124,16 @@ func ComputeLayout(monitor Monitor, options LayoutOptions) Layout {
 	return layout
 }
 
+// Middle is what the strip, the stops and the Driver Station leave of the screen: the dashboard's place, with that of a
+// code editor beside it.
+func (layout Layout) Middle() Rect {
+	middle := layout.Dashboard
+	if layout.EditorMonitor == "" && layout.Editor.Width > 0 {
+		middle.X, middle.Width = layout.Editor.X, layout.Dashboard.Right()-layout.Editor.X
+	}
+	return middle
+}
+
 // editorMonitor is the screen for the code editor: the main one, or another, but not the one arranged.
 func editorMonitor(monitors []Monitor, arranged string) *Monitor {
 	var other *Monitor

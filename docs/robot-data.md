@@ -95,10 +95,14 @@ the bad moments have in common. That is a hint of where to look and no proof. It
 
 CAN errors, loop overruns and missing joysticks are also read from what the program prints, if it publishes its `Console`.
 
+**DogLog** of 2027 publishes none of these by itself: it writes most of them into the robot's own file only. Log the ones you
+want in the check, such as `DogLog.log("SystemStats/BatteryVoltage", volts)`. A SystemCore's voltage is read without that.
+The check also says when a program publishes no values of its own at all.
+
 ## Recordings
 
 A recording starts when the robot is enabled and ends three seconds after it is disabled, so autonomous and driving after
-each other are one. A touch shorter than a second is not kept. **Keep recording when disabled** goes on until you end it.
+each other are one. A short touch is kept too. **Keep recording when disabled** goes on until you end it.
 **Mark this moment** keeps the moment of the press; what you type comes after.
 
 On the page of a recording:
@@ -120,10 +124,35 @@ The recordings are in the folder `robot` beside the field's database. They take 
 go first. Both can be changed in **Settings**. They are not part of the field's [backup](backup.md): download the ones you
 want to keep elsewhere.
 
+With the field's cameras, a recording also leads to its film (on the computer that has the film, and only there) and, once
+DogLog is set up, to its run in DogLog Studio. Studio asks for a sign-in and shows the run to your DogLog team.
+
+## The robot's own logs
+
+DogLog, and WPILib's DataLogManager, write a log on the robot itself with everything the program logged, also what it does not
+publish. Galaxia can fetch the part of each recording from it. This is off until you turn it on: **Settings → The robot's own
+logs → Fetch the robot's own log of each recording → Save this and look at the robot**. It then says what it found. The page of a
+recording gets **Download the robot's own log**.
+
+- **It only reads**, over SFTP, and only when the robot said itself that it has been disabled for five seconds. It breaks off when
+  the robot is enabled, and goes on later where it stopped. In a qualification or playoff match it does nothing.
+- **It goes slowly**, at most half a megabyte a second and 300 MB at a time, one file after the other. A log that was not to be had
+  within three days is given up.
+- **The login.** Without one of yours it tries those that every robot comes with: `systemcore` with the password `systemcore`, and
+  `lvuser` without a password on a roboRIO. If you changed it, enter yours. It is sent only after somebody pressed
+  **Save this and look at the robot** while the robot was there. The password is kept on the FMS's computer in the user's
+  private Galaxia folder, and is in no page, log or backup.
+- **Another computer at the robot's address** gets no login: Galaxia remembers the robot's key from the first time. After you
+  put a new image on the robot, press **Save this and look at the robot** once.
+- Only files that end in `.wpilog` are read, not `.wpilogxz`. Logs written by AdvantageKit were not tried.
+- Leave **Upload logs automatically** of DogLog Studio off when the recordings go to DogLog from here, or the same data is there
+  twice.
+
 ## Good to know
 
-- Values that a program does not publish cannot be shown. **DogLog** stops publishing while the robot is connected to a field
-  unless its options have `withNtPublish(true)`. **AdvantageKit** needs an `NT4Publisher`.
+- Values that a program does not publish cannot be shown. **DogLog** publishes them under `/Telemetry/`, also with a field
+  attached; [Logging with DogLog](programming.md#logging-with-doglog) has the lines. Up to 2026 it used `/Robot/`, and stopped with a
+  field unless its options had `withNtPublish(true)`. **AdvantageKit** needs an `NT4Publisher`.
 - In a qualification or playoff match the robots are left alone, so nothing is read or recorded. Practice and test matches
   are recorded.
 - One robot is read at a time.
@@ -135,20 +164,22 @@ want to keep elsewhere.
 | | Needs the permission |
 |---|---|
 | See the page, write notes, marks, pins and limits | Reach the robot |
-| Choose the robot, switch recording off, delete recordings | Put code on the robot |
+| Choose the robot, switch recording off, delete recordings, fetch the robot's own logs | Put code on the robot |
 
 A team's account sees only its own team's robot and recordings. The activity log says who changed what.
 
 ## For programs
 
 `/api/v1/robot` and the routes under it ([openapi.yaml](openapi.yaml)) give everything the page shows. The events
-`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved` go to
-[webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as proof
-that a robot cannot move, and never let one move a part of the field.
+`robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved`
+go to [webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as
+proof that a robot cannot move, and never let one move a part of the field.
 
 ## Try it without a robot
 
     go run ./tools/pretend-robot
 
 Then enter `localhost` as the address in **Settings**. It is a program that is enabled for 20 seconds, disabled for 8, and so
-on, with an arm that is tuned a little better each time.
+on, with an arm that is tuned a little better each time. It speaks as a program with DogLog 2027 does. `-fms` attaches a
+field, `-logs FOLDER` also writes the file that the robot itself would keep, and `-year 2026` makes it speak as older
+programs did.

@@ -230,3 +230,24 @@ func TestARecordingWhoseNotesWereLostIsKept(t *testing.T) {
 	list, _ = again.Recordings(Query{Limit: 50})
 	require.Len(t, list, 1)
 }
+
+// The cameras film a touch of the button too, and the log belongs beside that film.
+func TestAShortTouchIsKept(t *testing.T) {
+	t.Parallel()
+	robot := newPretend(t)
+	robot.enable("")
+	recorder, _ := startRecorder(t, t.TempDir(), robot)
+	eventually(t, func() bool { return recorder.Status().Enabled != nil }, "connected")
+	robot.enable(ModeTeleop)
+	eventually(t, func() bool { return recorder.Status().Recording != nil }, "a recording starts")
+	time.Sleep(200 * time.Millisecond)
+	robot.enable("")
+	eventually(t, func() bool {
+		list, _ := recorder.Recordings(Query{Limit: 50})
+		return len(list) == 1 && !list[0].GoingOn
+	}, "it ends")
+	time.Sleep(200 * time.Millisecond) // It would be deleted now.
+	list, _ := recorder.Recordings(Query{Limit: 50})
+	require.Len(t, list, 1)
+	assert.Less(t, list[0].Seconds, 1.0)
+}

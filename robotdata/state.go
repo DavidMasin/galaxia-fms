@@ -121,6 +121,8 @@ type Code struct {
 	Branch  string `json:"branch"`
 	Changed bool   `json:"changed"` // It was built with changes that were not committed.
 	Built   string `json:"built"`
+	// The program said whether there were such changes. Without it, no Changed does not mean that there were none.
+	ChangedTold bool `json:"changedTold,omitempty"`
 }
 
 // take keeps a value if its name is that of a version file.
@@ -138,7 +140,9 @@ func (code *Code) take(name string, value any) bool {
 		code.Built = short(text, 60)
 	case "gitdirty", "dirty":
 		lower := strings.ToLower(text)
-		code.Changed = lower == "1" || lower == "true" || strings.Contains(lower, "uncommit")
+		// AdvantageKit's template writes "Uncomitted changes", and gversion -1 when it does not know.
+		code.Changed = lower == "1" || lower == "true" || strings.Contains(lower, "uncom")
+		code.ChangedTold = code.Changed || lower == "0" || lower == "false" || strings.Contains(lower, "all changes committed")
 	default:
 		return false
 	}

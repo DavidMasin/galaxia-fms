@@ -86,7 +86,7 @@ var (
 	setupPage   = "http://localhost:" + strconv.Itoa(camera.AgentPort)
 	camerasPage = "http://localhost:" + strconv.Itoa(camera.DefaultPort)
 	// Longer than Windows leaves its question about the firewall open.
-	client = &http.Client{Timeout: 3 * time.Minute, Transport: &http.Transport{}}
+	client = &http.Client{Timeout: 3 * time.Minute, Transport: &http.Transport{DisableKeepAlives: true}}
 )
 
 func (job *Job) say(step string) {

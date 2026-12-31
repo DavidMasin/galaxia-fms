@@ -42,7 +42,9 @@ const run = (file, ...args) => {
 };
 const powershell = (script) => run("powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", script);
 const answers = (address) => fetch(address, { signal: AbortSignal.timeout(3000) }).then((response) => response.ok, () => false);
-const state = async () => (await fetch(setupPage + "/state.json", { signal: AbortSignal.timeout(5000) })).json();
+// Twice, since fetch keeps its connection to a program that was replaced in the meantime.
+const readState = async () => (await fetch(setupPage + "/state.json", { signal: AbortSignal.timeout(5000) })).json();
+const state = () => readState().catch(readState);
 const settings = () => JSON.parse(fs.readFileSync(path.join(kept, "settings.json"), "utf8"));
 const startsWithWindows = () => powershell("(Get-ItemProperty 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run').'Galaxia cameras'").text.trim();
 const commandLines = () => powershell("Get-CimInstance Win32_Process -Filter \"Name='galaxia-camera.exe'\" | ForEach-Object { $_.CommandLine }").text;

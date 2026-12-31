@@ -33,6 +33,7 @@ var apps = []app{
 	{"cmd/galaxia-ds", "ds.ico", "galaxia-ds.exe", "Galaxia Driver Station"},
 	{"cmd/galaxia-setup", "fms.ico", "galaxia-setup.exe", "Galaxia Setup"},
 	{"cmd/galaxia-camera", "camera.ico", "galaxia-camera.exe", "Galaxia Camera"},
+	{"cmd/galaxia-cameras-setup", "camera.ico", "galaxia-cameras-setup.exe", "Galaxia Cameras Setup"},
 	{"cmd/galaxia-stream", "stream.ico", "galaxia-stream.exe", "Galaxia Live Stream"},
 }
 

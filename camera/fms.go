@@ -419,7 +419,7 @@ func (follower *FmsFollower) requestWith(ctx context.Context, client *http.Clien
 	switch {
 	case response.StatusCode == http.StatusUnauthorized && follower.token == "":
 		return fmsRefusal{response.StatusCode,
-			"The FMS wants a login. Make an API token in it (Setup, Accounts) and give it with -fms-token"}
+			"The FMS wants a login. Make an API token in it (Setup, Accounts), run galaxia-cameras-setup.exe again and give it there"}
 	case response.StatusCode == http.StatusUnauthorized || response.StatusCode == http.StatusForbidden:
 		return fmsRefusal{response.StatusCode, "The FMS does not let this computer in: check its API token"}
 	case path == "/api/v1/cameras" &&

@@ -1,0 +1,71 @@
+name: Setup program of the cameras
+
+# Builds galaxia-cameras-setup.exe around the camera programs of the last release that has them and around those of this
+# change, and installs one over the other on a real Windows. See tools/installer/test_cameras.mjs.
+on:
+  pull_request:
+    paths: [cmd/galaxia-cameras-setup/**, cmd/galaxia-camera/run.go, cmd/galaxia-camera/windows_windows.go, camera/settings.go,
+      camera/agent_page.go, desktop/**, field-devices/camera/*, tools/installer/test_cameras.mjs, .github/workflows/cameras-setup.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cameras-setup-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Install Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - name: Build both
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.5.0 -p galaxia-cameras.v1.5.0.zip -p SHA256SUMS.txt
+          sha256sum --ignore-missing -c SHA256SUMS.txt
+          field-devices/camera/build_setup.sh galaxia-cameras.v1.5.0.zip 1.5.0 setups/v1.5.0/galaxia-cameras-setup.exe
+          field-devices/camera/build.sh cameras
+          (cd cameras && zip -qr -X ../cameras.zip galaxia-cameras)
+          field-devices/camera/build_setup.sh cameras.zip 99.0.0 setups/this/galaxia-cameras-setup.exe
+          sha256sum setups/*/*.exe
+      - name: Hand them on
+        uses: actions/upload-artifact@v7
+        with:
+          name: cameras-setups
+          path: setups
+          retention-days: 7
+
+  install:
+    name: Install on Windows
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+      - name: Get the setup programs
+        uses: actions/download-artifact@v7
+        with:
+          name: cameras-setups
+          path: setups
+      - name: Install, update, change the computer
+        shell: bash
+        run: |
+          npm install --no-save --no-package-lock --prefix tools/installer playwright-core@1.56
+          PICTURES=pictures node tools/installer/test_cameras.mjs setups/v1.5.0/galaxia-cameras-setup.exe setups/this/galaxia-cameras-setup.exe
+      - name: Keep the pictures of the window
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cameras-setup-pictures
+          path: pictures
+          retention-days: 7

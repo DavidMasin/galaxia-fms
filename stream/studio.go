@@ -799,8 +799,8 @@ func (studio *Studio) checks() []check {
 		noFms = "The FMS wants a sign-in, and the camera program does not pass its events on. Update the camera program, " +
 			"or no scene and no chapter follows the match."
 	default:
-		noFms = "The FMS wants a sign-in. Make an API token in it (Setup, Users) and give it to the camera program " +
-			"with -fms-token."
+		noFms = "The FMS wants a sign-in. Make an API token in it (Setup, Users) and give it to the camera " +
+			"program: run galaxia-cameras-setup.exe again."
 	}
 	add(fmsThere, "note", "The FMS answers at "+fms+".", noFms, "")
 	if wantsSignIn && studio.config.Fms.Show == MatchFms {

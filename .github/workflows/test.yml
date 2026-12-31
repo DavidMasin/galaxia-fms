@@ -95,7 +95,10 @@ jobs:
           go vet -composites=false -hostport=false -structtag=false $packages
           # Says what of the windows, keys and clicks this machine's desktop could try.
           go test -count=1 -v -run "Dock|SpaceBar|FirstClick|RecordingsWindow" ./dsctl ./cmd/galaxia-ds
-          go test $packages
+          # These two put windows at the edges of the same desktop, so not at the same time.
+          desktop="./cmd/galaxia-ds ./dsctl"
+          go test $(printf '%s\n' $packages | grep -vxF -e ./cmd/galaxia-ds -e ./dsctl)
+          go test -p 1 $desktop
       - name: Start the camera program, end it by force, put a newer one on
         shell: pwsh
         run: |

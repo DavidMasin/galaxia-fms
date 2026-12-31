@@ -1,6 +1,7 @@
 # Installing and updating on Windows
 
-Two setup programs come with each release. Each installs what one computer needs.
+Two setup programs come with each release. Each installs what one computer needs. A third one,
+`galaxia-cameras-setup.exe`, is for the [field cameras](#the-cameras) and runs on both.
 
 | Setup program | For | Installs | Programs go to | Settings and data go to |
 |---|---|---|---|---|
@@ -10,8 +11,8 @@ Two setup programs come with each release. Each installs what one computer needs
 Neither folder is shared on the network. Do not run Galaxia from a shared folder: another computer could change the
 program, and on the field computer it runs as administrator.
 
-The camera, livestream and robot follow programs have their own installation (see [cameras.md](cameras.md) and
-[live-stream.md](live-stream.md)). The setup programs leave them alone.
+These two leave the camera, livestream and robot follow programs alone (see [cameras.md](cameras.md) and
+[live-stream.md](live-stream.md)).
 
 ## Installing
 
@@ -45,6 +46,28 @@ version, run the installed `galaxia-fms.exe -forget-accounts` first.
 - **Driver station computer:** Galaxia Driver Station starts when you sign in.
 
 To change this later, run the same setup program again.
+
+## The cameras
+
+`galaxia-cameras-setup.exe` puts the camera and livestream programs on a Windows computer. It holds the same programs as
+`galaxia-cameras.<version>.zip`, which is still there for the Raspberry Pi and for doing it by hand.
+
+1. Close the window of an older camera program. The older `galaxia-cameras` folder stays as it is, for the way back.
+2. **Driver station computer first:** run it, look that **Driver station computer** is chosen, and press **Install**. If
+   people sign in to your FMS, put in an API token of the role Team first (in the FMS: Setup, Accounts). Windows then asks for
+   permission to let the cameras in: press **Yes**.
+3. **Field computer:** run it, look that **Field computer** is chosen, and press **Install**. It shows a code. Compare
+   it on the cameras page of the driver station computer and press **Let it in**.
+
+It knows the two computers by their addresses, 10.0.100.20 and 10.0.100.5. It asks for no administrator except for that
+permission, and changes nothing else of Galaxia.
+
+- **A newer version:** run the newer setup program on each computer. Settings, recordings and the token stay. The
+  Update button does not update the cameras.
+- **Where things are:** what it unpacked is in `%LOCALAPPDATA%\Programs\Galaxia cameras` (`check.bat`, the guides, the Raspberry
+  Pi's files). What runs, and its settings, is in `%LOCALAPPDATA%\Galaxia cameras`.
+- **Removing:** on the camera setup page (Start menu, **Galaxia Camera Setup**) turn off starting with Windows and
+  stop the program, then delete those two folders and the shortcuts. Recordings are in `Documents\field-cameras`.
 
 ## Updating
 

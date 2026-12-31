@@ -3102,6 +3102,42 @@ a filter that opens https, a wrong clock, and where the school's network is (tra
 steps no longer name the C54 alone. See docs/field-modes.md, "The guide". Tests: fieldctl/internet_test.go. Run on
 the pretend field only: the C80 is still in access point mode, so nothing of this has met the real school network.
 
+## 2026-12-22: Mock SystemCore: a Robot Signal Light
+
+David asked for RSL support. Read as: the mock SystemCore gets the RSL port a Pi lacks. A new service,
+`galaxia-sc-rsl`, drives a light from GPIO 16 (free beside the CAN HAT and in the image's own config.txt) through a
+MOSFET or relay board: solid while disabled, blinking while enabled, off without the `robot_heartbeat` module. The
+state is `/dev/mrccan/enabledro`, which the real image's `iodaemon` also reads (checked in 2027.0.0-beta17). The
+blink rate, 250 ms on and off, is our choice; no source gives the SystemCore's. `sudo galaxia-sc rsl-test` checks the
+wiring. Tests: cmd/galaxia-sc-agent/rsl_test.go. Not yet tried on a real Pi.
+
+## 2026-12-17: Mock SystemCore: the HAT's interrupt pins were swapped, and the CANivore needs CTRE's package
+
+Read live on David's Pi. Two causes of "no devices in Tuner X", both now fixed on his card:
+
+- The installer wrote `mcp2515-can0 ... interrupt=25` and `mcp2515-can1 ... interrupt=23`. On his Waveshare 2-CH
+  CAN HAT it is the other way round (can0, chip select 0: GPIO 23; can1: GPIO 25). With the pins swapped GPIO 25's
+  interrupt fired about 66,000 times a second into the wrong controller's handler and neither bus moved frames.
+  After swapping them and restarting, `can_s0` received 262,000 frames in 90 s with no errors and the check read
+  12.08 V from the PDH. The installer now writes 23 and 25, and puts right the lines an earlier kit wrote
+  (it only touches a block with its own comment; the old file is kept as `config.txt.before-irq-swap`).
+- The image has no CANivore driver: CTRE's `canivore-usb` package has to be installed on the card, and exists only
+  for some OS builds. David installed it and the CANivore came up as `can2`. README: "The CANivore's driver".
+
+## 2026-12-19: galaxia-sc-setup does the whole card: download, CANivore driver, writing the SD card
+
+David asked for one tool to give other teams for a Pi 5 mock SystemCore. Started with nothing but the team number,
+`galaxia-sc-setup.exe` now downloads SystemCore OS 2027.0.0-beta17 (Limelight's `limelightsystemcorebetacm5` zip,
+cached in `%LOCALAPPDATA%\Galaxia\sc-setup`) and CTRE's `canivore-usb_1.18_systemcoreos_alphabeta_17.ipk`, puts
+the kit and the driver on the image's boot partition, lists the removable disks, writes the chosen one (partition
+table last, then read back) and deletes the prepared image. On Windows it relaunches itself as administrator. The
+first start installs the driver only when `uname -r` equals the kernel the module was built for (both
+6.12.112-v8-16k, checked in the image's `/usr/lib/modules` and the module's vermagic); `setup.log` says what it did.
+Includes the HAT interrupt-pin fix (PR 134). `-image`, `-card`, `-no-flash`/`-out`, `-disk`, `-no-canivore` and
+`-canivore` cover the other ways. Checked here: the whole run on Linux against the real beta17 zip, written to a
+file standing for the card, and its boot partition read back (cmdline.txt, setup.txt with CANIVORE_KERNEL,
+canivore.tgz). Not yet run on Windows with a real card: the disk listing, diskpart clean and the raw write.
+
 ## 2026-12-24: Network map: the school's computers behind the internet ports are left out
 
 With the school's cable in port 23 the map filled with about 87 of the school's computers. Whatever the switch hears
@@ -5007,3 +5043,21 @@ once, by hand. Nobody may make a new repository `DavidMasin/galaxia-fms`: that e
 ## 2026-12-31: Release 1.5.2
 
 1.5.1 with the repaired Update button and nothing else, so that the computers installed on Friday can be updated by the button later.
+
+## 2026-12-29: galaxia-sc-setup writes SystemCore OS 2027.1.1
+
+CTRE has a CANivore driver for OS 2027.1 now (kernel 6.12.121, the same as in the 2027.1.1 image), so the program
+offers 2027.1.1 first and keeps 2027.0.0-beta17. Reading the 2027.1.1 image showed two changes that would have broken
+the CAN HAT: `robot.service` moved to /usr/lib and now asks for `limelight_canbusprocess` itself, which fails on a Pi's
+virtual buses and takes the HAT's down every 5 seconds, and there is a new `limelight_canbusconfig`. The installer now
+gives all three CAN services a condition that is not met while the kit is there. The rest that the kit relies on is as
+it was: boot partition, `/dev/mrccan`, `/sys/battery` in MrcCommDaemon. Tried by preparing the real image; not on a Pi.
+
+## 2027-01-01: Release 1.6.0
+
+1.5.2 with the open pull requests: the Robot Signal Light, the SD cards of the mock SystemCore (OS 2027.1.1, written by
+`galaxia-sc-setup.exe` itself), the CAN HAT's interrupt pins, and a test that no longer depends on timing. The programs of the
+field, the driver station and the cameras are those of 1.5.2 with another version number.
+
+**Decided:** 1.6.0 and not 1.5.3, as the setup program does new things. The notes say that nobody needs it for the field.
+**Not tried:** a real Pi with a real light, OS 2027.1.1 on a real Pi, writing a card on Windows.

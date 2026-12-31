@@ -198,8 +198,8 @@ version in `VERSION` on main (or pushing a `v*` tag) publishes a new release.
 [mock-systemcore/](mock-systemcore/) sets up a Raspberry Pi 5 with the FIRST SystemCore image, a CAN HAT and a
 CANivore as a robot controller for this field, for teams still waiting for a SystemCore: the team address
 (10.TE.AM.2), the CAN buses robot code expects, and a battery voltage for the Driver Station and the FMS.
-`galaxia-sc-setup.exe`, in each release, takes the SystemCore image (or a card it was written to) and the team
-number and makes a card that sets the Pi up by itself at its first start. The folder's README has that and the
+`galaxia-sc-setup.exe`, in each release, downloads the SystemCore image, sets it up for the team number and writes the
+SD card, which then sets the Pi up by itself at its first start. It also takes an image you have, or a card already written. The folder's README has that and the
 same steps by hand.
 
 ## Field devices

@@ -1,0 +1,11 @@
+[Unit]
+Description=Mock SystemCore Robot Signal Light (solid while disabled, blinking while enabled)
+After=can-bringup.service
+
+[Service]
+ExecStart=/usr/local/sbin/galaxia-sc rsl-run
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

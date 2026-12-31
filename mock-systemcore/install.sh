@@ -15,6 +15,7 @@
 #   --voltage SOURCE      auto (the default), can, nt, fixed or off
 #   --voltage-topics "A B"  robot program topics that hold the battery voltage
 #   --iface NAME          the wired port to the robot radio (default: eth0)
+#   --rsl PIN             the GPIO number of the Robot Signal Light's pin (16 to begin with), or off
 #   --uninstall           take the kit off again
 set -e
 
@@ -24,9 +25,10 @@ ROOT="${GALAXIA_SC_ROOT:-}"
 CONF="$ROOT/etc/galaxia-systemcore.conf"
 SBIN="$ROOT/usr/local/sbin"
 UNITS="$ROOT/etc/systemd/system"
-SERVICES="can-bringup.service galaxia-sc-access.service galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service"
+SERVICES="can-bringup.service galaxia-sc-access.service galaxia-sc-net.service galaxia-sc-internet.service \
+  galaxia-sc-voltage.service galaxia-sc-rsl.service"
 
-new_team="" new_voltage="" new_topics="" new_iface="" hat=yes hat_oscillator=16000000 uninstall=no
+new_team="" new_voltage="" new_topics="" new_iface="" new_rsl="" hat=yes hat_oscillator=16000000 uninstall=no
 while [ $# -gt 0 ]; do
   case "$1" in
     --team) new_team="$2"; shift 2 ;;
@@ -35,8 +37,9 @@ while [ $# -gt 0 ]; do
     --voltage) new_voltage="$2"; shift 2 ;;
     --voltage-topics) new_topics="$2"; shift 2 ;;
     --iface) new_iface="$2"; shift 2 ;;
+    --rsl) new_rsl="$2"; shift 2 ;;
     --uninstall) uninstall=yes; shift ;;
-    -h | --help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h | --help) sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option $1. Try --help." >&2; exit 2 ;;
   esac
 done
@@ -86,7 +89,10 @@ boot_config() {
 # The SystemCore image's own services that set up its five on-board CAN controllers. On a Pi those are not
 # there: the first one fails on the virtual buses and tries again every few seconds, taking the HAT's buses down
 # each time. can-bringup.service does that work here.
-IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.service"
+# Since 2027.1 limelight_canbusconfig sets a bus's speed when a program asks for it, and robot.service itself asks
+# for limelight_canbusprocess, so taking them out of the start is not enough: each also gets a condition that is
+# never met while the kit is here.
+IMAGE_CAN_SERVICES="limelight_canbusprocess.service limelight_canbuswatchdog.service limelight_canbusconfig.service"
 DISABLED="$ROOT/etc/galaxia-systemcore.disabled"
 HAT_RECORD="$ROOT/etc/galaxia-systemcore.hat"
 ROBOT_DROPIN="$UNITS/robot.service.d/galaxia.conf"
@@ -104,6 +110,10 @@ if [ "$uninstall" = yes ]; then
   rm -f "$SBIN/galaxia-sc-internet" "$SBIN/galaxia-sc-remote" "$SBIN/galaxia-sc-access" "$CERTIFICATES" "$COMMAND"
   rm -f "$UNITS/galaxia-sc-remote.service"
   rm -rf "$ROOT/usr/local/lib/galaxia-remote" "$ROOT/var/lib/galaxia-remote"
+  for service in $IMAGE_CAN_SERVICES; do
+    rm -f "$UNITS/$service.d/galaxia.conf"
+    rmdir "$UNITS/$service.d" 2>/dev/null || true
+  done
   rm -f "$ROBOT_DROPIN" "$HAT_RECORD" "$UNITS/galaxia-sc-firstcheck.service"
   systemd daemon-reload
   if [ -f "$DISABLED" ]; then
@@ -125,6 +135,10 @@ esac
 case "$new_voltage" in
   "" | auto | can | nt | fixed | off) ;;
   *) echo "--voltage is auto, can, nt, fixed or off." >&2; exit 2 ;;
+esac
+case "$new_rsl" in
+  "" | off | [2-9] | 1[0-9] | 2[0-7]) ;;
+  *) echo "--rsl is a GPIO number from 2 to 27, or off." >&2; exit 2 ;;
 esac
 
 if [ -z "$ROOT" ] && [ "$(uname -m)" != aarch64 ]; then
@@ -166,6 +180,7 @@ fi
 [ -n "$new_voltage" ] && set_value VOLTAGE_SOURCE "$new_voltage"
 [ -n "$new_topics" ] && set_value VOLTAGE_TOPICS "$new_topics"
 [ -n "$new_iface" ] && set_value ROBOT_IFACE "$new_iface"
+[ -n "$new_rsl" ] && set_value RSL_GPIO "$new_rsl"
 [ "$hat" = no ] && set_value CAN_FORCE_VIRTUAL 1
 echo "    team $(sed -n 's/^TEAM=//p' "$CONF" | tail -n 1)"
 
@@ -180,10 +195,10 @@ mkdir -p "$(dirname "$CERTIFICATES")"
 install -m 0644 "$HERE/ca-certificates.crt" "$CERTIFICATES"
 if [ -f "$HERE/bin/galaxia-sc-agent" ]; then
   # Stop it first: a running program's file cannot be written over.
-  systemd stop galaxia-sc-voltage.service 2>/dev/null || true
+  systemd stop galaxia-sc-voltage.service galaxia-sc-rsl.service 2>/dev/null || true
   install -m 0755 "$HERE/bin/galaxia-sc-agent" "$SBIN/galaxia-sc-agent"
 else
-  echo "    WARNING: bin/galaxia-sc-agent is not in this folder, so no battery voltage will be reported."
+  echo "    WARNING: bin/galaxia-sc-agent is not in this folder, so there is no battery voltage and no signal light."
   echo "    The kit in a Galaxia FMS release has it. From the source, build it on a computer with Go:"
   echo "      GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o mock-systemcore/bin/ ./cmd/galaxia-sc-agent"
 fi
@@ -194,7 +209,18 @@ if [ "$hat" = no ]; then
 elif ! config="$(boot_config)"; then
   echo "    WARNING: no config.txt under /boot. Add the CAN HAT's overlays yourself (see the README)."
 elif grep -q '^[[:space:]]*dtoverlay=mcp251' "$config"; then
-  echo "    Already there, left as it is:"
+  # Kits before 2026-12-17 wrote the two interrupt pins the wrong way round: each controller's interrupt went to
+  # the other one's handler and neither bus moved a frame. Only lines this installer wrote are put right.
+  if grep -q '^# Galaxia mock SystemCore' "$config" &&
+    grep -q '^dtoverlay=mcp2515-can0,oscillator=[0-9]*,interrupt=25$' "$config" &&
+    grep -q '^dtoverlay=mcp2515-can1,oscillator=[0-9]*,interrupt=23$' "$config"; then
+    cp "$config" "$config.before-irq-swap"
+    sed -i -E -e 's/^(dtoverlay=mcp2515-can0,oscillator=[0-9]+,interrupt=)25$/\123/' \
+      -e 's/^(dtoverlay=mcp2515-can1,oscillator=[0-9]+,interrupt=)23$/\125/' "$config"
+    echo "    Put right: the HAT's two interrupt pins were the wrong way round (old file: $config.before-irq-swap)."
+  else
+    echo "    Already there, left as it is:"
+  fi
   grep -E '^[[:space:]]*(dtoverlay=mcp251|dtparam=spi)' "$config" | sed 's/^/      /'
 else
   cp "$config" "$config.before-galaxia"
@@ -211,8 +237,10 @@ else
     echo "# Galaxia mock SystemCore: the two MCP2515 controllers of the CAN HAT."
     echo "# The interrupt pins are the HAT's; the oscillator is the crystal beside each chip."
     grep -q '^[[:space:]]*dtparam=spi=on' "$config" || echo "dtparam=spi=on"
-    echo "dtoverlay=mcp2515-can0,oscillator=$hat_oscillator,interrupt=25"
-    echo "dtoverlay=mcp2515-can1,oscillator=$hat_oscillator,interrupt=23"
+    # Waveshare 2-CH CAN HAT: the controller on chip select 0 (can0) interrupts on GPIO 23, the one on chip
+    # select 1 (can1) on GPIO 25. Confirmed on David's Pi 5.
+    echo "dtoverlay=mcp2515-can0,oscillator=$hat_oscillator,interrupt=23"
+    echo "dtoverlay=mcp2515-can1,oscillator=$hat_oscillator,interrupt=25"
   } >>"$config"
   echo "    Added to $config (the old file is $config.before-galaxia):"
   tail -n 3 "$config" | sed 's/^/      /'
@@ -233,6 +261,8 @@ install -m 0644 "$HERE/systemd/galaxia-sc-remote.service" "$UNITS/galaxia-sc-rem
 # loads it at the right moment.
 rm -f "$ROOT/etc/modules-load.d/robot_heartbeat.conf"
 for service in $IMAGE_CAN_SERVICES; do
+  mkdir -p "$UNITS/$service.d"
+  printf '[Unit]\nConditionPathExists=!/usr/local/sbin/galaxia-sc-can\n' >"$UNITS/$service.d/galaxia.conf"
   for link in "$UNITS"/*.wants/"$service"; do
     [ -e "$link" ] || [ -L "$link" ] || continue
     rm -f "$link"
@@ -240,8 +270,8 @@ for service in $IMAGE_CAN_SERVICES; do
     echo "    Switched off the image's own $service (can-bringup.service does its work on a Pi)"
   done
 done
-if [ -f "$UNITS/robot.service" ]; then
-  # The image's robot.service waits 15 seconds at every start for all five buses to say "UP", which a virtual
+if [ -f "$UNITS/robot.service" ] || [ -f "$ROOT/usr/lib/systemd/system/robot.service" ]; then
+  # The image's robot.service waits 5 to 15 seconds at every start for all five buses to say "UP", which a virtual
   # bus never says. can-bringup.service has them ready before it instead.
   mkdir -p "$(dirname "$ROBOT_DROPIN")"
   printf '[Unit]\nAfter=can-bringup.service\n\n[Service]\nExecStartPre=\n' >"$ROBOT_DROPIN"
@@ -249,10 +279,11 @@ fi
 systemd daemon-reload
 # shellcheck disable=SC2086
 systemd enable $SERVICES >/dev/null 2>&1 || systemd enable $SERVICES
-# The address and the voltage take effect now. The CAN buses wait for the reboot, so a running robot program
+# The address, the voltage and the signal light take effect now. The CAN buses wait for the reboot, so a running robot program
 # does not lose them under its feet.
 # (Not during the Pi's first start from a prepared card, where nothing else runs yet: see firstboot.sh.)
-[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-internet.service galaxia-sc-voltage.service
+[ -n "$GALAXIA_SC_NO_START" ] || systemd restart galaxia-sc-net.service galaxia-sc-internet.service \
+  galaxia-sc-voltage.service galaxia-sc-rsl.service
 
 echo "5/5 Done"
 echo

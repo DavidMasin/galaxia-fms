@@ -56,6 +56,39 @@ else
   GALAXIA_SC_NO_START=1 GALAXIA_SC_BOOT="$BOOT" bash "$KIT/install.sh" "${options[@]}" </dev/null || status=1
 fi
 
+
+# CTRE's CANivore driver, when galaxia-sc-setup put it on the card (canivore.tgz is the files of CTRE's
+# canivore-usb package). It works only on the kernel it was built for, so it is left out on any other; the
+# kit itself works without it.
+if [ "$status" = 0 ] && [ -f "$HERE/canivore.tgz" ]; then
+  kernel="${GALAXIA_SC_KERNEL:-$(uname -r)}"
+  built="$(setting CANIVORE_KERNEL)"
+  unpacked="$(mktemp -d)"
+  if [ -n "$built" ] && [ "$built" != "$kernel" ]; then
+    echo "CANivore driver NOT installed: it is built for kernel $built and this system runs $kernel."
+    echo "  Get CTRE's canivore-usb package for this SystemCore OS build and install it with opkg."
+  elif ! tar -xzf "$HERE/canivore.tgz" -C "$unpacked" || ! ko="$(find "$unpacked" -name canivore-usb.ko | head -n 1)" ||
+    [ -z "$ko" ]; then
+    echo "CANivore driver NOT installed: $HERE/canivore.tgz does not hold canivore-usb.ko."
+  else
+    modules="$ROOT/usr/lib/modules/$kernel/updates/canivore-usb"
+    mkdir -p "$modules" "$ROOT/usr/bin"
+    cp "$ko" "$modules/canivore-usb.ko"
+    for program in caniv canivore_setup canivore_shutdown; do
+      [ -f "$unpacked/usr/bin/$program" ] && cp "$unpacked/usr/bin/$program" "$ROOT/usr/bin/$program" &&
+        chmod 755 "$ROOT/usr/bin/$program"
+    done
+    # As CTRE's own package does: these two set the CANivore up for programs that are not root.
+    chmod u+s "$ROOT/usr/bin/canivore_setup" "$ROOT/usr/bin/canivore_shutdown" 2>/dev/null
+    if [ -z "$ROOT" ]; then
+      depmod -a "$kernel"
+      modprobe canivore-usb || echo "  (it loads at the next start, when the CANivore is plugged in)"
+    fi
+    echo "CANivore driver installed for kernel $kernel: a CANivore on USB becomes a CAN bus after the restart."
+  fi
+  rm -rf "$unpacked"
+fi
+
 if [ "$status" = 0 ]; then
   # After the next start, once, leave the kit's own check on the card too: it says whether the CAN buses, the
   # address and the voltage came up, without anyone logging in.

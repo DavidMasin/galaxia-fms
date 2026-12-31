@@ -1,0 +1,6 @@
+{
+  "name": "2026: yellow balls",
+  "field": { "elements": [] },
+  "piece": { "diameter": 0.15, "hsv_low": [20, 110, 110], "hsv_high": [34, 255, 255], "colour": "#f5c211" },
+  "robot": { "radius": 0.42, "height": 0.68 }
+}

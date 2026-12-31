@@ -679,10 +679,15 @@ func (agent *Agent) keepReceiver(ctx context.Context) {
 // KeepRunning runs a program again and again, while wanted. It is asked to end by the end of its input, so that it can
 // tidy up, and is stopped when it does not.
 func KeepRunning(ctx context.Context, wanted func() bool, program string, arguments ...string) {
+	keepRunning(ctx, wanted, log.Writer(), program, arguments...)
+}
+
+// keepRunning gives output what the program writes.
+func keepRunning(ctx context.Context, wanted func() bool, output io.Writer, program string, arguments ...string) {
 	for ctx.Err() == nil && wanted() {
 		started := time.Now()
 		command := exec.Command(program, arguments...)
-		command.Stdout, command.Stderr = log.Writer(), log.Writer()
+		command.Stdout, command.Stderr = output, output
 		input, err := command.StdinPipe()
 		if err == nil {
 			err = startChild(command)

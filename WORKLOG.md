@@ -4949,3 +4949,18 @@ in no release and no setup program. The notes say what to do before installing a
 the list for the first real try. No Android file is in the release.
 **Checked:** all checks of 268; the viewer and the recording on GitHub's Windows computer on main at 5cff92ac.
 **Not tried:** real cameras, a real robot, the real DogLog Cloud and R2, the field's computers, and the release workflow's new step.
+
+## 2026-12-31: The field in 3D
+
+David asked to put the live tracker, made in the FRC 3D Simulator project, into Galaxia. The camera program now has it inside
+(`field-devices/tracker`, `camera/tracker.go`): **3D field** on the cameras page, in the recordings' bar and on the FMS's cameras page
+opens it, one press sets it up, and from then on it starts with the camera program. It follows live cameras or a recording.
+
+**Decided:** it is off until somebody turns it on, as it takes about half a processor core on the driver station PC. It has a
+Python of its own and only the parts of the follow program that look, so nothing in it can drive the robot. The page is for the driver
+station PC only, as with the follow program's places. The repository is public, so David's field outline and the drawing of a real robot
+that came with the tracker are not in it: the outline comes from the drawing given to *Aim the cameras*, and a robot is drawn
+round, as its direction is not known, until somebody puts a drawing of their own beside it.
+**Checked:** simulated films through the real camera program, live and as a recording, on Linux and on GitHub's Windows computer
+(`tracker.yml`); the page in Chromium.
+**Not tried:** real cameras, a real robot, the driver station PC. It is not in release 1.4.0.

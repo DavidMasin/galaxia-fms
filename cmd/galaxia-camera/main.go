@@ -133,6 +133,8 @@ func receive(ctx context.Context, arguments []string) error {
 	viewers := flags.String("viewers", "", "addresses of other computers that may look at the pictures, with commas "+
 		"between; without this only this computer may")
 	phonePort := flags.Int("phone-port", camera.PhonePort, "port for phones that are used as a camera; 0 for none")
+	trackerFolder := flags.String("tracker", filepath.Join(camera.SettingsFolder(), "tracker"),
+		"folder for the program that follows robots and balls for the field in 3D")
 	untilInputEnds := flags.Bool("until-input-ends", false, "stop when the standard input is closed")
 	_ = flags.Parse(arguments)
 	mayLook, err := camera.ParseViewers(*viewers)
@@ -209,6 +211,12 @@ func receive(ctx context.Context, arguments []string) error {
 	if ffmpeg, err := findFFmpeg(); err == nil {
 		go receiver.Recorder.ShareClips(ctx, ffmpeg)
 	}
+	receiver.Tracker = camera.NewTracker(ctx, receiver, *trackerFolder, strconv.Itoa(*port))
+	tracked := make(chan struct{})
+	go func() {
+		receiver.Tracker.Run(ctx)
+		close(tracked)
+	}()
 	receiver.Viewers, receiver.ViewersFile = mayLook, guard.ViewersPath()
 	go camera.AnswerFinders(ctx, receiver.ID(), *address, *port)
 	server := &http.Server{Handler: receiver, ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second}
@@ -237,6 +245,7 @@ func receive(ctx context.Context, arguments []string) error {
 	receiver.Clear()
 	<-recorded
 	<-blurred
+	<-tracked
 	return nil
 }
 

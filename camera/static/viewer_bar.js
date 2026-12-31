@@ -1,9 +1,9 @@
 // The top bar of the pages that show recordings: the list, all cameras, the graphs, autonomous runs side by side, a log
-// file, and the cameras live.
+// file, the field in 3D, and the cameras live.
 // A page has it with two lines:
 //
 //   <script src="/static/viewer_bar.js" defer></script>
-//   <viewer-bar page="grid"></viewer-bar>      page: library, grid, review, compare, open or live
+//   <viewer-bar page="grid"></viewer-bar>      page: library, grid, review, compare, open, field or live
 //
 // recording="<id>" on it, set again when another one is opened, takes the recording along to the other pages. Without it
 // the bar goes by the ?id= in the page's address, when somebody goes to another page. A function
@@ -41,6 +41,7 @@
     { id: "review", name: "Graphs", path: "/recordings/review", takes: true },
     { id: "compare", name: "Compare", path: "/recordings/compare", takes: true },
     { id: "open", name: "Open a log file", path: "/recordings/open" },
+    { id: "field", name: "3D field", path: "/field3d", takes: true },
     { id: "live", name: "Live cameras", path: "/recordings/grid?live=1" },
   ];
 

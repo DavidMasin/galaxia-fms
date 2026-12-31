@@ -439,6 +439,8 @@ func TestAClipOfARecording(t *testing.T) {
 func TestWhatIsMarkedStays(t *testing.T) {
 	folder := t.TempDir()
 	recorder, clock := newTestRecorder(t, folder, 0)
+	// The other start below goes by the real clock: "new" has to be younger than two days there.
+	clock.add(time.Since(clock.now()) - 4*24*time.Hour)
 	record := func(kind, name string) string {
 		recorder.mutex.Lock()
 		session, err := recorder.startNow(kind, name)

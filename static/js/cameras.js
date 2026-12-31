@@ -110,6 +110,8 @@ const Cameras = (function () {
       if (receiver.here && receiver.live) {
         $("<a class='btn btn-primary btn-sm' target='_blank' rel='noopener'>Watch live</a>")
           .attr("href", receiverLink()).appendTo(head);
+        $("<a class='btn btn-secondary btn-sm' target='_blank' rel='noopener'>3D field</a>")
+          .attr("href", receiverLink("field3d")).appendTo(head);
       }
       section.append(doglogLine(receiver));
       const cards = $("<div class='row g-2'></div>").appendTo(section);

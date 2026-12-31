@@ -25,6 +25,7 @@ import (
 //	/live/<name>               its video over a WebSocket
 //	/history.json, /history/   the pictures of the last two minutes
 //	/right-place/<name>        the small picture of what a camera should see
+//	/field3d                   the field in 3D, see tracker.go
 //	/follow/                   the follow program on this computer (field-devices/follow)
 
 // DefaultFollowAddress is where the follow program answers on this computer.
@@ -48,7 +49,8 @@ var followClient = &http.Client{Timeout: 5 * time.Second, Transport: &http.Trans
 func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool {
 	path := r.URL.Path
 	// Viewers get the live pictures, but not where people are, what was, or the robot.
-	if strings.HasPrefix(path, "/follow/") || strings.HasPrefix(path, "/history") ||
+	inField3d := path == "/field3d" || strings.HasPrefix(path, "/field3d/")
+	if inField3d || strings.HasPrefix(path, "/follow/") || strings.HasPrefix(path, "/history") ||
 		strings.HasPrefix(path, "/right-place/") {
 		if address, err := netip.ParseAddrPort(r.RemoteAddr); err != nil || !address.Addr().Unmap().IsLoopback() {
 			http.Error(w, "only on the computer that receives the cameras", http.StatusForbidden)
@@ -57,6 +59,10 @@ func (receiver *Receiver) serveView(w http.ResponseWriter, r *http.Request) bool
 	}
 	if strings.HasPrefix(path, "/follow/") {
 		receiver.askFollow(w, r, strings.TrimPrefix(path, "/follow"))
+		return true
+	}
+	if inField3d && receiver.Tracker != nil {
+		receiver.Tracker.serve(w, r)
 		return true
 	}
 	if r.Method != http.MethodGet {

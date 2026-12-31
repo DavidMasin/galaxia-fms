@@ -4982,3 +4982,8 @@ same files. The camera programs have no Update button; a newer setup program is 
 **Checked:** on GitHub's Windows computer (`cameras-setup.yml`): new on both kinds of computer, over an older program that is
 open, a newer version over it, with the token, and changed from one kind of computer to the other.
 **Not tried:** real cameras, the field's computers, Windows' own questions (its unknown program warning and the firewall's).
+
+## 2026-12-31: Release 1.5.1
+
+David asked for a release once the setup program of the cameras is finished. This is 1.5.0 with that added and nothing else, so the
+setup programs of the field and driver station computer from 1.5.0 can be used beside it.

@@ -805,8 +805,8 @@ func fmsTrouble(status int, hasToken bool) (why, do string) {
 		if hasToken {
 			why = "the FMS token is wrong or has the wrong role"
 		}
-		return why, "In the FMS, under Setup, Accounts, make an API token of the Team role, and start the camera program " +
-			"on this computer again with -fms-token and that token."
+		return why, "In the FMS, under Setup, Accounts, make an API token of the Team role, then run " +
+			"galaxia-cameras-setup.exe on this computer again and give it that token."
 	case status == http.StatusNotFound:
 		return "the FMS is too old", "Update Galaxia FMS on the field's computer."
 	case status != 0:

@@ -28,7 +28,8 @@ The same thing has the same name everywhere:
 
 ## The first time, in this order
 
-Do this with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
+The easy way is `galaxia-cameras-setup.exe` from the release, on the driver station PC and then on the field PC, in place of
+steps 2 and 3 ([how](installing.md#the-cameras)). By hand it goes with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
 it is for one PC at home, with pretend cameras, and must not run on the driver station PC while the real ones do.
 
 1. Turn on the field's network and the computers. An older `galaxia-cameras` folder stays as it is, for the way back: put

@@ -6,7 +6,7 @@ Tell the people at the field that they are filmed. Write down what differs from 
 
 ## A. The films, on the driver station PC (about 20 minutes)
 
-1. **If your field has accounts:** in the FMS open **Setup**, **Accounts**, and make an API token with the role **Team**. Start the camera program with it (`-fms-token`, see `field-devices/camera/README.md`). Without it no enable is filmed, and the light says so.
+1. **If your field has accounts:** in the FMS open **Setup**, **Accounts**, and make an API token with the role **Team**. Run `galaxia-cameras-setup.exe` on the driver station computer and give it there. Without it no enable is filmed, and the light says so.
 2. Open `http://localhost:8791`. The light says **Ready** with the number of your cameras.
 3. Enable the robot for ten seconds. Within two seconds the light is red. Disable. Some seconds later it says **Saved**.
 4. Press **Recordings** in Galaxia Driver Station. The recording is at the top, and its film begins 3 seconds before the robot moves.

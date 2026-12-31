@@ -4969,3 +4969,16 @@ round, as its direction is not known, until somebody puts a drawing of their own
 
 David wants the 3D field in what he installs on Friday, 1 January. This release is 1.4.0 with that added and nothing else.
 The 3D field is inside `galaxia-camera.exe`, so it comes with `galaxia-cameras.v1.5.0.zip`.
+
+## 2026-12-31: One setup program for the cameras
+
+David asked why the cameras are not just an exe, and wants it for Friday. `galaxia-cameras-setup.exe` holds the
+`galaxia-cameras` folder of a release, asks which computer it is on (it knows the two by their addresses), and has
+`galaxia-camera` set itself up as the .bat files do. It also asks for the FMS's token: the notes said to start the camera
+program with `-fms-token`, but what a person starts (`galaxia-camera start`) refuses that option.
+
+**Decided:** the one for release 1.5.0 is built around the zip that release already has, so the camera programs in it are the
+same files. The camera programs have no Update button; a newer setup program is run again. There is no entry under Installed apps.
+**Checked:** on GitHub's Windows computer (`cameras-setup.yml`): new on both kinds of computer, over an older program that is
+open, a newer version over it, with the token, and changed from one kind of computer to the other.
+**Not tried:** real cameras, the field's computers, Windows' own questions (its unknown program warning and the firewall's).

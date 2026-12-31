@@ -12,6 +12,9 @@ Which page is for what, the first time in order, and what the warnings mean: [do
 
 All computers have to be on the field's network (`10.0.100.x`).
 
+On a Windows computer `galaxia-cameras-setup.exe` from the release does all of this from one file
+([how](../../docs/installing.md#the-cameras)). What follows is the same by hand, with the folder.
+
 ### The first five minutes
 
 1. Copy the whole folder to the computer: first the driver station PC, then each computer with cameras.
@@ -296,7 +299,8 @@ is looked for on the same computer (`-field-app <address>` for another). While t
 in it (Setup, Accounts) and give it with `-fms-token`: of the **Viewer** role for the matches and runs, or of the **Team** role for the
 robot's values and *every enable* too. Team may reach the robot, and besides watching it can only join the queue and stop its own robot.
 Whoever has the token can do that, so it belongs only on this PC. These options go after
-`receive`. The live stream program on the same computer gets the match's events through this program then, and never the
+`receive`. On a computer that was set up, `galaxia-cameras-setup.exe` asks for the token; the other options go into
+`receive_options` of `%LOCALAPPDATA%\Galaxia cameras\settings.json`, such as `["-keep-gb", "200"]`, while the program is ended. The live stream program on the same computer gets the match's events through this program then, and never the
 token.
 
 The FMS shows the cameras on **Run, Cameras**, on Match Play and in the field app: which are live, and what was

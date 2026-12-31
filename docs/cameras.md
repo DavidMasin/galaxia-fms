@@ -13,6 +13,7 @@ other. A green dot means that the program runs; click one without a dot to see h
 | **Camera setup** [:8793](http://localhost:8793) | Choose that computer's cameras; add a phone, a network camera or a Raspberry Pi | Each computer with cameras, and the driver station PC | By itself |
 | **Robot follow** [:8794](http://localhost:8794) | Find people and the robot, let it follow | Driver station PC | `start-looking.bat`, or `start-follow.bat` to drive |
 | **Live stream** [:8792](http://localhost:8792) | Put the cameras on YouTube through OBS | Driver station PC | By itself, if `galaxia-stream.exe` is beside `galaxia-camera.exe` when `start-receiver.bat` runs. It never goes live by itself |
+| **3D field** [:8791/field3d](http://localhost:8791/field3d) | The robot and the balls live in 3D, or in a recording | Driver station PC | By itself, once it was set up and turned on there |
 | **Measure places** [:8795](http://localhost:8795) | Work out where the cameras hang | Driver station PC | `positions\measure.bat`, only after one was moved |
 | **FMS**, Run → Cameras | Which cameras are live, during a match | Field PC, in FMS mode | With the FMS |
 
@@ -57,6 +58,23 @@ Later, turning the computers on and signing in is enough for the cameras. Start 
 - **Raspberry Pi:** *Add a Raspberry Pi with a camera* on the camera setup page makes its card.
 
 Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](../field-devices/camera/README.md#more-cameras).
+
+## The field in 3D
+
+**3D field** on the cameras page shows where the robot and the balls are, live or in a recording. It works them out from the
+cameras' pictures, on the driver station PC only, and sends nothing to the robot or the FMS. It is not the follow program and
+cannot drive.
+
+![The robot and the balls of a pretend field in 3D](images/field-3d.jpg)
+
+1. It needs the measured places and the drawing of the field, the same two files as *Aim the cameras* below. If it asks for them, give
+   them there, while the cameras still hang as they were measured.
+2. Press **Set it up and turn it on**, once, and not during a match. It needs Python 3.12 or newer and the internet.
+3. Choose a **recording** first, at the bottom: see whether the robot and the balls are where the film shows them. Then
+   **Live cameras**.
+
+It was tried with pretend cameras only. What it can and cannot see, and how to change to a new game, is in its
+[guide](../field-devices/tracker/README.md).
 
 ## Tilt the cameras to see the most of the field
 
@@ -191,6 +209,7 @@ Below the title it says how sure the program is, and why when it is a guess.
 - [Blur](blur.md): areas and faces that nobody is to see in a recording
 - [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
 - [Measuring the places](../field-devices/camera/positions/README.md)
+- [The field in 3D](../field-devices/tracker/README.md)
 - [Robot follow](../field-devices/follow/README.md): what it does, and its limits. It is not a safety device
 - [Live stream](live-stream.md)
 - [What the FMS computer does](field-modes.md)

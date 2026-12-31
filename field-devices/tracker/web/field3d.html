@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D field</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/tokens.css">
+<style>
+  * { box-sizing: border-box; min-width: 0; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 15px/1.45 var(--font); overflow: hidden; }
+  h1, h2, p, ul { margin: 0; } h1 { font-size: 16px; font-weight: 600; } h2 { font-size: 20px; font-weight: 600; }
+  a { color: var(--brand-text); }
+  button, select { font: inherit; color: inherit; background: var(--panel-2); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 5px 12px; max-width: 100%; }
+  button { cursor: pointer; font-weight: 500; } button:hover { border-color: var(--muted); }
+  button.main { background: var(--brand-fill); border-color: var(--brand-fill); color: #fff; } button.main:hover { background: var(--brand-fill-hover); }
+  button[aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); }
+  :focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+  header, footer { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 16px; background: var(--bg-2); }
+  header { border-bottom: 1px solid var(--line); } footer { border-top: 1px solid var(--line); }
+  label { display: flex; align-items: center; gap: 8px; color: var(--muted); } select { color: var(--text); width: 260px; } #game { width: 180px; }
+  .space { flex: 1; }
+  #cameras { display: flex; flex-wrap: wrap; gap: 2px 14px; list-style: none; padding: 0; color: var(--muted); }
+  #cameras li::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; border: 2px solid var(--red); }
+  #cameras li.live::before { background: var(--green); border-color: var(--green); }
+  #match { font-variant-numeric: tabular-nums; }
+  #says { flex: none; padding: 7px 16px; background: var(--panel-2); color: var(--amber); }
+  #view { flex: 1; position: relative; overflow: hidden; }
+  canvas { position: absolute; inset: 0; display: block; touch-action: none; }
+  .tag { position: absolute; left: 0; top: 0; background: var(--panel-solid); border: 1px solid var(--brand); border-radius: var(--radius-s); padding: 1px 8px; font-weight: 600; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .tag.lost { border-color: var(--line-2); color: var(--muted); } .tag.camera { border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 400; }
+  #names { position: absolute; left: 12px; bottom: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #start { position: absolute; inset: 0; display: grid; place-content: center; padding: 20px; }
+  #start > div { max-width: 62ch; background: var(--panel-solid); border: 1px solid var(--line); border-radius: var(--radius-l); padding: 22px 26px; display: grid; gap: 12px; justify-items: start; }
+  #start p { color: var(--muted); } #start .problem { color: var(--amber); }
+  #start .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+</style>
+</head>
+<body>
+<viewer-bar page="field"></viewer-bar>
+<header>
+  <h1>3D field</h1>
+  <span id="match"></span>
+  <ul id="cameras" aria-label="Cameras"></ul>
+  <span class="space"></span>
+  <button id="live" class="main" hidden>Back to live</button>
+  <button id="off" hidden>Turn off</button>
+</header>
+<p id="says" role="status" hidden></p>
+<main id="view">
+  <div id="names"></div>
+  <section id="start" hidden><div><h2></h2><p id="start-text"></p><p id="start-problem" class="problem" role="alert"></p><div class="buttons">
+    <button id="turn-on" class="main"></button><button id="example">Show an example</button></div></div></section>
+</main>
+<footer>
+  <label>Recording <select id="recording"><option value="">Live cameras</option></select></label>
+  <label>Game <select id="game"></select></label>
+  <span class="space"></span>
+  <button id="above">From above</button>
+</footer>
+<script src="/static/viewer_bar.js" defer></script>
+<script type="module" src="/field3d/field3d.js"></script>
+</body>
+</html>

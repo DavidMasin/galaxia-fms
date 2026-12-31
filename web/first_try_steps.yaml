@@ -308,6 +308,22 @@ parts:
           - One line that the robot is gone, and not several.
         if_not:
           - "Nothing there: was the robot connected on the Robot page before you switched it off?"
+      - id: field-3d
+        title: The field in 3D
+        minutes: 15
+        where: driver_station
+        robot: any
+        do:
+          - On the driver station computer open **http://localhost:8791/field3d** and press **Set it up and turn it on**. It needs the internet, and Python 3.12 or newer.
+          - Choose a recording at the bottom in which the robot drives, and look at its film beside it.
+          - Choose **Live cameras**, and look at the processor's percent in the Task Manager.
+        see:
+          - The robot and the balls are where the film shows them, half a metre off at most.
+          - "**Turn off** ends it."
+        if_not:
+          - "It asks where the cameras hang: on the cameras page press **Aim the cameras**, **Measured places**, and choose positions.json and field-map.json."
+          - "Everything is off by the same way: a camera was moved since it was measured."
+          - "There is a second robot: that is a person who walks on the field. It cannot tell them apart."
       - id: workshop
         title: The screen on the wall
         minutes: 5

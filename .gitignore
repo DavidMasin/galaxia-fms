@@ -58,6 +58,8 @@ mock-systemcore/tailscale_*.tgz
 /field-devices/follow/.venv/
 /field-devices/follow/models/
 /field-devices/follow/follow.json
+/field-devices/tracker/__pycache__/
+/field-devices/tracker/.pytest_cache/
 
 # The cameras page test in a browser.
 node_modules/

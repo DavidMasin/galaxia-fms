@@ -119,6 +119,7 @@ type Receiver struct {
 	Recorder *Recorder         // nil: nothing is recorded.
 	Fms      *FmsFollower      // nil: no FMS is followed.
 	Practice *PracticeFollower // nil: the practice timer is not followed.
+	Tracker  *Tracker          // nil: there is no field in 3D.
 	Watch    *Watch            // Says whether all of it works; see watch.go.
 
 	Viewers     []netip.Prefix // Who may look besides this computer.

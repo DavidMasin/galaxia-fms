@@ -406,7 +406,7 @@ async function recordingPart() {
 const PAGES = [
   ["review", `/recordings/review?id=${encodeURIComponent(SIX)}`], ["library", "/recordings/library"],
   ["grid", `/recordings/grid?id=${encodeURIComponent(SIX)}`], ["live", "/recordings/grid?live=1"], ["open", "/recordings/open"],
-  ["compare", "/recordings/compare"], ["doglog", "/doglog"], ["cameras", "/"],
+  ["compare", "/recordings/compare"], ["field3d", "/field3d"], ["doglog", "/doglog"], ["cameras", "/"],
 ];
 
 async function viewerPart() {

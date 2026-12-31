@@ -5052,3 +5052,12 @@ the CAN HAT: `robot.service` moved to /usr/lib and now asks for `limelight_canbu
 virtual buses and takes the HAT's down every 5 seconds, and there is a new `limelight_canbusconfig`. The installer now
 gives all three CAN services a condition that is not met while the kit is there. The rest that the kit relies on is as
 it was: boot partition, `/dev/mrccan`, `/sys/battery` in MrcCommDaemon. Tried by preparing the real image; not on a Pi.
+
+## 2027-01-01: Release 1.6.0
+
+1.5.2 with the open pull requests: the Robot Signal Light, the SD cards of the mock SystemCore (OS 2027.1.1, written by
+`galaxia-sc-setup.exe` itself), the CAN HAT's interrupt pins, and a test that no longer depends on timing. The programs of the
+field, the driver station and the cameras are those of 1.5.2 with another version number.
+
+**Decided:** 1.6.0 and not 1.5.3, as the setup program does new things. The notes say that nobody needs it for the field.
+**Not tried:** a real Pi with a real light, OS 2027.1.1 on a real Pi, writing a card on Windows.

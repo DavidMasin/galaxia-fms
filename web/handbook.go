@@ -18,7 +18,7 @@ import (
 )
 
 // guidesUrl is where the other guides are, which the program does not carry.
-const guidesUrl = "https://github.com/DavidMasin/galaxia-fms/blob/main/docs/"
+const guidesUrl = "https://github.com/Galaxia5987/galaxia-fms/blob/main/docs/"
 
 // localLink is a link or picture of the handbook that is relative to docs/.
 var localLink = regexp.MustCompile(`(href|src)="([^"#:]+)(#[^"]*)?"`)

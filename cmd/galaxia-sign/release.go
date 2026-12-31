@@ -14,7 +14,7 @@ import (
 	"unicode"
 )
 
-const repository = "DavidMasin/galaxia-fms"
+const repository = "Galaxia5987/galaxia-fms"
 
 // builder is who puts up the files that the release workflow made. Files put there by hand have a person's name.
 const builder = "github-actions[bot]"

@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description    = s.summary
   s.license        = 'BSD-3-Clause'
   s.author         = 'Galaxia'
-  s.homepage       = 'https://github.com/DavidMasin/galaxia-fms'
+  s.homepage       = 'https://github.com/Galaxia5987/galaxia-fms'
   s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

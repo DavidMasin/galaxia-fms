@@ -86,7 +86,7 @@ needs the ESP32 boards package 3.x and three libraries from the Library Manager)
 On Raspberry Pi OS (Bookworm or newer), with the Pi on any network with internet for the install:
 
 ```sh
-git clone https://github.com/DavidMasin/galaxia-fms
+git clone https://github.com/Galaxia5987/galaxia-fms
 cd galaxia-fms/field-devices/raspberry-pi
 sh install.sh
 ```

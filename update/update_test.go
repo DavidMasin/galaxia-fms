@@ -263,13 +263,21 @@ func TestLatestWithoutAPackage(t *testing.T) {
 	available, err := Latest(t.Context(), DriverStationPc)
 	assert.NoError(t, err)
 	assert.NotEmpty(t, available.Problem, "the release has none for this kind")
-	downloadPrefix = "https://github.com/"
-	available, err = Latest(t.Context(), FieldPc)
-	assert.NoError(t, err)
-	assert.NotEmpty(t, available.Problem, "a file from elsewhere does not count")
 	(&github{tag: "nightly"}).serve(t)
 	_, err = Latest(t.Context(), FieldPc)
 	assert.ErrorContains(t, err, "no version number")
+}
+
+func TestLatestAfterTheRepositoryMoved(t *testing.T) {
+	(&github{tag: "v1.1.0"}).serve(t)
+	// What GitHub answers names another place than the one this program knows.
+	downloadPrefix = "https://github.com/old-owner/galaxia-fms/releases/download/"
+	available, err := Latest(t.Context(), FieldPc)
+	assert.NoError(t, err)
+	assert.Empty(t, available.Problem)
+	assert.Equal(t, downloadPrefix+"v1.1.0/"+PackageName(FieldPc, "1.1.0"), available.packageUrl)
+	assert.Equal(t, downloadPrefix+"v1.1.0/"+ChecksumsFile, available.checksumsUrl)
+	assert.Equal(t, downloadPrefix+"v1.1.0/"+SignatureFile, available.signatureUrl)
 }
 
 func TestUpdaterKeepsToTheMatch(t *testing.T) {

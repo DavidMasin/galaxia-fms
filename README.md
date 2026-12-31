@@ -1,4 +1,4 @@
-Galaxia FMS [![CI](https://github.com/DavidMasin/galaxia-fms/actions/workflows/test.yml/badge.svg)](https://github.com/DavidMasin/galaxia-fms/actions)
+Galaxia FMS [![CI](https://github.com/Galaxia5987/galaxia-fms/actions/workflows/test.yml/badge.svg)](https://github.com/Galaxia5987/galaxia-fms/actions)
 ===========
 
 A field management system for an FRC practice field that can run any game from a definition file and treats

@@ -21,8 +21,8 @@ import (
 // Where versions come from. A build for a test can have others (-ldflags "-X ..."); nothing in a setting or in the
 // environment changes them, since what they lead to is run as administrator.
 var (
-	latestUrl      = "https://api.github.com/repos/DavidMasin/galaxia-fms/releases/latest"
-	downloadPrefix = "https://github.com/DavidMasin/galaxia-fms/releases/download/"
+	latestUrl      = "https://api.github.com/repos/Galaxia5987/galaxia-fms/releases/latest"
+	downloadPrefix = "https://github.com/Galaxia5987/galaxia-fms/releases/download/"
 )
 
 // ChecksumsFile is the release's list of checksums, as sha256sum writes it.
@@ -113,7 +113,6 @@ func Latest(ctx context.Context, kind Kind) (*Available, error) {
 		Published time.Time `json:"published_at"`
 		Assets    []struct {
 			Name   string `json:"name"`
-			Url    string `json:"browser_download_url"`
 			Size   int64  `json:"size"`
 			Digest string `json:"digest"`
 		} `json:"assets"`
@@ -127,17 +126,17 @@ func Latest(ctx context.Context, kind Kind) (*Available, error) {
 		return nil, fmt.Errorf("the newest release on GitHub, %q, has no version number", release.Tag)
 	}
 	for _, asset := range release.Assets {
-		if !strings.HasPrefix(asset.Url, downloadPrefix) {
-			continue
-		}
+		// Not the address in GitHub's answer: after the repository moves, that one has the new owner's name, while the
+		// one known here is sent on to it.
+		address := downloadPrefix + release.Tag + "/" + asset.Name
 		switch asset.Name {
 		case PackageName(kind, available.Version):
-			available.packageUrl, available.Size = asset.Url, asset.Size
+			available.packageUrl, available.Size = address, asset.Size
 			available.digest, _ = strings.CutPrefix(asset.Digest, "sha256:")
 		case ChecksumsFile:
-			available.checksumsUrl = asset.Url
+			available.checksumsUrl = address
 		case SignatureFile:
-			available.signatureUrl = asset.Url
+			available.signatureUrl = address
 		}
 	}
 	switch {

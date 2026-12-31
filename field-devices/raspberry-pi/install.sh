@@ -19,7 +19,7 @@ python3 -m venv --system-site-packages "$HERE/.venv"
 if [ -f "$HERE/../../sdk/python/pyproject.toml" ]; then
   "$HERE/.venv/bin/pip" install -q "$HERE/../../sdk/python"
 else
-  "$HERE/.venv/bin/pip" install -q "galaxia-device @ git+https://github.com/DavidMasin/galaxia-fms#subdirectory=sdk/python"
+  "$HERE/.venv/bin/pip" install -q "galaxia-device @ git+https://github.com/Galaxia5987/galaxia-fms#subdirectory=sdk/python"
 fi
 
 echo "3/4 The field devices' Wi-Fi ($WIFI_NAME)"

@@ -23,7 +23,7 @@ gpio = ["gpiozero>=2.0"]
 test = ["pytest>=8", "gpiozero>=2.0"]
 
 [project.urls]
-Source = "https://github.com/DavidMasin/galaxia-fms"
+Source = "https://github.com/Galaxia5987/galaxia-fms"
 
 [tool.setuptools.packages.find]
 where = ["src"]

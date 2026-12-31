@@ -24,7 +24,7 @@ copy the `.uf2` onto the board while holding BOOTSEL), and `mpremote` on the com
 With the board on USB and connected to the internet through the computer:
 
 ```sh
-mpremote mip install github:DavidMasin/galaxia-fms/sdk/micropython/package.json@main
+mpremote mip install github:Galaxia5987/galaxia-fms/sdk/micropython/package.json@main
 ```
 
 That installs `galaxia.py` and its one dependency, `mqtt_as` (peterhinch/micropython-mqtt), pinned to commit

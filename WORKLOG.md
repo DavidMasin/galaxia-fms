@@ -4987,3 +4987,23 @@ open, a newer version over it, with the token, and changed from one kind of comp
 
 David asked for a release once the setup program of the cameras is finished. This is 1.5.0 with that added and nothing else, so the
 setup programs of the field and driver station computer from 1.5.0 can be used beside it.
+
+## 2026-12-31: The repository moved to the team
+
+David moved the repository from `DavidMasin/galaxia-fms` to `Galaxia5987/galaxia-fms`. GitHub sends the old addresses on, so
+clones, downloads and links go on working. One thing did not: the Update button compared the address of each file in
+GitHub's answer with the old one, and that answer names the new owner now. Every installed version up to 1.5.1 says "This
+release has no package for the Update button."
+
+**Decided:** the button makes the address of each file itself, from the release's number and the file's name, and no longer
+looks at the one in the answer, so another move does not break it. The signature and the checksum are checked as before. Links
+name the new place. The Go module path stays `github.com/DavidMasin/galaxia-fms`: it is a name, not an address that a
+computer looks up here, and it is in more than 600 files.
+`sdk/arduino/library.json` keeps the old link until the devices' firmware is built again, as that file counts as its source.
+**Checked:** 1.5.1's code against the real release (it says the sentence above), and that the addresses the new code makes exist.
+**Not tried:** the button on an installed program. A computer with 1.5.1 or older needs the setup program of a newer version
+once, by hand. Nobody may make a new repository `DavidMasin/galaxia-fms`: that ends the forwarding.
+
+## 2026-12-31: Release 1.5.2
+
+1.5.1 with the repaired Update button and nothing else, so that the computers installed on Friday can be updated by the button later.

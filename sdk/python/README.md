@@ -22,9 +22,9 @@ for detection in camera_detections():        # your vision loop
 Python 3.9 or newer, with [paho-mqtt](https://pypi.org/project/paho-mqtt/) 2.x (installed automatically).
 
 ```sh
-pip install "galaxia-device @ git+https://github.com/DavidMasin/galaxia-fms#subdirectory=sdk/python"
+pip install "galaxia-device @ git+https://github.com/Galaxia5987/galaxia-fms#subdirectory=sdk/python"
 # with the Raspberry Pi GPIO helpers:
-pip install "galaxia-device[gpio] @ git+https://github.com/DavidMasin/galaxia-fms#subdirectory=sdk/python"
+pip install "galaxia-device[gpio] @ git+https://github.com/Galaxia5987/galaxia-fms#subdirectory=sdk/python"
 # or from a copy of this repository:
 pip install ./sdk/python
 ```

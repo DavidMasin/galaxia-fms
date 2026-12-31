@@ -14,6 +14,7 @@ as they are.
 | `galaxia-sc-net.service` | Keeps 10.TE.AM.2 on the wired port, beside whatever address the image gives it |
 | `galaxia-sc-internet.service` | In normal mode, gives the robot the internet through the field's router (see [Internet on the robot](#internet-on-the-robot)) |
 | `galaxia-sc-voltage.service` | Publishes the battery voltage where the image's Driver Station link reads it |
+| `galaxia-sc-rsl.service` | Runs a Robot Signal Light on one of the Pi's pins: solid while the robot is disabled, blinking while it is enabled |
 | `galaxia-sc` | `galaxia-sc check` goes through everything and says what is wrong |
 
 **What has been tried.** The scripts were tried on a Linux computer with made-up hardware, the voltage program
@@ -35,23 +36,38 @@ The steps below say where that matters, and `galaxia-sc check` is there to find 
 
 ## The short way
 
-`galaxia-sc-setup.exe` (on the repository's Releases page, and in the kit's zip) makes a card that sets the Pi up
-by itself. Nobody logs in to the Pi.
+`galaxia-sc-setup.exe` (on the repository's Releases page, and in the kit's zip) does the whole card. Nobody logs
+in to the Pi, and nothing else needs installing on the computer.
 
-1. Start `galaxia-sc-setup.exe` and give it the FIRST SystemCore image file: drag the file onto the program, or
-   onto its window when it asks. `.img`, `.img.xz`, `.img.gz` and `.zip` all work. It asks for the team number and
-   the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and writes a second image beside the first,
-   such as `systemcore.team5987.img`. The original is not changed.
-2. Write that image to the SD card with Raspberry Pi Imager (Choose OS > Use custom) or balenaEtcher. If Imager
-   offers to apply OS customisation settings, answer No.
-3. Put the card in the Pi and power it. It installs the kit, restarts once by itself and is ready after about two
-   minutes: team address, CAN buses and voltage.
+1. Put the SD card (16 GB or more) in the computer and double-click `galaxia-sc-setup.exe`. Windows asks to let it
+   make changes: it needs that to write the card. Choose 1, "Everything".
+2. Give the team number and the CAN HAT's crystal (see [step 2](#2-put-the-hardware-together)), and pick the card.
+   Everything on the card is erased.
+3. It downloads SystemCore OS 2027.1.1 (875 MB, once: later cards reuse it) and CTRE's CANivore driver
+   for it, sets the image up, writes it to the card and reads it back to check it. About ten minutes.
+4. Put the card in the Pi and power it. It installs the kit and the CANivore driver, restarts once by itself and
+   is ready after about two minutes: team address, CAN HAT buses, CANivore and voltage. Windows may offer to
+   format parts of the card when it is written: press Cancel.
 
-The prepared image is good for any number of cards. For another team, run the program again, or change `TEAM=` in
-`galaxia/setup.txt` on a freshly written card before its first start.
+**Which OS build.** CTRE's CANivore driver is built for one kernel, so the program knows the builds that have one:
+2027.1.1 (kernel 6.12.121, choice 1) and 2027.0.0-beta17 (kernel 6.12.112, choice 2, `-os 2027.0.0-beta17`). Robot code
+has to be built for the OS: CTRE's page pairs 2027.1 with WPILib 2027.1-1, Phoenix 6 27.0.0-beta-1 and device firmware
+27.0.X. Code made with an older WPILib may not start on it. As of 2026-12-29 the 2027.1.1 image has been prepared and
+its files checked on another computer, and has not run on a real Pi. Downloads are kept in
+`%LOCALAPPDATA%\Galaxia\sc-setup`.
 
-**A card that is already written.** Start the program with the card in the computer. It finds the card's boot
-drive (the one with `cmdline.txt`), asks the same two questions and prepares the card in place.
+**Your own image.** Choose 3 and give the image file (`.img`, `.img.xz`, `.img.gz` or `.zip`), or drop it on the
+program. The CANivore driver is put on too, but the Pi installs it only when its kernel is the one the driver is
+built for (see [The CANivore's driver](#the-canivores-driver)); `setup.log` says which.
+
+**Only the image file**, to write with Raspberry Pi Imager or balenaEtcher yourself:
+`galaxia-sc-setup -team 5987 -no-flash`. It writes `....team5987.img` beside the downloaded image (or beside
+your own with `-image`). If Imager offers to apply OS customisation settings, answer No. The prepared image is
+good for any number of cards; for another team change `TEAM=` in `galaxia/setup.txt` on a freshly written card
+before its first start.
+
+**A card that is already written.** Choose 4. It finds the card's boot drive (the one with `cmdline.txt`), asks
+the same questions and prepares the card in place.
 
 **Seeing how it went, without logging in.** Put the card back in the computer. Its boot drive has a `galaxia`
 folder with `setup.log` (what the first start did) and, about a minute after the second start, `check.txt` (the
@@ -69,8 +85,10 @@ are still on the card: log in (`ssh systemcore@robot.local` or `systemcore.local
 **After a SystemCore system update** (an `.llupdate`) the Pi runs a fresh copy of the system without the kit.
 Set the card up again, or log in and run the line above.
 
-From the command line: `galaxia-sc-setup -team 5987 -hat-oscillator 16000000 -image systemcore.img.xz`, or
-`-card E:`. `-no-hat` is for a Pi without the HAT.
+From the command line (as administrator on Windows): `galaxia-sc-setup -team 5987 -disk 2` writes disk 2 (run
+it without `-disk` to see the list), `-image file` uses your own image, `-no-flash` or `-out file` only makes
+the image, `-card E:` sets up a card already written. `-no-hat` is for a Pi without the HAT, `-no-canivore`
+leaves the CANivore driver off and `-canivore file.ipk` puts another build's driver on.
 
 The rest of this page is the same setup step by step, for doing it by hand and for understanding what the card
 does.
@@ -138,17 +156,20 @@ What the installer changes:
   it as `config.txt.before-galaxia`):
 
       dtparam=spi=on
-      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=25
-      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can0,oscillator=16000000,interrupt=23
+      dtoverlay=mcp2515-can1,oscillator=16000000,interrupt=25
+
+  Those are the Waveshare 2-CH CAN HAT's pins. With the two numbers the other way round, which kits before
+  2026-12-17 wrote, neither bus moves a frame; running the installer again puts lines it wrote right.
 
 - In the same file it switches off the SystemCore image's own CAN lines (`dtparam=spi=off`, the `spi1`, `spi2`
   and `spi3` overlays, the `sc-mcp2518` controllers and `i2c1,pins_10_11`) by putting `#galaxia#` in front. They
   are for the five controllers on a real SystemCore's board and use pins the HAT needs: its two chip selects, its
   data lines and one of its interrupts. With `--no-hat` they are left alone.
-- It switches off the image's `limelight_canbusprocess` and `limelight_canbuswatchdog` services. The first one
+- It switches off the image's `limelight_canbusprocess`, `limelight_canbuswatchdog` and `limelight_canbusconfig` services. The first one
   sets up the five on-board controllers, fails on the virtual buses a Pi has in their place and tries again every
   five seconds, taking the HAT's buses down each time. `can-bringup.service` does its work.
-- It clears the 15 second wait at the start of the image's `robot.service`, which waits for all five buses to
+- It clears the wait (5 to 15 seconds) at the start of the image's `robot.service`, which waits for all five buses to
   report "UP", something a virtual bus never does.
 
 The SystemCore image keeps `config.txt` on a boot partition it does not mount (the second partition of the card,
@@ -188,6 +209,23 @@ prepared card's `check.txt` holds that report.
   says which of these it is.
 - To see whether devices are on a bus without any robot program: `candump can_s0` (or `can_s1`) prints their
   frames, and the check counts the frames each bus has received.
+
+## The CANivore's driver
+
+The SystemCore image has no CANivore driver. CTRE ships it as a package (`canivore-usb`, an `.ipk` file) that is
+installed on top, once per card, and it is built for one kernel, so it has to match the OS build on the card.
+The links are on CTRE's SystemCore page: https://github.com/wpilibsuite/SystemcoreTesting/blob/main/CTR-Phoenix.md
+
+- `galaxia-sc-setup` puts the driver for the chosen OS build on the card and the first start installs it, when the card's kernel
+  matches. By hand:
+- Install it from the SystemCore's own web page (its package upload), or copy the file to the Pi and run
+  `sudo opkg install <file>.ipk`. No restart is needed; `galaxia-sc check` then shows the CANivore with a CAN
+  interface.
+- CTRE has packages for OS builds alpha 14, beta 14 and 15 (kernel 6.12.77), 17 (kernel 6.12.112) and 2027.1
+  (kernel 6.12.121). `uname -r` on the Pi prints the kernel. An OS build with no package for its kernel cannot
+  use a CANivore: use a build that has one.
+- Without the driver the CANivore still shows on USB, but as a serial port only, and Phoenix Tuner X lists
+  nothing that hangs on it.
 
 ## 7. Behind the robot radio
 
@@ -344,6 +382,43 @@ reads the topic, and warns when nothing does.
 its Driver Station reports 0 V, Galaxia FMS reads `/sys/battery` from the robot itself (10.TE.AM.2, port 6810)
 and shows and logs that. The Driver Station's own display stays empty in that case.
 
+## Robot Signal Light
+
+A real SystemCore has a port for the RSL. A Pi does not, so `galaxia-sc-rsl.service` runs the light from GPIO 16,
+which is **pin 36** of the header. Neither the CAN HAT nor the image's own hardware lines use it.
+
+| The light | The robot |
+|-----------|-----------|
+| Solid | On and disabled |
+| Blinking, twice a second | Enabled, in any mode |
+| Off | The Pi is off or still starting, or its `robot_heartbeat` module is not loaded |
+
+It follows the state that enables the motor controllers (`/dev/mrccan/enabledro`), the one a real SystemCore's own
+light follows, so an E-stop, a lost Driver Station or a disable from the field makes it solid too.
+
+**Never wire the light to the pin itself.** The light runs on 12 V, and more than 3.3 V on a pin destroys the Pi. The
+pin works a switch. Either:
+
+- **A MOSFET** that switches fully on at 3.3 V, or a ready-made MOSFET board that accepts a 3.3 V signal. For a
+  bare N-channel one: pin 36 through 220 ohm to the gate, 10 kohm from gate to source, the source to ground, and the
+  light's N terminal to the drain.
+- **A relay board** that accepts a 3.3 V signal, with the light's 12 V through its contact. Many of these switch on
+  when the input is low: set `RSL_INVERT=1` for one of those. It clicks along with the blinking and wears out, so
+  the MOSFET is the better one.
+
+The rest of the wiring, with the robot off:
+
+1. 12 V from a breaker or fuse of the power distribution board to the light's **Lb** terminal, and a short jumper from
+   **Lb** to **La** (as on any FRC robot; without it the light does not work as it should).
+2. The light's **N** (the middle one) to the MOSFET, or straight to ground with a relay in the 12 V wire.
+3. The Pi's ground, **pin 34**, to the ground of the MOSFET and the power distribution board.
+
+Then `sudo galaxia-sc rsl-test` shows solid, blinking and off, whatever the robot does. The robot stays disabled.
+
+Another pin is `RSL_GPIO=<GPIO number>`, no light is `RSL_GPIO=off`. With the CAN HAT, GPIO 7 to 11, 23 and 25 are
+taken; without it, the image's own lines take most of the others. As of 2026-12-22 the light has been tried with a
+pretend pin and not on a real Pi.
+
 ## Settings
 
 `/etc/galaxia-systemcore.conf` on the Pi holds everything, with a comment on each line. After a change run
@@ -355,6 +430,8 @@ and shows and logs that. The Driver Station's own display stays empty in that ca
 | HAT buses swapped | exchange the values of `CAN_S0` and `CAN_S1` |
 | CANivore only, HAT fitted | `CAN_FORCE_VIRTUAL=1` |
 | Robot program stops with `ioctl(SIOCGIFINDEX) for CAN can_d0 failed` | `CAN_D_BUSES=20` |
+| The signal light on another pin, or none | `RSL_GPIO=12`, or `RSL_GPIO=off` |
+| The signal light is on when it should be off | `RSL_INVERT=1` |
 | Another crystal | `sudo mount /dev/mmcblk0p2 /mnt`, edit `oscillator=` on both `dtoverlay=mcp2515` lines in `/mnt/config.txt`, restart |
 | Another wired port to the radio | `ROBOT_IFACE=eth1` |
 
@@ -371,10 +448,12 @@ Run `galaxia-sc check` first, and `galaxia-sc logs` for what the services wrote.
 | Motors never enable, Driver Station shows enabled | `robot_heartbeat` is not loaded or `/dev/mrccan` is missing: the check says which |
 | The Driver Station went to E-stop and stays there | Space or Enter was pressed. `sudo systemctl restart robot` clears it |
 | Phoenix Tuner X lists no devices | No robot program on the card, or it is not running: Tuner X gets its list from the robot program (port 1250). See "Robot code" above. If the check shows the bus receiving frames, the wiring and the kit are fine |
-| A CANivore is on USB but the check says it has no CAN interface | The image on the card has no `canivore_usb` driver. Put the devices on a HAT bus, or use an image that has the driver |
+| A CANivore is on USB but the check says it has no CAN interface | The CANivore driver is not installed: see "The CANivore's driver" above |
+| A HAT bus counts a handful of frames and then stays silent, the Pi runs hot | The HAT's two interrupt pins are the wrong way round in `config.txt` (`grep mcp /proc/interrupts` shows one count racing). Run the installer again, or swap the two `interrupt=` numbers by hand, and restart |
 | A HAT bus is bus-off or hears nothing | Wrong crystal value, missing termination, or CANH and CANL swapped |
 | No Driver Station link behind the radio | The check's Network section: the team address, the cable, whether the radio answers at 10.TE.AM.1 |
 | 0 V on the Driver Station and the FMS | No voltage source: `galaxia-sc voltage` |
+| The signal light never lights | `sudo galaxia-sc rsl-test`. If it stays dark, the wiring: 12 V at Lb, ground at pin 34, the MOSFET's legs. If it lights, the check's Robot Signal Light section says why the robot's state is unknown |
 | The voltage jumps between two values | Something else also publishes `/sys/battery` (the check names it). If it is the image's `limelight_iodaemon`: `sudo systemctl disable --now limelight_iodaemon` |
 
 `/etc/diy-can-virtual-only`, the switch of the earlier hand-made setup, still works: while that file exists all
@@ -382,15 +461,15 @@ five buses are virtual.
 
 ## Files
 
-    galaxia-sc-setup.exe        prepares an image or a card (in the release zip; source in cmd/galaxia-sc-setup)
+    galaxia-sc-setup.exe        downloads the image, prepares it and writes the card (in the release zip; source in cmd/galaxia-sc-setup)
     firstboot.sh                what a prepared card runs at its first start (galaxia/setup.sh on the card)
     install.sh                  the installer (run on the Pi)
     robot-access.cmd, .ps1      chooses which devices can reach the robot, from Windows
     drive-from-home.cmd, .ps1   lets someone drive the robot from home, from Windows
     provision.ps1               finds the Pi and runs the installer from Windows
     galaxia-systemcore.conf     the settings, copied to /etc
-    sbin/galaxia-sc             check, status, team, apply, voltage, logs
+    sbin/galaxia-sc             check, status, team, apply, voltage, rsl-test, logs
     sbin/galaxia-sc-can         CAN bring-up, run once at start
     sbin/galaxia-sc-net         the team address keeper
-    systemd/                    the three services
-    bin/galaxia-sc-agent        the voltage program (in the release zip; source in cmd/galaxia-sc-agent)
+    systemd/                    the four services
+    bin/galaxia-sc-agent        the voltage and signal light program (in the release zip; source in cmd/galaxia-sc-agent)

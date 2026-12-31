@@ -5002,3 +5002,7 @@ computer looks up here, and it is in more than 600 files.
 **Checked:** 1.5.1's code against the real release (it says the sentence above), and that the addresses the new code makes exist.
 **Not tried:** the button on an installed program. A computer with 1.5.1 or older needs the setup program of a newer version
 once, by hand. Nobody may make a new repository `DavidMasin/galaxia-fms`: that ends the forwarding.
+
+## 2026-12-31: Release 1.5.2
+
+1.5.1 with the repaired Update button and nothing else, so that the computers installed on Friday can be updated by the button later.

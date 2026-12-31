@@ -4964,3 +4964,8 @@ round, as its direction is not known, until somebody puts a drawing of their own
 **Checked:** simulated films through the real camera program, live and as a recording, on Linux and on GitHub's Windows computer
 (`tracker.yml`); the page in Chromium.
 **Not tried:** real cameras, a real robot, the driver station PC. It is not in release 1.4.0.
+
+## 2026-12-31: Release 1.5.0
+
+David wants the 3D field in what he installs on Friday, 1 January. This release is 1.4.0 with that added and nothing else.
+The 3D field is inside `galaxia-camera.exe`, so it comes with `galaxia-cameras.v1.5.0.zip`.

@@ -4999,6 +4999,7 @@ release has no package for the Update button."
 looks at the one in the answer, so another move does not break it. The signature and the checksum are checked as before. Links
 name the new place. The Go module path stays `github.com/DavidMasin/galaxia-fms`: it is a name, not an address that a
 computer looks up here, and it is in more than 600 files.
+`sdk/arduino/library.json` keeps the old link until the devices' firmware is built again, as that file counts as its source.
 **Checked:** 1.5.1's code against the real release (it says the sentence above), and that the addresses the new code makes exist.
 **Not tried:** the button on an installed program. A computer with 1.5.1 or older needs the setup program of a newer version
 once, by hand. Nobody may make a new repository `DavidMasin/galaxia-fms`: that ends the forwarding.

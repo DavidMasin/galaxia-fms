@@ -5,7 +5,7 @@
   "keywords": "frc, fms, field, mqtt, sensor, led, neopixel, robotics",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Galaxia5987/galaxia-fms.git"
+    "url": "https://github.com/DavidMasin/galaxia-fms.git"
   },
   "authors": [
     {

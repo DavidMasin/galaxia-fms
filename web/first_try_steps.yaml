@@ -312,7 +312,7 @@ parts:
         title: The field in 3D
         minutes: 15
         where: driver_station
-        robot: blocks
+        robot: any
         do:
           - On the driver station computer open **http://localhost:8791/field3d** and press **Set it up and turn it on**. It needs the internet, and Python 3.12 or newer.
           - Choose a recording at the bottom in which the robot drives, and look at its film beside it.

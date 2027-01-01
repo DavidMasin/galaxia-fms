@@ -325,7 +325,7 @@ func (real *RealHardware) SetInternet(ctx context.Context, routing InternetRouti
 	}
 	switch runtime.GOOS {
 	case "windows":
-		return setInternetWindows(ctx, routing, on)
+		return setInternetWindows(ctx, runQuiet, internetHalves, routing, on)
 	case "linux":
 		return setInternetLinux(ctx, routing, on)
 	}
@@ -339,48 +339,71 @@ func runQuiet(ctx context.Context, name string, args ...string) (string, error) 
 	return strings.TrimSpace(string(output)), err
 }
 
-func setInternetWindows(ctx context.Context, routing InternetRouting, on bool) error {
+// internetHalves are the two halves of the internet: together more specific than any default route.
+var internetHalves = []string{"0.0.0.0/1", "128.0.0.0/1"}
+
+// runCommand runs a program and gives back what it said, as runQuiet does.
+type runCommand func(ctx context.Context, name string, args ...string) (string, error)
+
+// setInternetWindows may find any part of it done already: Windows keeps the name server across restarts, and the
+// routes outlive the app. So turning it on twice is no error, whatever language Windows says "already there" in.
+func setInternetWindows(ctx context.Context, run runCommand, halves []string, routing InternetRouting, on bool) error {
 	adapter := "interface=" + routing.Adapter
-	halves := []string{"0.0.0.0/1", "128.0.0.0/1"}
+	deleteDns := func() {
+		_, _ = run(ctx, "netsh", "interface", "ipv4", "delete", "dnsservers", "name="+routing.Adapter,
+			"address="+routing.Router, "validate=no")
+	}
 	if !on {
 		// Each may be gone already; what is left is read back by the caller.
 		for _, half := range halves {
-			_, _ = runQuiet(ctx, "netsh", "interface", "ipv4", "delete", "route", "prefix="+half, adapter,
+			_, _ = run(ctx, "netsh", "interface", "ipv4", "delete", "route", "prefix="+half, adapter,
 				"nexthop="+routing.Router, "store=active")
 		}
-		_, _ = runQuiet(ctx, "netsh", "interface", "ipv4", "delete", "dnsservers", "name="+routing.Adapter,
-			"address="+routing.Router, "validate=no")
+		deleteDns()
 		return nil
 	}
-	add := func(args ...string) error {
-		output, err := runQuiet(ctx, "netsh", args...)
-		if err != nil && !strings.Contains(strings.ToLower(output), "already exists") {
-			if strings.Contains(strings.ToLower(output), "elevation") || strings.Contains(output, "administrator") {
-				return errors.New("Windows wants an administrator for this: start the field app with \"Run as " +
-					"administrator\"")
-			}
-			return fmt.Errorf("netsh %s: %s", strings.Join(args, " "), output)
+	problem := func(output string, args []string) error {
+		if !elevated() || strings.Contains(strings.ToLower(output), "elevation") ||
+			strings.Contains(output, "administrator") {
+			return errors.New("Windows wants an administrator for this: start the field app with \"Run as " +
+				"administrator\"")
 		}
-		return nil
+		return fmt.Errorf("netsh %s: %s", strings.Join(args, " "), output)
+	}
+	addRoute := func(args ...string) error {
+		add := append([]string{"interface", "ipv4", "add", "route"}, args...)
+		output, err := run(ctx, "netsh", add...)
+		if err == nil || strings.Contains(strings.ToLower(output), "already exists") {
+			return nil
+		}
+		// "set" only works on a route that is there.
+		if _, err = run(ctx, "netsh", append([]string{"interface", "ipv4", "set", "route"}, args...)...); err == nil {
+			return nil
+		}
+		return problem(output, add)
 	}
 	// The driver stations' networks first, so that no moment sends them anywhere but the field radio. Kept across
 	// restarts: it says only what the field's gateway says already.
 	if routing.Gateway != "" {
-		if err := add("interface", "ipv4", "add", "route", "prefix=10.0.0.0/8", adapter,
-			"nexthop="+routing.Gateway, "metric=1", "store=persistent"); err != nil {
+		if err := addRoute("prefix=10.0.0.0/8", adapter, "nexthop="+routing.Gateway, "metric=1",
+			"store=persistent"); err != nil {
 			return err
 		}
 	}
 	// The internet only until the computer restarts, which leaves it off.
 	for _, half := range halves {
-		if err := add("interface", "ipv4", "add", "route", "prefix="+half, adapter, "nexthop="+routing.Router,
-			"metric=1", "store=active"); err != nil {
+		if err := addRoute("prefix="+half, adapter, "nexthop="+routing.Router, "metric=1",
+			"store=active"); err != nil {
 			return err
 		}
 	}
-	if err := add("interface", "ipv4", "add", "dnsservers", "name="+routing.Adapter, "address="+routing.Router,
-		"index=1", "validate=no"); err != nil {
-		return err
+	// Taken off the list first: Windows refuses a name server that is on it already, and it has to be the first one.
+	deleteDns()
+	dns := []string{"interface", "ipv4", "add", "dnsservers", "name=" + routing.Adapter, "address=" + routing.Router,
+		"index=1", "validate=no"}
+	if output, err := run(ctx, "netsh", dns...); err != nil &&
+		!strings.Contains(strings.ToLower(output), "already in the list") {
+		return problem(output, dns)
 	}
 	if routing.Wifi {
 		return openDnsFirewall(ctx)
@@ -398,7 +421,7 @@ func setInternetLinux(ctx context.Context, routing InternetRouting, on bool) err
 			return fmt.Errorf("ip route: %s", output)
 		}
 	}
-	for _, half := range []string{"0.0.0.0/1", "128.0.0.0/1"} {
+	for _, half := range internetHalves {
 		if output, err := runQuiet(ctx, "ip", "route", verb, half, "via", routing.Router); err != nil && on {
 			return fmt.Errorf("ip route: %s", output)
 		}
@@ -549,7 +572,10 @@ func (controller *Controller) startInternet(ctx context.Context) {
 			"again once the match ends.")
 		return
 	}
-	if err := controller.Hardware.SetInternet(ctx, controller.Profile.internetRouting(), true); err != nil {
+	routing := controller.Profile.internetRouting()
+	if err := controller.Hardware.SetInternet(ctx, routing, true); err != nil {
+		// As in SetInternet: what got through is taken back, so that "off" is true.
+		_ = controller.Hardware.SetInternet(ctx, routing, false)
 		controller.setInternetState(false, "The internet was on when the app closed, and could not be turned on "+
 			"again: "+err.Error())
 		return

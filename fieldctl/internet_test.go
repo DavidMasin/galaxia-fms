@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"github.com/stretchr/testify/assert"
 	"net"
+	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -391,4 +393,99 @@ func TestInternetAllowed(t *testing.T) {
 	assert.False(t, controller.InternetAllowed(net.ParseIP("10.0.100.121")))
 	// This computer's own lookups always go through.
 	assert.True(t, controller.InternetAllowed(net.ParseIP("10.0.100.5")))
+}
+
+// pretendNetsh is Windows' netsh as far as the internet goes: it refuses what is there already, in the words given.
+type pretendNetsh struct {
+	routes             map[string]bool
+	dns                []string
+	routeSaid, dnsSaid string
+	refuseDns          bool
+}
+
+func (netsh *pretendNetsh) run(ctx context.Context, name string, args ...string) (string, error) {
+	value := func(key string) string {
+		for _, arg := range args {
+			if after, found := strings.CutPrefix(arg, key+"="); found {
+				return after
+			}
+		}
+		return ""
+	}
+	failed := errors.New("exit status 1")
+	route := value("prefix") + " " + value("nexthop")
+	switch strings.Join(args[2:4], " ") {
+	case "add route":
+		if netsh.routes[route] {
+			return netsh.routeSaid, failed
+		}
+		netsh.routes[route] = true
+	case "set route":
+		if !netsh.routes[route] {
+			return "Element not found.", failed
+		}
+	case "delete route":
+		delete(netsh.routes, route)
+	case "add dnsservers":
+		if netsh.refuseDns {
+			return "The parameter is incorrect.", failed
+		}
+		if slices.Contains(netsh.dns, value("address")) {
+			return netsh.dnsSaid, failed
+		}
+		netsh.dns = slices.Insert(netsh.dns, 0, value("address"))
+	case "delete dnsservers":
+		netsh.dns = slices.DeleteFunc(netsh.dns, func(server string) bool { return server == value("address") })
+	}
+	return "", nil
+}
+
+// The field computer of 2027-01-01: the router was still on Windows' list of name servers from the last time.
+func TestInternetOnWindowsWhenPartOfItIsThereAlready(t *testing.T) {
+	routing := InternetRouting{Adapter: "Ethernet", Gateway: "10.0.100.2", Router: "10.0.100.9"}
+	for _, said := range [][2]string{
+		{"The object already exists.", "The object is already in the list."},
+		{"Das Objekt ist bereits vorhanden.", "Das Objekt befindet sich bereits in der Liste."},
+	} {
+		netsh := &pretendNetsh{routes: map[string]bool{}, dns: []string{"1.1.1.1", "10.0.100.9"}, routeSaid: said[0],
+			dnsSaid: said[1]}
+		for range 2 {
+			assert.NoError(t, setInternetWindows(t.Context(), netsh.run, internetHalves, routing, true))
+			assert.Equal(t, []string{"10.0.100.9", "1.1.1.1"}, netsh.dns)
+			assert.Equal(t, map[string]bool{"10.0.0.0/8 10.0.100.2": true, "0.0.0.0/1 10.0.100.9": true,
+				"128.0.0.0/1 10.0.100.9": true}, netsh.routes)
+		}
+		for range 2 {
+			assert.NoError(t, setInternetWindows(t.Context(), netsh.run, internetHalves, routing, false))
+			assert.Equal(t, []string{"1.1.1.1"}, netsh.dns)
+			assert.Equal(t, map[string]bool{"10.0.0.0/8 10.0.100.2": true}, netsh.routes)
+		}
+		netsh.refuseDns = true
+		assert.ErrorContains(t, setInternetWindows(t.Context(), netsh.run, internetHalves, routing, true),
+			"parameter is incorrect", "what really fails is still said")
+	}
+}
+
+// halfInternet is a computer on which turning the internet on fails halfway.
+type halfInternet struct {
+	*SimulatedHardware
+}
+
+func (half *halfInternet) SetInternet(ctx context.Context, routing InternetRouting, on bool) error {
+	_ = half.SimulatedHardware.SetInternet(ctx, routing, on)
+	if on {
+		return errors.New("it failed halfway")
+	}
+	return nil
+}
+
+func TestInternetThatFailsAtTheStartIsTakenBack(t *testing.T) {
+	controller, hardware := internetProfile(t)
+	controller.Hardware = &halfInternet{hardware}
+	assert.NoError(t, os.WriteFile(controller.internetPath(), []byte("on\n"), 0o644))
+	controller.startInternet(t.Context())
+	assert.False(t, controller.State().Internet.On)
+	assert.Contains(t, controller.State().Internet.Error, "it failed halfway")
+	hop, _ := hardware.RouteNextHop(t.Context(), internetPublicProbe)
+	assert.Equal(t, "10.0.100.2", hop, "nothing goes to the router while the tile says off")
 }

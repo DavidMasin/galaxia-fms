@@ -529,6 +529,16 @@ func TestSetupSettingsBackupRestoreDb(t *testing.T) {
 	assert.Contains(t, recorder.Body.String(), "Could not read uploaded database backup file")
 	assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
 
+	// The file may hand the robots to Galaxia, so it is refused while a match or a clock is starting or running.
+	for _, state := range []field.MatchState{field.Countdown, field.InMatch} {
+		web.arena.MatchState = state
+		recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", bytes.NewBuffer(bytes.Clone(backupBody.Bytes())))
+		assert.Equal(t, 409, recorder.Code)
+		assert.Contains(t, recorder.Body.String(), "stop it before you load a database")
+		assert.NotEqual(t, "Chezy Champs", web.arena.EventSettings.Name)
+	}
+	web.arena.MatchState = field.PreMatch
+
 	// Check restoring with the backup retrieved before.
 	recorder = web.postFileHttpResponse("/setup/db/restore", "databaseFile", backupBody)
 	assert.Equal(t, "Chezy Champs", web.arena.EventSettings.Name)

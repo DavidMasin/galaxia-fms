@@ -755,7 +755,10 @@ Added:
   as if the stop was pressed and **latches a fault**. The fault stays until an operator clears it on the Devices
   page or Match Play, and only clears if the device is back and reporting safe.
 - A match cannot start while a device bound to a stop is offline or faulted, or while any device marked
-  **required** is offline.
+  **required** is offline. The stop panel of the driver station app is the one exception, and only while the driver
+  stations enable the robots (normal mode, driver stations in control): it leaves Galaxia then, its stop being the
+  Driver Station's space bar, so neither its absence nor the fault of its leaving holds up a clock. Both count again as
+  soon as Galaxia holds the robots. Stop boxes are always waited for, because they also stop what moves on the field.
 - **A wireless device must never be the only E-stop path.** The driver station E-stops and the wired field stops
   are the primary stops. A wireless stop box is a convenience on top of them.
 

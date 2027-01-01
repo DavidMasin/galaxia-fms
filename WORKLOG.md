@@ -5061,3 +5061,23 @@ field, the driver station and the cameras are those of 1.5.2 with another versio
 
 **Decided:** 1.6.0 and not 1.5.3, as the setup program does new things. The notes say that nobody needs it for the field.
 **Not tried:** a real Pi with a real light, OS 2027.1.1 on a real Pi, writing a card on Windows.
+
+## 2027-01-01: The practice clock in normal mode waited for a stop panel that had left
+
+First day at the field, on 1.6.0. In normal mode **Start the clock** waited for `stop device ds-galaxia "Driver station stop
+panel" ... is offline`. The driver station app takes its stop panel out of Galaxia there on purpose (`stopsThroughFms`), and the
+start conditions still asked for it. With Galaxia left running through the change of mode it was worse: the panel's leaving latched
+a fault, which is an E-stop of the station and cannot be cleared while the panel is away.
+
+**Decided:** where the driver stations enable the robots, neither the absence nor the fault of a driver station's stop panel holds up
+a start or calls off a countdown. This goes for any match there and not only practice. Everything else still does: stop boxes and any
+device with a field stop (they also stop what moves on the field), required devices, the start button, field checks, the PLC, and a
+panel that is connected and pressed. The fault stays latched and counts again the moment Galaxia holds the robots, so a start there
+needs the panel back and the fault cleared, as before. What moves on the field also stays still until then, as before.
+**Found on the way:** loading a database file during a clock could have handed the robots to Galaxia in the middle of it. It is
+refused now while a match or a clock runs. The other ways to that setting were refused already.
+**Not tried:** the real field. The field computer needs the new `galaxia-fms.exe`; the driver station app stays as it is.
+
+## 2027-01-01: Release 1.6.1
+
+1.6.0 with the practice clock above and the internet repair of PR 274. Only the programs of the field computer behave differently.

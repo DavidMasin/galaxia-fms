@@ -1489,7 +1489,12 @@ func (arena *Arena) getReadyConditions() []string {
 	}
 
 	// Field devices: a stop device that is offline or faulted, a required device that is offline, a field stop.
-	conditions = append(conditions, arena.Devices.StartConditions()...)
+	// Where the driver stations enable the robots, their own stop panels have left and are not waited for.
+	if arena.EventSettings.DriverStationsInControl {
+		conditions = append(conditions, arena.Devices.StartConditionsWithoutRobots()...)
+	} else {
+		conditions = append(conditions, arena.Devices.StartConditions()...)
+	}
 	conditions = append(conditions, arena.Automation.StartConditions()...)
 
 	return conditions
@@ -1691,6 +1696,9 @@ func (arena *Arena) logExpressionError(expression *gamedef.Expr, what string, er
 // stop aborts the match.
 func (arena *Arena) handlePlcInputOutput() {
 	deviceStops := arena.Devices.Stops()
+	if arena.EventSettings.DriverStationsInControl {
+		deviceStops = arena.Devices.StopsWithoutRobots()
+	}
 	if !arena.Plc.IsEnabled() {
 		// Without a PLC the only physical stops are those of field devices. Stops can still be made in software (the
 		// team E-stop displays), so every station's stops are latched and released at the same points as with a PLC.

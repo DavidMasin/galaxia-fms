@@ -695,6 +695,13 @@ func (web *Web) replaceDatabase(w http.ResponseWriter, r *http.Request, tempFile
 		handleWebErr(w, err)
 		return tempFilePath
 	}
+	// Asked after the backup, which lets go of the arena's lock. The file may say that Galaxia holds the robots, and a
+	// clock that runs was started without a check of them.
+	if state := web.arena.MatchState; state == field.Countdown || state == field.InMatch {
+		web.renderSettingsWithStatus(w, r, "A match or a clock is running: stop it before you load a database.",
+			settingsTabFromRequest(r), http.StatusConflict)
+		return tempFilePath
+	}
 
 	// The accounts are the field's and not the event's: they stay as they are, with the field's id and name.
 	restored, err := model.OpenDatabase(tempFilePath)

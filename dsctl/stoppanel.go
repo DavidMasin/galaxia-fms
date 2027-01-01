@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/gorilla/websocket"
 	"net/url"
 	"strings"
@@ -135,7 +136,7 @@ func (panel *StopPanel) update(change func(*PanelState)) {
 }
 
 var manifest = map[string]any{
-	"proto": 1, "name": "Driver station stop panel", "fw": "galaxia-ds",
+	"proto": 1, "name": "Driver station stop panel", "fw": device.DriverStationPanelFirmware,
 	"channels": []map[string]any{
 		{"id": "estop", "dir": "in", "type": "digital", "name": "E-stop"},
 		{"id": "astop", "dir": "in", "type": "digital", "name": "A-stop"},

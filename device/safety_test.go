@@ -209,3 +209,41 @@ func TestStopSeededFromLastReading(t *testing.T) {
 	assert.True(t, h.m.Stops().Stations["B2"].AStop)
 	assert.Empty(t, h.m.TakeFieldActions(), "seeding a level fires nothing")
 }
+
+// Only the stop panel of a driver station app is not waited for where the driver stations enable the robots.
+func TestConditionsWithoutRobots(t *testing.T) {
+	h := newHarness(t)
+	h.bind(stopBindings)
+	stopBox(h).Disconnect()
+	assert.Len(t, h.m.StartConditions(), 3)
+	assert.Equal(t, h.m.StartConditions(), h.m.StartConditionsWithoutRobots(), "a stop box also stops what moves")
+	assert.Equal(t, h.m.Stops(), h.m.StopsWithoutRobots())
+	assert.True(t, h.m.Stops().Stations["R1"].EStop)
+
+	panel := func(fieldStop string) {
+		h.bind(`
+inputs:
+  - { id: estop-r1, device: panel, channel: estop, action: { field: estop, station: R1 } }
+  - { id: second, device: panel, channel: astop, action: { field: ` + fieldStop + ` } }
+`)
+	}
+	_, err := h.m.AuthenticateLocal(VirtualTransportName, "panel")
+	require.Nil(t, err)
+	require.Nil(t, h.m.Approve("panel"))
+	dev, err := h.virtual.Connect(&Manifest{Proto: 1, ID: "panel", Firmware: DriverStationPanelFirmware,
+		Channels: []*Channel{digital("estop"), digital("astop")}})
+	require.Nil(t, err)
+	panel("astop, station: R1")
+	h.clock.Advance(time.Minute)
+	dev.Disconnect()
+	assert.Len(t, h.m.StartConditions(), 2)
+	assert.Empty(t, h.m.StartConditionsWithoutRobots())
+	assert.Equal(t, StationStop{EStop: true, AStop: true}, h.m.Stops().Stations["R1"])
+	assert.Equal(t, StationStop{}, h.m.StopsWithoutRobots().Stations["R1"])
+	assert.Len(t, h.m.Faults(), 2, "the faults stay for when the FMS holds the robots")
+
+	// One that somebody also made a field stop is waited for.
+	panel("field_stop")
+	assert.NotEmpty(t, h.m.StartConditionsWithoutRobots())
+	assert.True(t, h.m.StopsWithoutRobots().Stations["R1"].EStop)
+}

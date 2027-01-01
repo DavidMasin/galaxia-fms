@@ -71,6 +71,9 @@ In normal mode, and while the driver stations are in control, Galaxia neither en
 says **Start the clock**, no robot has to be connected, and the field itself notes no battery or connection for the run. The driver
 enables and stops the robot on the Driver Station.
 
+The stop panel of the driver station app is not in Galaxia then, and the clock does not wait for it. It does wait for everything else
+that is set up to hold a start: stop boxes, field stops, required devices, the start button, field checks and the PLC.
+
 If the field also recorded the robot meanwhile (**Run**, **Robot**), the run links to each recording, in every mode. When it was only a
 clock, the link says the lowest battery of that recording and whether the connection was lost.
 

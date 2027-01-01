@@ -1,6 +1,7 @@
 package field
 
 import (
+	"github.com/DavidMasin/galaxia-fms/device"
 	"github.com/DavidMasin/galaxia-fms/gamedef"
 	"github.com/DavidMasin/galaxia-fms/model"
 	"github.com/DavidMasin/galaxia-fms/scoring"
@@ -444,4 +445,106 @@ automations:
 	raise := arena.Automation.Status().Automations[0]
 	assert.Equal(t, before+1, raise.Count, "the load asked for it")
 	assert.Contains(t, raise.LastText, "may not move")
+}
+
+// stopPanelArena is a field ready for practice at B2 with the stop panel of the driver station app there.
+func stopPanelArena(t *testing.T) (*Arena, func() *device.VirtualDevice) {
+	arena := practiceArena(t, PracticeDriving)
+	startDevices(t, arena, false)
+	connect := func() *device.VirtualDevice {
+		panel, err := arena.DeviceVirtual.Connect(&device.Manifest{
+			Proto: 1, ID: "ds-galaxia", Name: "Driver station stop panel", Firmware: device.DriverStationPanelFirmware,
+			Channels: []*device.Channel{
+				{ID: "estop", Dir: device.DirIn, Type: device.TypeDigital},
+				{ID: "astop", Dir: device.DirIn, Type: device.TypeDigital},
+			},
+		})
+		require.Nil(t, err)
+		return panel
+	}
+	// Known beforehand: a panel let in only now may drop its connection for a few seconds without a fault.
+	_, err := arena.Devices.CreateDevice("ds-galaxia", "Driver station stop panel")
+	require.Nil(t, err)
+	panel := connect()
+	bindDevices(t, arena, `
+inputs:
+  - { id: ds-galaxia-estop, device: ds-galaxia, channel: estop, action: { field: estop, station: B2 } }
+  - { id: ds-galaxia-astop, device: ds-galaxia, channel: astop, action: { field: astop, station: B2 } }
+`)
+	require.Nil(t, arena.Devices.SetRequired("ds-galaxia", true))
+	arena.Update()
+	require.Empty(t, arena.getReadyConditions())
+	panel.Disconnect()
+	arena.Update()
+	return arena, connect
+}
+
+// In normal mode the driver station app takes its stop panel out of Galaxia, so the clock must not wait for it.
+func TestAClockDoesNotWaitForTheStopPanelThatLeft(t *testing.T) {
+	arena, connect := stopPanelArena(t)
+	arena.EventSettings.CountdownMode = model.CountdownQuick
+	require.Nil(t, arena.SetDriverStationsInControl(true))
+	arena.Update()
+	assert.Equal(t, "ready", arena.Practice().State, "%v", arena.Practice().WaitingFor)
+	require.Nil(t, arena.StartPractice())
+	arena.Update()
+	assert.Equal(t, Countdown, arena.MatchState, "the panel's fault does not call the countdown off either")
+	require.Nil(t, arena.StopPractice())
+
+	arena.EventSettings.CountdownMode = model.CountdownOff
+	startPractice(t, arena)
+	assert.False(t, arena.AllianceStations["B2"].EStop)
+	require.Nil(t, arena.StopPractice())
+	require.Nil(t, arena.NextPractice())
+
+	// A panel that is there after all, and pressed, is a stop like any other.
+	panel := connect()
+	require.Nil(t, panel.SetInput("estop", 1))
+	arena.Update()
+	assert.ErrorContains(t, arena.StartPractice(), "an emergency stop is active (B2)")
+}
+
+// Where Galaxia holds the robots a start waits for the stop panel, whatever a clock did before.
+func TestAStartWaitsForTheStopPanelWhereGalaxiaHoldsTheRobots(t *testing.T) {
+	arena, connect := stopPanelArena(t)
+	blocked := func() {
+		t.Helper()
+		err := arena.StartPractice()
+		assert.ErrorContains(t, err, "is offline")
+		assert.ErrorContains(t, err, "has a fault (it disconnected)")
+		assert.ErrorContains(t, err, "required device ds-galaxia")
+		assert.Equal(t, PreMatch, arena.MatchState)
+	}
+	blocked()
+
+	// Neither a clock that is being counted down to nor one that runs is carried over.
+	require.Nil(t, arena.SetDriverStationsInControl(true))
+	arena.Update()
+	startPractice(t, arena)
+	assert.ErrorContains(t, arena.SetDriverStationsInControl(false), "stop it first")
+	require.Nil(t, arena.StopPractice())
+	require.Nil(t, arena.NextPractice())
+	arena.EventSettings.CountdownMode = model.CountdownQuick
+	require.Nil(t, arena.StartPractice())
+	assert.ErrorContains(t, arena.SetDriverStationsInControl(false), "stop it first")
+	require.Nil(t, arena.StopPractice())
+
+	// A clock that was ready to start is not ready any more, before and after the next pass of the loop.
+	require.Nil(t, arena.SetDriverStationsInControl(false))
+	blocked()
+	arena.Update()
+	blocked()
+	assert.True(t, arena.AllianceStations["B2"].EStop)
+
+	// An ordinary match waits as well, and the panel's return alone does not clear its fault.
+	require.Nil(t, arena.LoadMatch(&model.Match{Type: model.Test, Blue2: 254}))
+	assert.ErrorContains(t, arena.StartMatch(), "is offline")
+	require.Nil(t, arena.NextPractice())
+	connect()
+	arena.Update()
+	assert.ErrorContains(t, arena.StartPractice(), "has a fault (it disconnected)")
+	require.Nil(t, arena.Devices.ClearFaults("ds-galaxia"))
+	connectRobot(arena, "B2")
+	arena.Update()
+	assert.Empty(t, arena.getReadyConditions())
 }

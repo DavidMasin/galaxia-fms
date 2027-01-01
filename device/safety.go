@@ -197,14 +197,45 @@ func (m *Manager) dropStaleFaults() {
 	}
 }
 
+// DriverStationPanelFirmware is what the stop panel of the driver station app says it runs.
+const DriverStationPanelFirmware = "galaxia-ds"
+
+// driverStationPanel reports whether the device is the stop panel of a driver station app, with nothing bound to it but
+// the stops of stations. Such a panel does nothing but stop a robot through the FMS, so it leaves the FMS, by itself,
+// whenever the driver stations enable the robots. A stop box on the field stays, and so does any device with a field
+// stop: those also stop what moves on the field. The caller holds mu.
+func (m *Manager) driverStationPanel(deviceID string) bool {
+	dev := m.devices[deviceID]
+	if dev == nil || dev.manifest == nil || dev.manifest.Firmware != DriverStationPanelFirmware {
+		return false
+	}
+	for _, binding := range m.set.stops {
+		if binding.ref.Device == deviceID && binding.def.Action.Field == ActionFieldStop {
+			return false
+		}
+	}
+	return true
+}
+
 // Stops returns the stops field devices ask for. A stop binding is active while its input is active or while a
 // fault is latched on it. The arena combines these with the PLC's stops.
 func (m *Manager) Stops() Stops {
+	return m.stops(false)
+}
+
+// StopsWithoutRobots is Stops for a field whose driver stations enable the robots: the fault a driver station's stop
+// panel got by leaving is no stop there. The fault stays latched, and counts again once the FMS holds the robots.
+func (m *Manager) StopsWithoutRobots() Stops {
+	return m.stops(true)
+}
+
+func (m *Manager) stops(panelsAway bool) Stops {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	stops := Stops{Stations: make(map[string]StationStop)}
 	for _, binding := range m.set.stops {
-		active := binding.state.level || m.faults[binding.def.ID] != nil
+		faulted := m.faults[binding.def.ID] != nil && !(panelsAway && m.driverStationPanel(binding.ref.Device))
+		active := binding.state.level || faulted
 		station := binding.def.Action.Station
 		switch binding.def.Action.Field {
 		case ActionEStop:
@@ -226,6 +257,16 @@ func (m *Manager) Stops() Stops {
 // bound to a stop that is not connected and approved, or is faulted, a required device that is offline, and a
 // field stop from a device.
 func (m *Manager) StartConditions() []string {
+	return m.startConditions(false)
+}
+
+// StartConditionsWithoutRobots is StartConditions for a field whose driver stations enable the robots: it does not wait
+// for the driver stations' stop panels, which are not there then.
+func (m *Manager) StartConditionsWithoutRobots() []string {
+	return m.startConditions(true)
+}
+
+func (m *Manager) startConditions(panelsAway bool) []string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var conditions []string
@@ -247,6 +288,9 @@ func (m *Manager) StartConditions() []string {
 		}
 	}
 	for _, deviceID := range sortedKeys(stopsByDevice) {
+		if panelsAway && m.driverStationPanel(deviceID) {
+			continue
+		}
 		dev := m.devices[deviceID]
 		label := fmt.Sprintf("stop device %s (%s)", m.label(deviceID), strings.Join(stopsByDevice[deviceID], ", "))
 		switch {
@@ -273,7 +317,7 @@ func (m *Manager) StartConditions() []string {
 	}
 	for _, deviceID := range sortedKeys(m.devices) {
 		dev := m.devices[deviceID]
-		if dev.record.Required && !dev.online() {
+		if dev.record.Required && !dev.online() && !(panelsAway && m.driverStationPanel(deviceID)) {
 			conditions = append(conditions, fmt.Sprintf("required device %s is offline", m.label(deviceID)))
 		}
 	}

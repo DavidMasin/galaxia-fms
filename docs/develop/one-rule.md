@@ -80,5 +80,5 @@ No test searches the code for such words, so whoever reads a change has to look 
 
 - [Game files, the full reference](../game-definition.md)
 - [The 2025 game from its manual alone](../milestones/kickoff-2025.md): what the rule was worth on a try, and the five general
-  abilities that the engine needed for it.
+    abilities that the engine needed for it.
 - [How the score is made from the file](../architecture.md#live-score-m3b)

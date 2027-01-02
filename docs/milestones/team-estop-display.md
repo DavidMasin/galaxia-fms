@@ -16,35 +16,35 @@ added what the other port had and it lacked (listed below). How it works is in
 ## What works
 
 - **A touch screen at each station** (`/displays/team_estop?station=R1` to `B3`, in the Display menu under Team
-  E-Stop, and a display type of its own on Setup → Displays). It shows the team number on a bar in the colour of
-  its alliance, the match clock, the station and the phase that is running, and two large buttons, E-STOP and
-  A-STOP, that stop that station's robot and no other.
+      E-Stop, and a display type of its own on Setup → Displays). It shows the team number on a bar in the colour of
+      its alliance, the match clock, the station and the phase that is running, and two large buttons, E-STOP and
+      A-STOP, that stop that station's robot and no other.
 - **E-STOP** works during the countdown and the match, and stays until the match is over. During the countdown it
-  calls the start off, as every team E-stop does.
+      calls the start off, as every team E-stop does.
 - **A-STOP** before the match (or during a timeout or the countdown) makes the robot sit out autonomous without
-  keeping the match from starting; the team can take it back until the match starts. It is also held through a
-  phase that a game puts before its autonomous one. Pressed during autonomous, it stops the robot until autonomous
-  is over.
+      keeping the match from starting; the team can take it back until the match starts. It is also held through a
+      phase that a game puts before its autonomous one. Pressed during autonomous, it stops the robot until autonomous
+      is over.
 - **The buttons on the field always win**, the PLC's and field devices' alike. While one holds the A-stop the
-  display cannot release it, and letting go of it releases the display's A-stop too.
+      display cannot release it, and letting go of it releases the display's A-stop too.
 - **Only a referee's or an admin's login makes the buttons work**, or anyone's while logins are off. The display
-  itself opens without one and shows NOT LOGGED IN with a link to log in. The login is checked for every press and
-  once a second, so a session that ends shows at once.
+      itself opens without one and shows NOT LOGGED IN with a link to log in. The login is checked for every press and
+      once a second, so a session that ends shows at once.
 - **A login made from the display lasts 16 hours**, through browser restarts, and is then refused by the server.
-  Other logins are unchanged.
+      Other logins are unchanged.
 - **Every press is recorded**, carried out or refused: a line in the log with the display, its nickname, address
-  and station, and a `station.stop_command` event with the login too, which the journal keeps for 30 days and
-  webhooks can subscribe to.
+      and station, and a `station.stop_command` event with the login too, which the journal keeps for 30 days and
+      webhooks can subscribe to.
 - **A display set up for something that is not a station** still opens, says so, and refuses every press.
 
 ## How to use it
 
 1. Open Display → Team E-Stop → the station on the screen at that station (or set an existing display to Team
-   E-Stop on Setup → Displays).
+     E-Stop on Setup → Displays).
 2. If logins are on, tap the NOT LOGGED IN banner and log in as a referee or admin. The display stays logged in
-   until the next morning.
+     until the next morning.
 3. During a match the team taps E-STOP; before the match, A-STOP. Tapping A-STOPPED again before the match starts
-   takes it back.
+     takes it back.
 
 ## What was adapted from the pull request, and why
 
@@ -61,14 +61,15 @@ added what the other port had and it lacked (listed below). How it works is in
 ## The second commit
 
 Added on top of `2d0148b`, from the other port:
+
 - The `station.stop_command` event (`web/team_estop_display.go`), in the webhook catalogue and the docs.
 - A pre-match A-stop held through a phase that comes before the first autonomous phase, and A-stops accepted
-  during one (`Arena.autonomousAhead`). Before, entering such a phase released the A-stop, so the robot would have
-  run autonomous after all; that was a bug, not a choice, so the behaviour of `2d0148b` changed there.
+      during one (`Arena.autonomousAhead`). Before, entering such a phase released the A-stop, so the robot would have
+      run autonomous after all; that was a bug, not a choice, so the behaviour of `2d0148b` changed there.
 - A test that a field device's A-stop button wins over the display, as the PLC's does. The code already treated it
-  so; nothing in it changed.
+      so; nothing in it changed.
 - These docs: the architecture notes extended, two stale passages about stops without a PLC corrected, README,
-  `docs/devices.md`, `docs/webhooks.md`, and this report.
+      `docs/devices.md`, `docs/webhooks.md`, and this report.
 
 Where the two ports differed and `2d0148b` was kept: a pre-match A-stop cannot be released during the countdown,
 and a game without an autonomous phase accepts an A-stop before the match (it is released when the match starts).
@@ -97,7 +98,7 @@ detector on `field` and `web` (no data race).
 ## Limits
 
 - The display offers "release" for a pre-match A-stop while a button also holds it; the server refuses, and the
-  display shows why. It cannot tell, because whether a button holds the A-stop is not sent to it.
+      display shows why. It cannot tell, because whether a button holds the A-stop is not sent to it.
 - Not tried on a real field: no touch screen at a station, and no PLC or device button pressed together with the
-  display.
+      display.
 - The display shows no countdown animation and plays no sounds.

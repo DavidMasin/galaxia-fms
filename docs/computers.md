@@ -1,8 +1,16 @@
+---
+title: Which computer can open which
+description: Choose which computers on the field may open another one, with galaxia-guard and its firewall rules.
+---
+
 # Which computers can open which
 
 By default every computer on the field network can reach every other one. `galaxia-guard` lets you choose, for one
 computer, which others may: nobody, or only the ones you tick. It is off until you set it up on that computer and
-choose a rule.
+choose a rule. This page is for whoever looks after the field's computers.
+
+> [!NOTE]
+> Tried on test computers with Windows and Linux. Not tried on a real field yet.
 
 ## Setting it up
 

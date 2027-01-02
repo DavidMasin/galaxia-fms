@@ -16,13 +16,13 @@ yourself.
 Once it is set up:
 
 - each match is recorded to its own file, named after the event and the match, from the countdown until a few
-  seconds after the match ends;
+    seconds after the match ends;
 - OBS switches scenes as the match goes: one when a match is loaded, one for the countdown and the match, one when
-  the final score is shown;
+    the final score is shown;
 - the score bar, timer and countdown come from Galaxia's audience display, added to OBS as a browser source with a
-  transparent background, so they sit on top of the camera;
+    transparent background, so they sit on top of the camera;
 - **Go live** and **End stream** on Galaxia's OBS page start and stop the stream to YouTube (or anywhere else OBS
-  streams to).
+    streams to).
 
 Everything here is on **Setup → OBS and Streaming** in Galaxia. The button **Setup guide** at the top of that page opens
 the same guide in the FMS, without internet.
@@ -43,12 +43,12 @@ and for a live stream it needs the internet.
 
 1. Install OBS Studio.
 2. In OBS, **Tools → WebSocket Server Settings**: tick **Enable WebSocket server**. Keep the port (4455) and the
-   authentication, and click **Show Connect Info** to see the server IP and password.
+    authentication, and click **Show Connect Info** to see the server IP and password.
 3. If OBS runs on another computer, let port 4455 through that computer's firewall (Windows asks the first time OBS
-   listens; allow it on private networks).
+    listens; allow it on private networks).
 4. **Settings → Output → Recording**: choose the recording path, and the format **MKV** or **Hybrid MP4** (or
-   **Fragmented MP4** on older versions). These survive a crash or a power cut; a plain MP4 that is not closed
-   properly cannot be played. OBS can remux MKV to MP4 later (File → Remux Recordings).
+    **Fragmented MP4** on older versions). These survive a crash or a power cut; a plain MP4 that is not closed
+    properly cannot be played. OBS can remux MKV to MP4 later (File → Remux Recordings).
 
 ## 2. Scenes and sources
 
@@ -84,12 +84,12 @@ On **Setup → OBS and Streaming**:
 
 1. Tick **Drive OBS from the FMS**.
 2. **OBS WebSocket address**: `localhost:4455` when OBS runs on the FMS computer; otherwise the address from OBS's
-   Show Connect Info, for example `10.0.100.40:4455`.
+    Show Connect Info, for example `10.0.100.40:4455`.
 3. **Server password**: the one from Show Connect Info. The page never shows it again; leave the box empty to keep
-   it.
+    it.
 4. Under **During a match**, choose whether to record each match, how long to keep recording after the match ends
-   (15 seconds to start with), and the three scene names. Once OBS is connected, the scene boxes offer the scenes OBS
-   has.
+    (15 seconds to start with), and the three scene names. Once OBS is connected, the scene boxes offer the scenes OBS
+    has.
 5. **Save**. The badge at the top turns green, and **Now** shows the OBS version and the scene on air.
 
 If it stays red, the line under **Now → OBS** and the log at the bottom say why: OBS not running, the WebSocket
@@ -124,36 +124,39 @@ The stream key and the encoder settings live in OBS; Galaxia only starts and sto
 **Once, on YouTube:**
 
 1. Sign in to [YouTube Studio](https://studio.youtube.com) with the channel's account, and click **Create → Go live**.
-   The first time, YouTube asks you to verify the channel, and turning live streaming on can take up to 24 hours. Do this
-   well before the event.
-   - **Whoever owns the channel must be at least 16 years old**, and the channel must have had no live streaming
-     restriction in the past 90 days ([YouTube's rules](https://support.google.com/youtube/answer/2474026), read on
-     2 January 2027). A mentor or the team's own channel is the simplest.
+    The first time, YouTube asks you to verify the channel, and turning live streaming on can take up to 24 hours. Do this
+    well before the event.
+
+    - **Whoever owns the channel must be at least 16 years old**, and the channel must have had no live streaming
+        restriction in the past 90 days ([YouTube's rules](https://support.google.com/youtube/answer/2474026), read on
+        2 January 2027). A mentor or the team's own channel is the simplest.
 
 **Once, in OBS:**
 
-2. **Settings → Stream**: Service **YouTube - RTMPS**, then **Connect Account (recommended)** and sign in. OBS then
-   creates and manages the broadcast for you, with a **Manage Broadcast** button in OBS's controls for the title,
-   description, privacy (Public, Unlisted or Private) and the "stream starts and ends" options.
-   - Alternatively, **Use Stream Key**: copy the stream key from YouTube Studio → Go live → Stream, and paste it
-     here. Keep the key secret; anyone with it can stream to the channel.
-3. **Settings → Output → Streaming** (with Output Mode **Advanced** to see everything): video encoder **NVIDIA
-   NVENC** or **AMD/Intel hardware** if the computer has it (it leaves the processor free), otherwise **x264**; rate
-   control **CBR**; bitrate **6000 Kbps** for 1080p at 30 frames per second, or **4500 Kbps** for 720p; keyframe
-   interval **2 s**. Lower the bitrate if the upload is slow: it should be at most about two thirds of the measured
-   upload speed. These are above the least that YouTube names (5 and 3 Mbit/s). It recommends 14 and 8 Mbit/s
-   ([YouTube's list](https://support.google.com/youtube/answer/2853702), read on 2 January 2027): go higher if your
-   upload carries it.
-4. **Settings → Video**: output resolution 1920×1080 (or 1280×720), 30 frames per second.
-5. **Settings → Audio**: if there is a microphone for an announcer, add it here.
+1. **Settings → Stream**: Service **YouTube - RTMPS**, then **Connect Account (recommended)** and sign in. OBS then
+    creates and manages the broadcast for you, with a **Manage Broadcast** button in OBS's controls for the title,
+    description, privacy (Public, Unlisted or Private) and the "stream starts and ends" options.
+
+    - Alternatively, **Use Stream Key**: copy the stream key from YouTube Studio → Go live → Stream, and paste it
+        here. Keep the key secret; anyone with it can stream to the channel.
+
+2. **Settings → Output → Streaming** (with Output Mode **Advanced** to see everything): video encoder **NVIDIA
+    NVENC** or **AMD/Intel hardware** if the computer has it (it leaves the processor free), otherwise **x264**; rate
+    control **CBR**; bitrate **6000 Kbps** for 1080p at 30 frames per second, or **4500 Kbps** for 720p; keyframe
+    interval **2 s**. Lower the bitrate if the upload is slow: it should be at most about two thirds of the measured
+    upload speed. These are above the least that YouTube names (5 and 3 Mbit/s). It recommends 14 and 8 Mbit/s
+    ([YouTube's list](https://support.google.com/youtube/answer/2853702), read on 2 January 2027): go higher if your
+    upload carries it.
+3. **Settings → Video**: output resolution 1920×1080 (or 1280×720), 30 frames per second.
+4. **Settings → Audio**: if there is a microphone for an announcer, add it here.
 
 **At the event:**
 
-6. Open YouTube Studio's live control room if you want to watch the stream health.
-7. On Galaxia's OBS page press **Go live**. **Now → Stream** shows **LIVE** once OBS is streaming, and the log says
-   when the connection drops and OBS reconnects.
-8. At the end, **End stream**. With "Connect Account", YouTube ends the broadcast and keeps the recording of it on the
-   channel.
+1. Open YouTube Studio's live control room if you want to watch the stream health.
+2. On Galaxia's OBS page press **Go live**. **Now → Stream** shows **LIVE** once OBS is streaming, and the log says
+    when the connection drops and OBS reconnects.
+3. At the end, **End stream**. With "Connect Account", YouTube ends the broadcast and keeps the recording of it on the
+    channel.
 
 Recording and streaming are independent: each match is still recorded to its own file on the OBS computer while the
 whole session streams.
@@ -167,4 +170,4 @@ once. Check the upload speed there before the event.
 
 - **A capture without OBS.** Any recorder that can show a web page can show the match overlay address over a camera.
 - **Your own program.** The event stream (`/api/v1/events/stream`) and webhooks ([webhooks.md](webhooks.md)) carry
-  `match.countdown`, `match.started`, `match.ended` and the rest, for a recorder or overlay of your own.
+    `match.countdown`, `match.started`, `match.ended` and the rest, for a recorder or overlay of your own.

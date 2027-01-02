@@ -54,10 +54,10 @@ Cloudflare R2. Studio plays them from there.
 - **The robot known to the FMS**: [the Robot page](../robot-data.md). Without it there are films and no log.
 - **A DogLog Cloud team.** You make it in Studio, and whoever makes it is its admin. Connecting the storage needs an admin.
 - **A bucket**, such as Cloudflare R2. It has 10 GB free; what comes after that is in
-  [Room in the cloud](../doglog-room.md#what-it-costs). Turning R2 on may ask for a way to pay.
+    [Room in the cloud](../doglog-room.md#what-it-costs). Turning R2 on may ask for a way to pay.
 - **Internet on the driver station computer.**
 - **A yes from the people at the field.** The films show whoever is in the picture, to everybody in your DogLog team.
-  Read [what leaves the computer](../doglog.md#what-leaves-the-computer-and-who-can-see-it) first.
+    Read [what leaves the computer](../doglog.md#what-leaves-the-computer-and-who-can-see-it) first.
 
 Your robot's program does not have to use the DogLog library: Galaxia makes the log from what the robot publishes. With the
 library there is more in it: [Logging with DogLog](../programming.md#logging-with-doglog).
@@ -65,14 +65,14 @@ library there is more in it: [Logging with DogLog](../programming.md#logging-wit
 ## From nothing to the first run
 
 1. Enable the robot for some seconds and look at the film on the driver station computer. Get this right first, as it needs no
-   cloud at all.
+    cloud at all.
 2. Choose what is to be [blurred](../blur.md), before the first film leaves the computer.
 3. Open `http://localhost:8791/doglog` on the driver station computer and follow its seven steps. [Set up DogLog](../doglog.md)
-   explains each of them. It takes about ten minutes.
+    explains each of them. It takes about ten minutes.
 4. Press **Check everything**. Each of the seven lines should say **Works**.
 5. Press **Send recordings to DogLog**.
 6. Enable the robot again for some seconds, and wait. The recording says **Waits to go to DogLog**, then **On its way to
-   DogLog**, then **In DogLog**.
+    DogLog**, then **In DogLog**.
 7. Press **Open in DogLog Studio** there. You should see one run with its log and a film for each camera.
 
 ![The recordings on the driver station computer. Under seven of eight stands "In DogLog"; the oldest is from before sending was turned on](../images/stream-doglog/recordings-in-doglog.png)

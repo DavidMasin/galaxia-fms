@@ -21,7 +21,7 @@ DogLog opens in the browser, at its beginning. Studio asks you to sign in to you
 2. Go to the moment you want.
 3. Press **Open in DogLog Studio**. It can take a minute when Studio is closed.
 4. The page says **Open in Studio at 0:07. Look at its window.** Studio shows the run at that moment. With **at about 0:07** it
-   can be off by a second or so.
+    can be off by a second or so.
 
 ![A recording under All cameras: three simulated cameras, the values below, and at the right the button Open in DogLog Studio](../images/stream-doglog/open-in-studio.png)
 

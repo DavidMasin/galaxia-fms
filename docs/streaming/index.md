@@ -38,11 +38,11 @@ In both ways a person presses **Go live** and **End stream**. Nothing goes on ai
 ## Before the first stream
 
 1. **A channel that may stream.** YouTube asks for a verified channel and a lowest age, and turning live streaming on can take
-   up to 24 hours: [what YouTube asks for](../obs-and-streaming.md#5-streaming-to-youtube).
+    up to 24 hours: [what YouTube asks for](../obs-and-streaming.md#5-streaming-to-youtube).
 2. **Enough upload.** It should be about one and a half times the stream's bitrate: 6 Mbit/s for 720p at 4 Mbit/s, 9 Mbit/s for
-   1080p at 6 Mbit/s. Measure it at the field, on the network that the stream will use.
+    1080p at 6 Mbit/s. Measure it at the field, on the network that the stream will use.
 3. **The people at the field know.** Tell them that they are filmed and where it is shown. With
-   `galaxia-stream`, areas can be [blurred](../blur.md) live. Faces cannot.
+    `galaxia-stream`, areas can be [blurred](../blur.md) live. Faces cannot.
 4. **A stream that nobody finds.** Make the first one **Private** or **Unlisted** on YouTube, and watch it on a phone.
 
 ## What a stream costs the recordings
@@ -53,7 +53,7 @@ cannot do everything at once, this is the order:
 1. **Recording** never waits.
 2. **The stream** comes next.
 3. **Making films smaller** waits until the stream is over. **Uploads** do nothing in the first minute of a stream, then go at
-   0.5 to 2 Mbit/s, and stop within two seconds when the stream gets into trouble.
+    0.5 to 2 Mbit/s, and stop within two seconds when the stream gets into trouble.
 
 In our test with simulated cameras and a line of 8 Mbit/s the stream lost no picture beside uploads that keep to this, and the
 films missed as little as without a stream. The numbers are in
@@ -64,5 +64,5 @@ After an evening with a stream, leave the computer on for a while: what waited g
 ## If it does not work
 
 - The computer is too slow, the internet drops, or a camera is black:
-  [When something is wrong](../live-stream.md#when-something-is-wrong).
+    [When something is wrong](../live-stream.md#when-something-is-wrong).
 - The FMS does not reach OBS: [Connect Galaxia to OBS](../obs-and-streaming.md#3-connect-galaxia-to-obs).

@@ -12,6 +12,7 @@ site_dir: site
 # Files in docs/ that are not pages of the site.
 exclude_docs: |
   docs.go
+  *.py
   /assets/site/README.md
 
 theme:

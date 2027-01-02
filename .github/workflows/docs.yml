@@ -15,7 +15,7 @@ on:
       # What pages are generated or copied from.
       - tools/docs-gen/**
       - gamedef/game.schema.json
-      - field-devices/kits/devices/**
+      - field-devices/kits/**
       - main.go
       - cmd/**
       - gamecli/**
@@ -47,6 +47,8 @@ jobs:
         run: .docs-venv/bin/python tools/docs-gen/api.py --check
       - name: Is the page of a game's keys as new as the game schema?
         run: python docs/games/.make-keys.py --check
+      - name: Is the list of ready-made devices as new as the kits?
+        run: .docs-venv/bin/python docs/devices/list_kits.py --check
       - name: Keep the site for publishing
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5

@@ -58,11 +58,10 @@ No button at hand? Touch a wire from pin 13 to GND.
 ## Let it into the FMS
 
 1. The page says "The FMS sees it. Approve it on the FMS's Devices page."
-2. In the FMS, open **Setup → Devices** and approve it.
+2. In the FMS, open **Setup → Field electronics**. The board is under **New here**. Press **Set it up**, name it, and press **This is ours, go on**.
 3. Within a few seconds the page says "Ready: it works with the FMS."
 
-The board does nothing in a match yet, because its parts have no jobs. [Add your first sensor](../tutorial-first-sensor.md) shows how to give
-them one.
+The same guide then asks for the job of each part. Without a job a part does nothing in a match. [Add your first sensor](../tutorial-first-sensor.md) shows every step.
 
 Then pull the USB cable and plug the board into the charger. It should come back in the FMS by itself.
 

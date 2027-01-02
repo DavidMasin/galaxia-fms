@@ -11,7 +11,7 @@ A strip of LEDs around a goal or along the field, in the colours and patterns th
 > **Tried in simulation only.** No real strip has been connected to a board with this program yet. Tell us how it went: [open an issue](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 > [!WARNING]
-> A strip of 5 m can take 18 A, so split it. That heats a thin wire until it burns. Read [Power: LED strips](power.md#led-strips) first, use a fuse, and do not leave a new strip alone in its first hour.
+> A strip of 5 m can take 18 A, which heats a thin wire until it burns. Split it. Read [Power: LED strips](power.md#led-strips) first, use a fuse, and do not leave a new strip alone in its first hour.
 > Fast blinking can hurt people with epilepsy: keep patterns slow in a hall with an audience.
 
 ## What to buy
@@ -69,7 +69,7 @@ Keep the board and the level shifter near the start of the strip. Make the 5 V w
 3. Leave **Brightness, 0.1 to 1** as it is at first. If you raise it, look at the supply again.
 4. Unplug USB, put the 5V wire back, and switch the supply on.
 5. Two amber LEDs blink slowly: the strip has power, and the FMS does not say anything to it yet.
-6. Approve it in the FMS and choose what it shows on **Setup → Lighting**: [The Lighting page](../devices.md#the-lighting-page).
+6. In the FMS, open **Setup → Field electronics**, press **Set it up** and give the strip the job **Field lights**. What it shows is on **Setup → Lighting**: [The Lighting page](../devices.md#the-lighting-page).
 
 Let it shine bright white for a few minutes, then switch it off and feel the wires, the plug and the fuse holder. If one is hot, the wire is too thin or a
 screw is loose. Put that right before you use the strip.

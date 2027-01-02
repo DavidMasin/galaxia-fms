@@ -84,9 +84,9 @@ Keep the wires between the button and the board short, inside the box or right b
 
     ![The parts of the stop box on the page of Galaxia device setup: the E-stop says STOP, the A-stop says safe, the listening light is off](../images/build-electronics/stop-live.png)
 
-5. Approve it in the FMS on **Setup → Devices**.
-6. On **Setup → Field electronics**, open it and give **E-stop** the job **Emergency stop of one station** and **A-stop** the job **Autonomous stop of one station**,
-    for the right station.
+5. In the FMS, open **Setup → Field electronics**. The box is under **New here**. Press **Set it up**, name it, and press **This is ours, go on**.
+6. In the next step, give **E-stop** the job **Emergency stop of one station** and **A-stop** the job **Autonomous stop of one station**,
+    for the right station. Then press each button in the step that tries them.
 
 > [!IMPORTANT]
 > **Until step 6 is done, the box stops nothing**, even though it says "Ready: it works with the FMS."
@@ -98,7 +98,7 @@ The listening light needs a job too. It is a lamp like any other and shows what 
 Put the robot on blocks, with the wheels off the floor. One person stands at the robot's main breaker.
 
 1. Start a test match and press the **E-stop**. The robot of this station must stop, and only this one.
-2. Twist the button back. The stop must **stay** until somebody clears the fault on **Setup → Devices** or on Match Play.
+2. Twist the button back. The stop must **stay** until somebody clears the fault on **Setup → Devices** or on Match play.
 3. Do the same with the **A-stop** in autonomous. The robot drives again in teleop.
 4. Pull the network cable. After about one second the station must be stopped. Plug it in and clear the fault.
 5. Switch everything off and take one wire off the **NC** contact of each button. Switch on: the box must say stop. Put the wire back.

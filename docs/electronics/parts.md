@@ -76,3 +76,7 @@ Few shops keep the WT32-ETH01. Order it first, because it is probably the part y
 - A **multimeter**. You need it for the polarity of a splitter and for the contacts of a stop button.
 - A soldering iron. Many boards come with loose pins, and the strip's wires are soldered.
 - A wire stripper, small screwdrivers, heat-shrink tube.
+
+## Next
+
+While the parts are on their way, load a spare board and look at it in the FMS: [First try](first-try.md). Before you wire a strip or a stop box, read [Power on the field](power.md).

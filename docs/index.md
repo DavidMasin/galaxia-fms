@@ -23,13 +23,13 @@ It is for a team with a field of its own, or for teams that share one.
   A game is one file: its phases, points, fouls and sounds. Four games come with it, and you can write this year's.
 - **[Practice without a schedule](practice.md)**<br>
   A whole match, one part of it, a drill, or free driving. Every run is kept, with its driver.
-- **[Plug-and-play field electronics](devices/index.md)**<br>
+- **[Plug-and-play field electronics](devices/overview.md)**<br>
   Buttons, sensors, counters and lights join over Wi-Fi or USB, and you choose on a page what each one does.
-- **[Cameras and recordings](cameras/index.md)**<br>
+- **[Cameras and recordings](cameras/overview.md)**<br>
   The cameras film every time the robot is enabled. Look at it again from every side, on one clock.
 - **[The robot's data](robot/index.md)**<br>
   Live values, graphs and recordings for the programmers, and a check before you drive.
-- **[A phone app](app/index.md)**<br>
+- **[A phone app](app.md)**<br>
   Scoring, practice, the field's state and a second stop, on an iPhone or an Android phone.
 
 </div>

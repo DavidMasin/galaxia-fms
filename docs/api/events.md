@@ -55,7 +55,10 @@ data: {"seq":12,"time":"2027-01-02T14:43:09.844684322Z","type":"match.started","
 
 A line with `: keep-alive` comes every 15 seconds.
 
-**A WebSocket** at `/api/v1/events/ws` sends each event as one text message. Your side sends nothing.
+**A WebSocket** at `/api/v1/events/ws` sends each event as one text message. Your side sends nothing. In a web page of
+your own this is the way that works, because the browser lets such a page read nothing else of the FMS. But a browser cannot
+send a token with it, so it works only while everybody may watch without a login. Otherwise let a program on a computer
+listen with the token and pass the events on to your page.
 
 **Asking again and again** works where nothing can stay open. Give the last `seq` you have:
 

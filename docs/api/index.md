@@ -123,6 +123,8 @@ curl -X POST -H "Authorization: Bearer <your token>" -H "Content-Type: applicati
 > This enables robots and can move parts of the field. Nobody may be on the field when a script starts a match. A stop sent
 > with `POST /api/v1/stop` goes through the network and the FMS, so it is an extra stop and never the only one: keep the
 > Driver Station's own stop and the robot's main breaker within reach.
+> It stops a robot only in FMS mode. In normal mode the driver stations control their robots, and the answer says so with
+> `"driverStationsInControl": true`: the stop then reaches no robot.
 
 ## Errors
 

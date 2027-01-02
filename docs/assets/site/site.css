@@ -102,6 +102,9 @@
 .md-typeset .admonition > .admonition-title { color: var(--kind); margin-bottom: -.5rem; }
 .md-typeset .admonition > .admonition-title::before, .md-typeset details > summary::before { background-color: var(--kind); }
 
+/* ---- Diagrams: see diagrams.js ---- */
+.md-typeset div.mermaid { overflow-x: auto; }
+
 /* ---- Pictures ---- */
 .md-typeset article img, .md-content article img { border-radius: 10px; }
 .md-content article img.zoomable { cursor: zoom-in; }
@@ -181,6 +184,7 @@ dialog.zoom img.zoom__full { max-width: max(100vw, 50rem); max-height: none; cur
 /* ---- Paper ---- */
 @media print {
   @page { margin: 16mm 14mm; }
+  :focus-visible { outline: none; }
   .md-typeset { font-size: 10.5pt; }
   .md-header, .md-tabs, .md-sidebar, .md-footer, .md-top, .md-content__button, .headerlink, .md-skip, .md-clipboard,
   .md-code__nav, .zoom { display: none !important; }

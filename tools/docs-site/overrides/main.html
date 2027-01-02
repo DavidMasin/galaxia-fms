@@ -21,6 +21,7 @@
   {#- The theme fetches Mermaid from another server unless it is there already. It is large, so only pages that draw get it. -#}
   {% if page and page.content and 'class="mermaid"' in page.content %}
     <script src="{{ 'assets/site/mermaid/mermaid.tiny.js' | url }}"></script>
+    <script src="{{ 'assets/site/diagrams.js' | url }}"></script>
   {% endif %}
   {{ super() }}
 {% endblock %}

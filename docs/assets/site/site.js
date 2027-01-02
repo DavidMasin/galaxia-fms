@@ -27,8 +27,10 @@
       function open() {
         large.src = img.currentSrc || img.src;
         large.alt = img.alt;
-        // On a phone a wide picture is no larger when it fits the screen, so it starts at the larger size.
-        large.classList.toggle("zoom__full", window.innerWidth < 700 && img.naturalWidth > img.naturalHeight);
+        // On a phone a picture that fits the screen is no larger than on the page, so it starts at the larger size. A
+        // picture of a phone's screen is the exception: it can be read as it is.
+        large.classList.toggle("zoom__full", window.innerWidth < 700 && img.naturalWidth > 1.3 * window.innerWidth &&
+          img.naturalHeight < 1.6 * img.naturalWidth);
         dialog.setAttribute("aria-label", img.alt || "Picture");
         dialog.showModal();
         dialog.scrollTo(0, 0);

@@ -162,6 +162,10 @@ library connects again, and only then may it hear its outputs.
 > [!WARNING]
 > A stop button through your own program and the FMS is an extra stop. The Driver Station's own stop and the robot's main breaker stay
 > within reach.
+>
+> **In two modes it stops no robot:** in **Normal mode** and in
+> [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
+> There only the Driver Station's own stop and the main breaker stop a robot.
 
 ## If it does not work
 

@@ -86,6 +86,10 @@ Each library has functions to change this: for a servo that should stay where it
 > None of this is a safety device. A part that can hurt somebody needs a guard, a fuse and a stop button that cuts its power. A
 > stop button through a library and the FMS is an extra stop: the Driver Station's own stop and the robot's main breaker stay
 > within reach.
+>
+> **In two modes it stops no robot:** in **Normal mode** and in
+> [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
+> There only the Driver Station's own stop and the main breaker stop a robot.
 
 ## Next
 

@@ -59,8 +59,10 @@ About ten minutes. You need an internet connection on the driver station PC.
 7. **Read what goes out, look at the cameras' names, and turn it on.**
 
 Do not also turn on Studio's own **Upload logs automatically** for the robot. It sends the finished logs of the
-robot's program whole, and not one for each recording, so the same data would be there twice. It also puts a token for your
-storage on the robot ([DogLog's page about it](https://doglog.dev/studio/relay)).
+robot's program whole, and not one for each recording, so the same data would be there twice. It also gives the
+robot your storage credentials, and anyone who can get at the robot's files could use them. To take that access back, rotate
+the credentials: make a new token for Studio in Cloudflare and delete the old one
+([DogLog's page about it](https://doglog.dev/studio/relay)).
 
 ### Why two tokens
 

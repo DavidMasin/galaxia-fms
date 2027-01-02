@@ -56,7 +56,7 @@ You need:
 3. Plug the splitter's network plug into the board's network socket.
 4. Switch the PoE on.
 
-One 802.3af port brings [12.95 W](https://en.wikipedia.org/wiki/Power_over_Ethernet) to the far end. After the splitter that is a little over 2 A at 5 V. It is enough
+One 802.3af port brings [12.95 W](https://www.ti.com/lit/pdf/slva225) to the far end. After the splitter that is a little over 2 A at 5 V. It is enough
 for a board with buttons and small lamps, and **not for a long LED strip or a motor**.
 
 If the PoE switch loses its power, every stop box on it goes silent, and the FMS counts each as pressed. That is meant to be so, but
@@ -71,19 +71,20 @@ limits the brightness: **Brightness** is 0.5 for most devices, which halves the 
 |---|---|---|---|---|
 | 30 (0.5 m) | 1.8 A | 0.9 A | 5 V 3 A | 5 V 3 A |
 | 60 (1 m) | 3.6 A | 1.8 A | 5 V 3 A | 5 V 5 A |
-| 150 (2.5 m) | 9 A | 4.5 A | 5 V 10 A | 5 V 15 A |
-| 300 (5 m) | 18 A | 9 A | 5 V 15 A | 5 V 30 A |
+| 150 (2.5 m) | 9 A | 4.5 A | 5 V 10 A | Split the strip |
+| 300 (5 m) | 18 A | 9 A | Split the strip | Split the strip |
 
-The supply is for the strip and its board together, with a fifth to spare. For more than 10 A, split the strip: two shorter strips, each
-with its own supply, fuse and board, are safer than one thick wire.
+The supply is for the strip and its board together, with a fifth to spare. **Stay at 10 A or less.** For more, split the strip into shorter
+ones, each with its own supply, fuse and board.
 
 - **Do not feed a strip through the board.** The 5V pin of a DevKit on USB goes through
   [a small diode made for 1 A](https://dl.espressif.com/dl/schematics/esp32_devkitc_v4-sch.pdf). Take the strip's 5 V straight
   from the supply.
 - **Not through a breadboard either.** Its contacts are made for small currents.
-- **Wire:** 1.5 mm² or thicker from the supply to the strip, and as short as you can.
-- **Feed it again** every 2.5 m, with 5 V and GND, or the far end gets yellow and dim.
-- The brightness limit is only a setting in the board. The fuse is what protects the wire if it is wrong.
+- **Wire:** 1.5 mm² or thicker from the supply to the strip, for a fuse of up to 10 A, and as short as you can.
+- **The strip's own thin leads and plug** are often made for only a few amps: a common plug, the JST SM, [takes 3 A](https://static.rapidonline.com/pdf/04-4893_v1.pdf). Solder the thick wire to the strip's 5 V and GND pads.
+- **Feed it again** so that no LED is more than [1 m from a connection](https://learn.adafruit.com/adafruit-neopixel-uberguide/powering-neopixels) to 5 V and GND: every 2 m, and at the far end. Otherwise the far LEDs get yellow and dim.
+- The brightness limit is only a setting in the board. The fuse is what protects the wire if that setting is wrong.
 
 ## Common ground
 
@@ -93,7 +94,17 @@ understand the board's signal. Do **not** join the **+** of two supplies.
 ## Fuses
 
 Put one fuse in the + wire of each supply, close to the supply. Take the size in the drawing of your device. A fuse
-never has a higher number than the supply, and never a higher number than the thinnest wire behind it can carry.
+never has a higher number than the supply, and never a higher number than the **thinnest** wire behind it can carry:
+
+| Fuse | Every wire behind it | What that wire [may carry](https://t3.lappcdn.com/fileadmin/DAM/Lapp_USA/Brochures/Cable_Guide/Power_Rating.pdf) |
+|---|---|---|
+| Up to 3 A | 0.5 mm² or thicker | 3 A |
+| Up to 5 A | 0.75 mm² or thicker | 6 A |
+| Up to 10 A | 1.5 mm² or thicker | 16 A |
+
+The last column is for cords of household and portable devices at 30 °C. Anything bigger, or wires in a bundle or a hot place, is sized by a person who knows electrics.
+
+If a thinner wire branches off, such as the one to the board, give it a small fuse of its own where it branches off.
 
 ## Motors, horns and other heavy loads
 
@@ -101,12 +112,18 @@ never has a higher number than the supply, and never a higher number than the th
 > A moving part can crush fingers, and software is not a guard. Put a cover or a fence where a hand could get in. Pull the
 > fuse of the motor's supply before you reach in. Put a stop button that cuts the motor's supply by hand next to it.
 
+> [!CAUTION]
+> **Never put a diode across a motor that runs both ways**, such as the one of "Motor gate with end switches". Its two relays swap + and -, so in one direction the diode
+> is a short circuit of the supply.
+
 - **Never power a motor, a horn or a solenoid from a board.** A pin gives far too little current. The board switches a MOSFET module or a relay board, and that
   switches the load's own supply.
-- The module must turn on with **3.3 V**. Modules with an IRF520 need more and do not work.
-- A motor, a horn or a solenoid needs a **diode** across it, with the ring to +. It catches the voltage kick when it switches off.
-- Use a board on a **cable** (WT32-ETH01) when the device allows it. "Motor gate with end switches" needs more pins than that board has, so it uses a
-  DevKit: there the two end switches and the board's own time limit stop the motor, also without Wi-Fi.
+- **MOSFET module:** it must turn on with **3.3 V**. Do not take one with an IRF520: its maker gives its values [for 10 V](https://www.vishay.com/docs/91017/irf520.pdf).
+- **Relay board:** it must have **VCC** and **JD-VCC** as separate pins. Take the jumper between them off. Then VCC goes to 3V3 and JD-VCC to 5 V, as in the [drawing of the motor gate](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/kits/devices/gate-motor.md). With the jumper on, VCC is 5 V too, and
+  through the module's input that can reach the board's pin, which is made for 3.3 V.
+- **Diode:** a motor, a horn or a solenoid that a MOSFET module switches on and off **in one direction** needs a diode across it, with the ring to +. It catches the voltage kick
+  when it switches off.
+- Use a board on a **cable** (WT32-ETH01) when the device allows it. "Motor gate with end switches" is made for the DevKit only: there the two end switches and the board's own time limit stop the motor, also without Wi-Fi.
 - When the connection to the FMS is lost, the board switches what moves off by itself. A servo stays where it is.
 - **Never switch mains voltage** with these modules.
 

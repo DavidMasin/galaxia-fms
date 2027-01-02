@@ -58,6 +58,7 @@ For [Stop buttons](stop-buttons.md).
 | 1 | A-stop button | The same, black or blue | Red |
 | 1 | 5 V supply | 2 A, closed, with a plug | A power bank |
 | 1 | Fuse holder and fuse | 2 A | |
+| a little | Wire, red and black, from the supply to the board | [0.5 mm² or thicker](power.md#fuses) | Thin jumper wires |
 | 1 | Network cable | Long enough to lie along the wall | |
 | 1 | Green LED, and a 330 ohm resistor | If you want the light | |
 

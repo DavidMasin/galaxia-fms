@@ -241,7 +241,7 @@ def check_own_links(folder):
     found = {}
     readmes = [ROOT / "README.md", *sorted((ROOT / "sdk").rglob("README.md"))]
     for file in [*sorted(folder.rglob("*.html")), *readmes]:
-        before = "(" if file in readmes else r"""<a\b[^>]*\bhref=["']?"""
+        before = r"\(" if file in readmes else r"""<a\b[^>]*\bhref=["']?"""
         for link in re.finditer(before + re.escape(SITE) + r"""([^\s"'>#?)]*)#?([^\s"'>)]*)""", read(file)):
             page = folder / link[1]
             page = page / "index.html" if page.is_dir() else page

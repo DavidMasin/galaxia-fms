@@ -1,5 +1,9 @@
 """Tests of check.py: python tools/docs-site/check_test.py"""
+import contextlib
+import io
+import tempfile
 import unittest
+from pathlib import Path
 
 import check
 
@@ -54,6 +58,17 @@ See https://github.com/Galaxia5987/galaxia-fms/blob/main/README.md#status.
     def test_address_on_site(self):
         for page, address in ("app.md", "app"), ("app/index.md", "app"), ("app/more.md", "app/more"), ("index.md", "."):
             self.assertEqual(address, check.address_on_site(check.DOCS / page))
+
+    def test_own_links(self):
+        """In the built pages, and in the README files, which are not on the site."""
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as said:
+            page = Path(folder, "start/index.html")
+            page.parent.mkdir()
+            page.write_text(f'<h2 id="a">A</h2><a href="{check.SITE}start/#a">1</a><a href="{check.SITE}none/">2</a>')
+            check.check_own_links(Path(folder))
+        self.assertIn(f"start/index.html on the site: links to {check.SITE}none/", said.getvalue())
+        self.assertNotIn(f"{check.SITE}start/#a,", said.getvalue())
+        self.assertIn(f"README.md: links to {check.SITE}handbook/", said.getvalue())
 
     def test_line_numbers(self):
         self.assertEqual([(8, "write a note as GitHub does: > [!NOTE]")],

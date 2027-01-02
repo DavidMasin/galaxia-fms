@@ -34,19 +34,22 @@ field's sensors can be chosen too.
 
 ## All the screens
 
-| Screen | What it is for | Who sees it |
-|---|---|---|
-| The first one | The robot as it says itself: enabled or not, battery, alerts, limits, code version, what the code printed. Mark a moment in the recording, record while disabled, and say who has the robot | accounts that may reach the robot |
-| Values | Any value of the robot by a part of its name, and up to 4 of them as charts of the last 30 seconds | the same |
-| Recordings | What the field recorded each time the robot was enabled: alerts, limits, marks, charts, a name, a note and how it went | the same |
-| New computers | Letting a computer in that wants to put code on the robot | accounts with "Let computers in to the robot" |
-| Devices without a match | Sensors live, lamps, displays and sounds to try, stopwatches between two sensors, sharing with the robot | everybody; changing needs "Add and test field devices" or "Put code on the robot" |
-| Side screen | The phone beside the laptop, as above | accounts that may reach the robot; Galaxia 1.3.0 |
-| Compare with another (in a recording) | Two recordings over each other, from the start, autonomous or teleop, and what was different: code, battery, result | the same; Galaxia 1.3.0 |
-| Check the robot | What to look at before driving, and what to do about it | the same; Galaxia 1.4.0 |
-| Code on the robot | What runs now, what ran before, and a note at each ([journal](code-journal.md)) | the same; Galaxia 1.4.0 |
-| Batteries | Which one is in: press it, or scan its label. Then say yes ([batteries](batteries.md)) | the same; Galaxia 1.4.0 |
-| Measurements (in Devices without a match) | Results in groups by the code, and whether the newest is better; a stopwatch has them on its own card | everybody; Galaxia 1.4.0 |
+Each needs an account that may reach the robot, except where the table says otherwise. A screen that came later names the Galaxia it needs on the
+field computer.
+
+| Screen | What it is for |
+|---|---|
+| **The first one** | The robot as it says itself: enabled or not, battery, alerts, limits, code version, what the code printed. Mark a moment in the recording, record while disabled, and say who has the robot. |
+| **Values** | Any value of the robot by a part of its name, and up to 4 of them as charts of the last 30 seconds. |
+| **Recordings** | What the field recorded each time the robot was enabled: alerts, limits, marks, charts, a name, a note and how it went. |
+| **New computers** | Letting a computer in that wants to put code on the robot. Only for accounts with "Let computers in to the robot". |
+| **Devices without a match** | Sensors live, lamps, displays and sounds to try, stopwatches between two sensors, sharing with the robot. Everybody sees it; changing needs "Add and test field devices" or "Put code on the robot". |
+| **Side screen** | The phone beside the laptop, as above. From Galaxia 1.3.0. |
+| **Compare with another (in a recording)** | Two recordings over each other, from the start, autonomous or teleop, and what was different: code, battery, result. From Galaxia 1.3.0. |
+| **Check the robot** | What to look at before driving, and what to do about it. From Galaxia 1.4.0. |
+| **Code on the robot** | What runs now, what ran before, and a note at each ([journal](code-journal.md)). From Galaxia 1.4.0. |
+| **Batteries** | Which one is in: press it, or scan its label. Then say yes ([batteries](batteries.md)). From Galaxia 1.4.0. |
+| **Measurements (in Devices without a match)** | Results in groups by the code, and whether the newest is better; a stopwatch has them on its own card. Everybody sees it. From Galaxia 1.4.0. |
 
 ## Films and marks
 

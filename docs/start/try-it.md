@@ -134,5 +134,5 @@ More is under [Help](../help/index.md).
 - **A real game.** Choose **Reefscape** or **Rebuilt-style** in step 2, or [change a rule yourself](../game-definition.md).
 - **A field device without hardware.** See [the first sensor](../tutorial-first-sensor.md).
 - **The program that switches the field's radio and switch**, on a pretend field:
-  [Trying it without the field](../field-modes.md#trying-it-without-the-field).
+  [Trying it without the field](../network/try-without-a-field.md).
 - **A real field.** Read [What you need](what-you-need.md).

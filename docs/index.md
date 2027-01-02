@@ -44,7 +44,7 @@ It is for a team with a field of its own, or for teams that share one.
 | A drive coach | [Driver practice](practice.md) |
 | Building field electronics | [Build your field's electronics](electronics/index.md) |
 | A developer | [For developers](develop/index.md) and [the API](api/index.md) |
-| Stuck | [Help](help/index.md) |
+| Stuck | [Help](help/index.md), and [the glossary](help/glossary.md) for a word |
 
 ## How far it is
 
@@ -63,7 +63,7 @@ Each page says so where its part has not met the real thing.
 
 > [!WARNING]
 > Galaxia's stops go through the network, so they are an extra stop and never the only one. Somebody always sits at the
-> Driver Station, and the robot's main breaker stays within reach. Read [Stopping a robot](handbook.md#stopping-a-robot)
+> Driver Station, and the robot's main breaker stays within reach. Read [Stopping a robot](run/stops.md)
 > before you enable one.
 
 ## Where it comes from

@@ -65,7 +65,7 @@ These help once, or now and then:
 - **Game definition**: the file that says what a game is. Nothing about a game is fixed in the programs.
 - **Field device**: a button, sensor, counter, light or screen that belongs to the field and not to a robot.
 
-More words are in the glossary, under [Help](../help/index.md).
+More words are in the [glossary](../help/glossary.md).
 
 ## What it is usually used for
 
@@ -81,3 +81,5 @@ On its first page, Galaxia FMS asks which of these your field is used for most, 
 
 - [Try it in ten minutes on one computer](try-it.md)
 - [What you need](what-you-need.md) for a real field
+- [How a field evening goes](field-evening.md), on one page
+- [Where everything is](site-map.md), a map of this site

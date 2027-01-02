@@ -43,7 +43,7 @@ To see a whole match in a moment, use **Setup → Automation**, tab **Try withou
 ## Pretend to be a board on the network
 
 The command `device sim` connects over the network as a real board does. That also tests the address, the port and the
-firewall. Save this as `manifest.json`:
+firewall. Save this as `manifest.json` in the folder with the FMS program:
 
 ```json
 {
@@ -56,10 +56,11 @@ firewall. Save this as `manifest.json`:
 }
 ```
 
-Then, in the folder with the FMS program (`galaxia-fms.exe` on Windows), with the address of your FMS:
+Then open a second terminal in the folder with the FMS program, and use the address of your FMS. On Windows, write
+`.\galaxia-fms.exe` for `./galaxia-fms`:
 
 ```sh
-galaxia-fms device sim --broker localhost:1883 --token any-secret --manifest manifest.json
+./galaxia-fms device sim --broker localhost:1883 --token any-secret --manifest manifest.json
 ```
 
 It says:

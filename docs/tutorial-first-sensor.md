@@ -133,7 +133,7 @@ inputs:
 
 ## No hardware yet?
 
-Save this as `manifest.json`. It is what the board says about itself when it connects:
+Save this as `manifest.json` in the folder with the FMS program. It is what the board says about itself when it connects:
 
 ```json
 {
@@ -146,10 +146,11 @@ Save this as `manifest.json`. It is what the board says about itself when it con
 }
 ```
 
-Then start the simulator that is in the FMS's own program, with your FMS's address and any secret as the token:
+The simulator is in the FMS's own program. Leave the FMS running, open a second terminal in the folder with the program, and start
+it with your FMS's address and any secret as the token. On Windows, write `.\galaxia-fms.exe` for `./galaxia-fms`:
 
 ```sh
-galaxia-fms device sim --broker localhost:1883 --token any-secret --manifest manifest.json
+./galaxia-fms device sim --broker localhost:1883 --token any-secret --manifest manifest.json
 ```
 
 Go on with step 5. Where it says to pass a hand through the beam, type `in count +1` and press Enter.

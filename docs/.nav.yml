@@ -80,8 +80,12 @@ nav:
     - games/*
   - Reference:
     - API:
+      - api/index.md
+      - api/events.md
       - webhooks.md
-      - api/*
+      - api/sign-in.md
+      - api/command-line.md
+      - API reference: api/reference
     - For developers:
       - architecture.md
       - PLAN.md

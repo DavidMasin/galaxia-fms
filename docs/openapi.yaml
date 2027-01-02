@@ -137,7 +137,7 @@ paths:
                   match: {$ref: "#/components/schemas/MatchSummary"}
                   state: {$ref: "#/components/schemas/MatchState"}
                   matchTimeSec: {type: integer}
-                  phaseIndex: {type: integer, description: Index into the game's phases, or -1 outside a match}
+                  phaseIndex: {type: integer, description: "Index into the game's phases, or -1 outside a match"}
                   phaseId: {type: string}
                   phaseTimeSec: {type: integer}
                   phaseRemainingSec: {type: integer}
@@ -147,7 +147,7 @@ paths:
                     description: Present while the state is countdown and something is counted.
                     required: [t0, beats]
                     properties:
-                      t0: {type: integer, description: When the match starts, in UTC milliseconds since 1970}
+                      t0: {type: integer, description: "When the match starts, in UTC milliseconds since 1970"}
                       beats: {type: integer, description: How many beats are counted before it}
                   score:
                     type: object
@@ -844,7 +844,7 @@ paths:
               type: object
               required: [v]
               properties:
-                v: {description: The value; a number, or text for a text channel}
+                v: {description: "The value; a number, or text for a text channel"}
                 seq: {type: integer}
                 conf: {type: number, description: Confidence from 0 to 1}
                 ts: {type: integer}
@@ -915,7 +915,7 @@ paths:
                   webhooks:
                     type: array
                     items: {$ref: "#/components/schemas/Webhook"}
-                  outboxDepth: {type: integer, description: Deliveries waiting to be sent, over all webhooks}
+                  outboxDepth: {type: integer, description: "Deliveries waiting to be sent, over all webhooks"}
                   eventTypes:
                     type: array
                     items:
@@ -3670,7 +3670,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer}, description: "At most this many, 50 without it"}
         - {name: before, in: query, schema: {type: string}, description: Only older ones than the recording with this id}
         - {name: starred, in: query, schema: {type: string}, description: "1 for only those with a star"}
-        - {name: search, in: query, schema: {type: string}, description: Words in the title, note, code or marks}
+        - {name: search, in: query, schema: {type: string}, description: "Words in the title, note, code or marks"}
         - {name: run, in: query, schema: {type: string}, description: Only those of this practice run}
       responses:
         "200":
@@ -4229,7 +4229,7 @@ paths:
                 team: {type: integer, description: Needed for the team role}
                 names: {type: array, maxItems: 60, items: {type: string}}
                 hours: {type: integer, default: 24, description: How long the codes work}
-                ends: {type: string, description: When their accounts stop by themselves, as in /api/v1/invites}
+                ends: {type: string, description: "When their accounts stop by themselves, as in /api/v1/invites"}
       responses:
         "201":
           description: The invites in the order of the names; codes and links are shown this once
@@ -4911,7 +4911,7 @@ components:
                   counts: {type: string, enum: [press, sensor]}
                   words: {type: string}
         waitingFor: {type: array, items: {type: string}, description: Why the run cannot start}
-        runId: {type: integer, description: The run that is going on, or 0}
+        runId: {type: integer, description: "The run that is going on, or 0"}
         phase: {type: string, description: The name of the phase that is on}
         remainingSec: {type: number, description: Left of what the clock shows}
         runSec: {type: number, description: Left of the run}
@@ -4949,7 +4949,7 @@ components:
             properties:
               station: {type: string}
               team: {type: integer}
-              connected: {type: boolean, description: False also when Galaxia cannot know, see robotsHeld}
+              connected: {type: boolean, description: "False also when Galaxia cannot know, see robotsHeld"}
               stopped: {type: boolean, description: By an E-stop or A-stop of the field}
     PracticeRun:
       type: object
@@ -5072,7 +5072,7 @@ components:
             required: [text, link]
             properties:
               text: {type: string}
-              link: {type: string, description: The page to change it on, or empty}
+              link: {type: string, description: "The page to change it on, or empty"}
         devicesError: {type: string, description: Why network is null}
         network:
           anyOf:
@@ -5181,8 +5181,8 @@ components:
         endsAt: {type: string, description: "When those end by themselves, or empty for never"}
         can: {type: string, description: "All of it in words, or empty for the field's own"}
         skipsSignIn: {type: boolean}
-        fixed: {type: string, description: Why nothing can be chosen about it, or empty}
-        needed: {type: string, description: Why it cannot be kept out of Galaxia and the field app, or empty}
+        fixed: {type: string, description: "Why nothing can be chosen about it, or empty"}
+        needed: {type: string, description: "Why it cannot be kept out of Galaxia and the field app, or empty"}
         reach:
           type: array
           items:
@@ -5193,7 +5193,7 @@ components:
               level: {type: string, enum: ["yes", "no", "asks", "open"], description: open is not held back by anything}
               text: {type: string}
               choice: {type: string}
-              fromPort: {type: integer, description: The switch port whose rule decides it, or 0}
+              fromPort: {type: integer, description: "The switch port whose rule decides it, or 0"}
               limit: {type: string, description: What it does not hold against}
         openedBy:
           description: Who may open this computer, and whether that holds
@@ -5337,7 +5337,7 @@ components:
         lastAttemptAt: {type: [string, "null"], format: date-time}
         nextAttemptAt: {type: [string, "null"], format: date-time}
         deadline: {type: [string, "null"], format: date-time, description: When retrying stops}
-        responseCode: {type: integer, description: The last HTTP status, or 0 when there was no answer}
+        responseCode: {type: integer, description: "The last HTTP status, or 0 when there was no answer"}
         latencyMs: {type: integer}
         error: {type: string}
         responseBody: {type: string, description: The start of the last answer of the receiver}
@@ -5359,7 +5359,7 @@ components:
         computer: {type: string}
         recorder: {type: boolean, description: This computer records matches}
         recording: {type: boolean}
-        problem: {type: string, description: Why it does not record, for example}
+        problem: {type: string, description: "Why it does not record, for example"}
         usedBytes: {type: integer, description: What its recordings take}
         freeBytes: {type: integer}
         clockAhead: {type: number, description: Seconds that the FMS's clock is ahead of this computer's}
@@ -5489,7 +5489,7 @@ components:
               properties:
                 gameId: {type: string}
                 playNumber: {type: integer}
-                winner: {type: string, description: Alliance id, or empty for a tie}
+                winner: {type: string, description: "Alliance id, or empty for a tie"}
                 tiebreak: {type: string}
                 scores:
                   type: object
@@ -5614,7 +5614,7 @@ components:
           properties:
             reason: {type: string}
             since: {type: string, format: date-time}
-            active: {type: boolean, description: The cause is still there, so that they cannot be allowed to move yet}
+            active: {type: boolean, description: "The cause is still there, so that they cannot be allowed to move yet"}
     DeviceAnswer:
       type: object
       required: [device, history]
@@ -5680,7 +5680,7 @@ components:
               unit: {type: string}
               safety: {type: boolean, description: It is a stop circuit}
               moving: {type: boolean, description: It moves something}
-              value: {description: The last reading of an input, or null}
+              value: {description: "The last reading of an input, or null"}
               showing: {type: [object, "null"], description: The command an output shows}
               job:
                 type: [object, "null"]
@@ -5688,7 +5688,7 @@ components:
                 properties:
                   channel: {type: string}
                   job: {type: string, description: "custom for rules written by hand on the Bindings page"}
-                  text: {type: string, description: What it does, as a sentence}
+                  text: {type: string, description: "What it does, as a sentence"}
                   answers: {type: object}
                   bindings: {type: array, items: {type: string}}
                   problems: {type: array, items: {type: string}}
@@ -5881,13 +5881,13 @@ components:
                 type: array
                 items: {type: string}
                 description: "robot: put code on the robot and drive it. field_mode: switch the field's mode, for a driver station."
-              text: {type: string, description: What the yes gives, in words}
+              text: {type: string, description: "What the yes gives, in words"}
               since: {type: string, format: date-time}
               sameName: {type: boolean, description: Another one asks under the same name}
               sameCode: {type: boolean, description: Another one shows the same code; neither is let in}
               station: {type: boolean, description: "It has the driver station app, so its time does not end"}
               mayLetIn: {type: boolean, description: Whether whoever asks may let this one in}
-              why: {type: string, description: Why not, or empty}
+              why: {type: string, description: "Why not, or empty"}
         computers:
           type: array
           description: Those that were let in
@@ -5904,7 +5904,7 @@ components:
               list: {type: string, description: "on, off (the robot's list holds nobody back), waiting (not on it yet), or empty"}
               until: {type: [string, "null"], format: date-time}
               station: {type: boolean}
-              state: {type: string, description: How it stands, in words}
+              state: {type: string, description: "How it stands, in words"}
               owner: {type: string, description: "The username of whose own it is, or empty"}
               ownerName: {type: string}
               ending:
@@ -5939,7 +5939,7 @@ components:
       properties:
         device: {type: string}
         channel: {type: string}
-        "off": {type: boolean, description: When it turns off, not on}
+        "off": {type: boolean, description: "When it turns off, not on"}
     BenchStopwatch:
       type: object
       description: A measurement. At first there were only stopwatches, which measure a time
@@ -5969,7 +5969,7 @@ components:
         now: {type: string, format: date-time}
         profile: {type: string}
         inMatch: {type: boolean, description: The outputs belong to the match}
-        stop: {type: string, description: Why the field is stopped, or nothing}
+        stop: {type: string, description: "Why the field is stopped, or nothing"}
         robot:
           type: object
           required: ["on", connected, address, problem, refused, missing]
@@ -6032,7 +6032,7 @@ components:
               byHand: {type: boolean}
               until: {type: [string, "null"], format: date-time}
               robot: {type: boolean, description: Robot code may switch it}
-              robotAsks: {description: What robot code asks for now, or null}
+              robotAsks: {description: "What robot code asks for now, or null"}
               problem: {type: string}
               nothingMoves:
                 type: [boolean, "null"]
@@ -6787,7 +6787,7 @@ components:
         keyId: {type: string}
         teamId: {type: string}
         sentAt: {type: [string, "null"], format: date-time, description: When Apple last took a message}
-        problem: {type: string, description: What went wrong with the last message, or empty}
+        problem: {type: string, description: "What went wrong with the last message, or empty"}
         applePhones: {type: integer}
         listeningPhones: {type: integer}
     RobotOwnLogs:

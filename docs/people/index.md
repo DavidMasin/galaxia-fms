@@ -24,7 +24,7 @@ To switch logins on:
 2. Under **Make the first account**, type a name, a username and a password of at least 8 characters. This account is an admin.
 3. Leave **Ask for a login to control the field** on and press **Make the account**.
 
-From then on Match Play, the panels and Setup ask for an account. Displays, results and the cameras' page stay open, so the TV in the
+From then on Match play, the panels and Setup ask for an account. Displays, results and the cameras' page stay open, so the TV in the
 hall needs no login.
 
 ![The page for the first account, with the form on the left and the code for a phone on the right](../images/people/first-account.png)

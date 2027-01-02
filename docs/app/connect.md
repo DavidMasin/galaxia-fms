@@ -8,7 +8,7 @@ description: Connect the Galaxia app to your field with a QR code or an address,
 This page is for everybody who has the app on a phone and wants to use it at a field. It takes about a minute, once for each
 phone and field.
 
-**You need** the app ([Get the app](get.md)), the field's computer with Galaxia running, and the phone on the field's Wi-Fi.
+**You need** the app ([Get the app](get.md)), the field computer with Galaxia running, and the phone on the field's Wi-Fi.
 No internet is needed. If the phone asks whether to stay on a Wi-Fi without internet, say yes.
 
 ## With a code
@@ -16,17 +16,21 @@ No internet is needed. If the phone asks whether to stay on a Wi-Fi without inte
 This is the safe way: the code also tells the phone how to recognise your field.
 
 1. Get a code in front of you.
-    - **The first person:** on the field's own computer, open `http://localhost:8080/setup/users`. That is **Setup → Accounts**.
-      The code is under **Or use your phone**. The first account is the field's admin.
-    - **Everybody else:** an admin makes an invitation, on **Setup → Accounts** under **Invite someone**, or in the app under **More → Invite
-      people**.
+
+     - **The first person:** on the field computer, open `http://localhost:8080/setup/users`. That is **Setup → Accounts**.
+        The code is under **Or use your phone**. The first account is the field's admin.
+     - **Everybody else:** an admin makes an invitation, on **Setup → Accounts** under **Invite someone**, or in the app under **More → Invite
+        people**.
+
 1. In the app, press **Scan the field's code**. The phone asks for the camera: allow it.
-   You can also point the phone's own camera at the code, and it offers to open Galaxia.
+    You can also point the phone's own camera at the code, and it offers to open Galaxia.
 1. The phone may ask whether Galaxia may find devices on the local network. **Allow it**, or the app cannot reach the field.
 1. The app shows the name of the field and its address. With an invitation it also says your role.
-    - First person: press **Add this field**. Choose a name for the field, a user name and a password, then press **Create the admin
-      account**.
-    - Invited: choose a user name and a password, then press **Create my account**.
+
+     - First person: press **Add this field**. Choose a name for the field, a user name and a password, then press **Create the admin
+        account**.
+     - Invited: choose a user name and a password, then press **Create my account**.
+
 1. The app opens on the screen for your role. The red **Stop** bar is now at the bottom, if your account may stop robots.
 
 > [!IMPORTANT]
@@ -37,14 +41,15 @@ This is the safe way: the code also tells the phone how to recognise your field.
 ![Two phone screens. Fields: the button Scan the field's code, a box for the address and the button Connect. Sign in: the field is found, nobody owns it yet, and the button Set up this field](../images/app/connect.jpg)
 
 1. On the first screen, wait a few seconds. A field on the same Wi-Fi often shows up by itself under **Add a field**: press it. Otherwise
-   type the address of the field's computer, usually `10.0.100.5:8080`, and press **Connect**.
+    type the address of the field computer, usually `10.0.100.5:8080`, and press **Connect**.
 1. The app shows a **check code**, 16 letters and digits. Compare it with the **Check code** on the field's own **Setup → Accounts** page. If it is
-   another one, stop: another computer is answering in your field's place.
+    another one, stop: another computer is answering in your field's place.
 1. Then choose:
-    - You have an account: type your user name and password, and press **Sign in**.
-    - You have an invitation: press **I have an invitation code** and type it. It has 8 letters and digits.
-    - You have neither: press **Ask for an account**. An admin has to approve it before you can sign in.
-    - Nobody owns the field yet: press **Set up this field**. The setup code is on the field's computer, at the address in step 1 above.
+
+     - You have an account: type your user name and password, and press **Sign in**.
+     - You have an invitation: press **I have an invitation code** and type it. It has 8 letters and digits.
+     - You have neither: press **Ask for an account**. An admin has to approve it before you can sign in.
+     - Nobody owns the field yet: press **Set up this field**. The setup code is on the field computer, at the address in step 1 above.
 
 ## Why there is a check code
 
@@ -94,7 +99,7 @@ When nothing answers, the app says why as far as the phone can tell, and keeps t
 | Galaxia may not use the local network | Press **Open Settings** and turn on **Local Network**. iOS asks only once |
 | A VPN is on | Turn it off, or let it leave the field's network alone |
 | This phone may be on another Wi-Fi | Join the field's Wi-Fi. At the field, the phone's own address begins like the field's |
-| The Galaxia is too old for this app | [Update Galaxia](../installing.md) on the field's computer |
+| The Galaxia is too old for this app | [Update Galaxia](../installing.md) on the field computer |
 | Is Galaxia running on the field's computer? | Look there: Galaxia has to be open, and Windows must let it answer on private networks |
 | This is not an address | Write it as four numbers and a port, such as `10.0.100.5:8080` |
 | Too many tries. Wait a minute. | Wait, then type the password slowly. An admin can set a new one |

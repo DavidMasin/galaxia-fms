@@ -13,7 +13,7 @@ the evening, the programmers, the drivers and their coach, scorers and referees.
 > How it does on a real phone, on a field's own Wi-Fi and with a real robot has not been written down yet. Tell us how it
 > went: [the project's issues](https://github.com/Galaxia5987/galaxia-fms/issues).
 
-- **It has no server of its own.** It talks to your field's computer over the field's Wi-Fi, without internet.
+- **It has no server of its own.** It talks to your field computer over the field's Wi-Fi, without internet.
 - **Each person signs in** with an account of that field, and sees what that account may do.
 - **It is not in the App Store or in Google Play.** Read [Get the app](app/get.md) before you promise it to your team.
 
@@ -49,7 +49,7 @@ field: [Look around without a field](app/connect.md#look-around-without-a-field)
 ## The red Stop bar
 
 > [!WARNING]
-> The app's stop is a second stop, never the only one. It needs the Wi-Fi and the field's computer. Keep the
+> The app's stop is a second stop, never the only one. It needs the Wi-Fi and the field computer. Keep the
 > Driver Station's own stop and the robot's main breaker within reach, and somebody at the field's stop button.
 > In the field's normal mode, and while the driver stations are in control, the app's stop reaches no robot.
 

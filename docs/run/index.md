@@ -57,10 +57,10 @@ enables and stops the robot on the Driver Station.
     - **Who comes, plays:** teams join a line with their phones. See [the queue](../practice-queue.md#the-self-serve-queue).
     - **Everybody gets the same number of matches:** a [practice schedule](../practice-queue.md#a-fixed-practice-schedule).
 4. Hang up the screens and open the tablets: [Every screen and its address](displays.md).
-5. Play: [Run matches](../handbook.md#5-run-matches). What holds up a start is in [Before the start](before-the-start.md).
+5. Play: [Run matches](../handbook.md#5-run-matches), and [with fewer presses](../running-matches.md). What holds up a start is in [Before the start](before-the-start.md).
 6. Give the teams their [match logs](match-logs.md) before they go home.
 
-Print the [cheat sheet](cheat-sheet.md) for the person at the field computer.
+The bell at the top of every page says what somebody should know now: [Notices](../notices.md). Print the [cheat sheet](cheat-sheet.md) for the person at the field computer.
 
 ## At the end of every evening
 

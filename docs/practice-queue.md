@@ -11,7 +11,7 @@ page is for the field operator. For your own drivers use **Practice**, which nee
 > [!NOTE]
 > **Tried in simulation only. No real evening with teams in line was played yet.** Tell us how it went: <https://github.com/Galaxia5987/galaxia-fms/issues>.
 
- Both make ordinary practice matches, so Match Play,
+ Both make ordinary practice matches, so Match play,
 the queueing display, match logs and reports treat them the same.
 
 ## A fixed practice schedule
@@ -32,7 +32,7 @@ For an open practice field, where teams turn up when they are ready:
 3. That button takes the first teams in line (as many as the game has stations, or fewer if chosen) and makes the
    next practice match, alternating between the alliances: the first team to the first station of the first alliance,
    the second to the first station of the second, and so on. The match is added after any practice schedule. If only
-   the test match is on the field it is loaded at once; otherwise Match Play reaches it when the matches before it are
+   the test match is on the field it is loaded at once; otherwise Match play reaches it when the matches before it are
    done.
 4. With **Send them to the back of the line afterwards** ticked, the teams are moved to the back of the line instead of
    taken out, so a small group can keep rotating without rejoining.
@@ -49,9 +49,9 @@ Anyone on the field's network can join the line, so with this on, a phone that i
 loaded on an empty field, and team numbers that are not in the team list are loaded too. Loading sets up the access point
 and the switch for those teams, as any load does. Turn it off if the line is open to people you do not know.
 
-If a match is loaded while somebody types teams into Match Play, a note there repeats the numbers that were not set.
+If a match is loaded while somebody types teams into Match play, a note there repeats the numbers that were not set.
 
-It only loads. The robots have to connect and the match is started on Match Play, by a person. The three choices are
+It only loads. The robots have to connect and the match is started on Match play, by a person. The three choices are
 stored with the event, so they are the same on every computer.
 
 The line is stored in the event database, so it survives a restart. **Clear Practice Data** on the Settings page

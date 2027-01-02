@@ -91,8 +91,8 @@ A stop button on a field device or on a PLC stops its station, or the whole fiel
 - After either one the stop is held until the box is back and somebody presses **Clear device faults** on Match play.
 - No match starts while a stop box is away.
 
-**Moving parts of the field** stop with an E-stop, a field stop and an aborted match. They stay still until somebody presses **Let them move
-again** on **Run → Field control**.
+**Moving parts of the field** stop with an E-stop, a field stop and an aborted match. They stay still until somebody presses **Let them move**
+on **Run → Field control**.
 
 ## Try the stops, every evening
 

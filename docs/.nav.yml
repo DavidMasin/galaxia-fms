@@ -48,7 +48,15 @@ nav:
       - app/*
   - Field electronics:
     - Build your field's electronics:
-      - electronics/*
+      - electronics/index.md
+      - electronics/first-try.md
+      - electronics/boards.md
+      - electronics/power.md
+      - electronics/counting.md
+      - electronics/lights.md
+      - electronics/stop-buttons.md
+      - electronics/parts.md
+      - electronics/cases.md
     - Devices:
       - tutorial-first-sensor.md
       - devices.md

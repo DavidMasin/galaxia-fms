@@ -1,3 +1,8 @@
+---
+title: Livestream the field cameras
+description: Set up OBS with galaxia-stream, put the field cameras on air, and show the match and the robot's values on the stream.
+---
+
 # Livestreaming the field cameras
 
 `galaxia-stream` makes a live programme out of the field cameras (see `field-devices/camera`) with OBS Studio: it sets
@@ -5,31 +10,42 @@ OBS up, puts cameras on air by hand or by itself, draws the match and values fro
 seconds again, and starts and stops the stream. It works without the FMS and without the robot; what is not there is
 not shown.
 
+> [!NOTE]
+> **Tried with simulated cameras and a simulated robot only.** OBS itself was the real one. No stream has gone to YouTube
+> yet. [What was tried](#what-was-tried-and-what-was-not) says more. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+If the FMS should only switch scenes and record matches in an OBS that you set up yourself, you want
+[the other guide](obs-and-streaming.md). [Which of the two](streaming/index.md) says more.
+
 It runs on the computer that receives the cameras, beside OBS. Its page is `http://localhost:8792`, on that computer
 only.
 
-![The page, with simulated cameras](images/live-stream-page.jpg)
+![The live stream page: OBS's picture with one camera large and two small, buttons for the layouts, and at the side a list of what is still missing](images/stream-doglog/live-stream-page.png)
+
+The coloured stripes are simulated cameras.
 
 ## The first time
 
 The page says at every point what is missing and gives the button for it. In full:
 
 1. Install [OBS Studio](https://obsproject.com) 28 or newer and start it once, so that it has made its settings.
-2. Put `galaxia-stream.exe` beside `galaxia-camera.exe` before the camera program is installed on this computer. The
-   camera program then starts it with Windows and keeps it running; do not add it to Windows' autostart as well. Without
-   the camera program's help, a double click starts it. Either way a double click also opens the page,
-   `http://localhost:8792`. Starting this program never puts anything on air and does not open OBS.
+2. Open `http://localhost:8792`. `galaxia-cameras-setup.exe` ([how](installing.md#the-cameras)) puts `galaxia-stream.exe` beside
+    the camera program, which starts it with Windows and keeps it running. If the page does not open, double-click
+    `galaxia-stream.exe`. Without the setup program, put it beside `galaxia-camera.exe` before you install the camera
+    program. Do not add it to Windows' autostart yourself. Starting this program never puts anything on air and does not
+    open OBS.
 3. **Open OBS**. This turns on OBS's WebSocket server, which is off after an installation, and opens OBS. The password
-   is read from OBS's own settings on this computer, so there is nothing to copy; if there is none yet, one is made. The
-   settings as they were stay beside them, in `config.json.before-galaxia`. If OBS was already open with the
-   server off, close it first, or turn the server on in OBS under Tools → WebSocket Server Settings.
+    is read from OBS's own settings on this computer, so there is nothing to copy; if there is none yet, one is made. The
+    settings as they were stay beside them, in `config.json.before-galaxia`. If OBS was already open with the
+    server off, close it first, or turn the server on in OBS under Tools → WebSocket Server Settings.
 4. **Set up OBS**. This makes a scene collection and a profile called `Galaxia`. Your own scenes and settings stay as
-   they are, under Scene Collection and Profile in OBS's menus. It can be pressed again at any time: it adds what is
-   missing.
-5. **Where to stream**: choose YouTube and paste the stream key (YouTube Studio → Create → Go live → Stream). It is
-   handed to OBS and kept only there. YouTube wants the channel verified first, which can take a day; steps in
-   [obs-and-streaming.md](obs-and-streaming.md#5-streaming-to-youtube). To begin with, set the broadcast to
-   **Unlisted** or **Private** there.
+    they are, under Scene Collection and Profile in OBS's menus. It can be pressed again at any time: it adds what is
+    missing.
+5. **Where to stream**: choose YouTube and paste the stream key (YouTube Studio → **Create** → **Go live** → **Stream**). It is
+    handed to OBS and kept only there. Anyone who has the key can stream to your channel. YouTube wants a verified channel,
+    has a lowest age, and can take a day to turn live streaming on:
+    [what YouTube asks for](obs-and-streaming.md#5-streaming-to-youtube). To begin with, set the broadcast to
+    **Unlisted** or **Private** there.
 6. **Robot data**: type the team number, then a part of a value's name under **Add a value**.
 
 The computer's sound and its microphone start muted, so that nobody in the room is on the internet by accident. The
@@ -89,23 +105,24 @@ robot. This only reads the follow program's status, and never sends it anything.
 ![One camera, one with small ones, all cameras, and the title card](images/live-stream-layouts.jpg)
 
 - **The match**: the FMS's own audience display, or a small score strip, or nothing. In the field's normal mode, where
-  the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
-  When the FMS wants a sign-in also for watching, its display cannot be shown, and the strip stands in for it. The camera
-  program needs an API token then ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#recordings-and-the-fms)).
+    the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
+    When the FMS wants a sign-in also for watching, its display cannot be shown, and the strip stands in for it. The camera
+    program needs an API token then ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#recordings-and-the-fms)).
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
-  NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
-  the names begin with `/Telemetry/` (`/Robot/` up to 2026), and a unit given in the robot's code is taken over. A value that has not arrived, or a
-  robot that is off, leaves no empty box.
-  With all cameras shown, the values have a column of their own at the left, and the cameras stand beside it.
+    NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
+    the names begin with `/Telemetry/` (`/Robot/` up to 2026), and a unit given in the robot's code is taken over. A value that has not arrived, or a
+    robot that is off, leaves no empty box.
+    With all cameras shown, the values have a column of their own at the left, and the cameras stand beside it.
 
-  **DogLog up to 2026 stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
-  go as soon as a match is run from the FMS. The last ones would stay on NetworkTables and look alive, so they are taken
-  off the picture, and the page says why. In the robot's code:
-  `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already). With DogLog
-  2027 the values go on in a match, and there is nothing to set.
+    **DogLog up to 2026 stops publishing while an FMS is connected**, unless the robot's code says otherwise, so the values would
+    go as soon as a match is run from the FMS. The last ones would stay on NetworkTables and look alive, so they are taken
+    off the picture, and the page says why. In the robot's code:
+    `DogLog.setOptions(new DogLogOptions().withNtPublish(true))` (added to the options that are there already). With DogLog
+    2027 the values go on in a match, and there is nothing to set.
+
 - **Everything drawn over the cameras is shown 0.4 s late**, because the cameras' pictures are too; otherwise the score
-  would change before the shot. Under **Picture, sound and timing** it can be 0 to 500 ms. To set it: start a match with
-  a camera on the field's timer, or on a screen that shows it, and change it until both change together.
+    would change before the shot. Under **Picture, sound and timing** it can be 0 to 500 ms. To set it: start a match with
+    a camera on the field's timer, or on a screen that shows it, and change it until both change together.
 - **Replays** come from OBS's replay buffer, up to 30 seconds back. They show what was on air, not another camera.
 
 ## A short film of each match
@@ -127,8 +144,8 @@ The computer that streams also receives the cameras, records every match and ena
 upload them. In this order:
 
 1. **Recording** always goes on, and never waits for the stream. It costs the computer little: the video is written to
-   the disk as it comes. If the computer cannot do both, **Check everything** says so before anybody watches, and the
-   list on the page keeps saying it.
+    the disk as it comes. If the computer cannot do both, **Check everything** says so before anybody watches, and the
+    list on the page keeps saying it.
 2. **The stream** comes next.
 3. **Everything else** asks first. The camera program looks once a second at how the stream does:
 
@@ -190,47 +207,49 @@ None of this has been tried with the real cameras yet. In this order, as each st
 2. The page of this program: every line of the list at the side is green, or says something you know about.
 3. **Check everything**. Each camera should be good; look at each scene once by hand too.
 4. Wave at a camera and look at the preview: the overlay's clock and a stopwatch in the picture should agree. If not,
-   change **Overlay later by**.
+    change **Overlay later by**.
 5. A practice match with the FMS and a robot, with **Record each match to its own file**: the score, the clock and the
-   robot's values are right on the recording (turn that on for this test). If the robot's values stop when the match starts and its DogLog
-   is from 2026 or older, it needs `withNtPublish(true)`.
+    robot's values are right on the recording (turn that on for this test). If the robot's values stop when the match starts and its DogLog
+    is from 2026 or older, it needs `withNtPublish(true)`.
 6. A minute of driving with **Choose cameras by itself**: it follows the robot and is not nervous.
 7. The driver station while OBS records: nothing about driving feels slower. If it does, stream from another computer.
-8. YouTube with a **Private** broadcast for ten minutes, watched on a phone away from the school's network.
+8. YouTube with a **Private** broadcast for ten minutes, watched on a phone that uses mobile data.
 
 ## When something is wrong
 
 - **This program or the camera program stops during a stream**: OBS goes on streaming what it shows. Start it again; it
-  finds the stream, and the list of chapters is still there.
+    finds the stream, and the list of chapters is still there.
 - **A recording made while streaming begins up to two seconds late**: it shares the stream's encoder, which gives a
-  whole picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing. With
-  Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as the
-  processor manages it.
+    whole picture every two seconds. A match's recording begins at its countdown, so nothing of the match is missing. With
+    Intel's hardware encoder it can be eight seconds, because OBS gives that one no such setting: keep x264 as long as the
+    processor manages it.
 - **OBS closes or crashes during a stream**: the page says so. Open it, then press **Go live** again; it does not go
-  live by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
+    live by itself. YouTube keeps the broadcast open for a while, so viewers come back to the same address.
 - **OBS opens with other scenes**, as it can after a crash when it is opened from its own icon: press **Set up OBS**.
 - **OBS asks about Safe Mode** after a crash: choose Normal Mode. In Safe Mode it has neither browser sources nor the
-  WebSocket server.
+    WebSocket server.
 - **The internet drops**: OBS connects again by itself, and the page says that it is trying.
 - **OBS not connected**: it is closed, or its WebSocket server is off. **Open OBS** does both, when OBS is closed.
-  When OBS is open and does not answer, it may be asking something in its window, such as whether to start in safe mode.
+    When OBS is open and does not answer, it may be asking something in its window, such as whether to start in safe mode.
 - **A camera is black in OBS**: if the page says that the receiver has no pages for OBS, the camera program is an older
-  version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
-  OBS again**.
+    version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
+    OBS again**.
 - **Pictures are lost**: the internet is too slow for the quality. Choose a lower one before the next stream; it cannot
-  change while OBS is sending. The upload should be about one and a half times the bitrate.
+    change while OBS is sending. The upload should be about one and a half times the bitrate. The lowest choice, 720p with
+    2.5 Mbit/s, is below the 3 Mbit/s that [YouTube names as the least](https://support.google.com/youtube/answer/2853702)
+    for 720p (read on 2 January 2027): use it only when nothing else goes through.
 - **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings →
-  Output), with the drawback above.
+    Output), with the drawback above.
 
 ## What was tried and what was not
 
 Only with stand-ins: simulated cameras, a simulated robot, and a stream to a server on the same computer.
 
 - **On Linux**, with OBS 32.2.0 and a real FMS running test matches: everything in this guide, and a stream of 26
-  minutes with five matches.
+    minutes with five matches.
 - **On Windows**, with OBS 32.2.2 and 33.0.3 on a laptop (i7-1185G7, no separate graphics card): setting up, all
-  layouts, 30 changes of camera, recordings, replays, **Check everything**, and being started and ended by the camera
-  program's keeper. OBS and three cameras took about a tenth of the processor while recording. No robot, no FMS there.
+    layouts, 30 changes of camera, recordings, replays, **Check everything**, and being started and ended by the camera
+    program's keeper. OBS and three cameras took about a tenth of the processor while recording. No robot, no FMS there.
 
 **What else runs beside a stream**: with OBS 32.2.0 on Linux, a line of 8 Mbit/s that the stream shares with the
 uploads, three simulated cameras, recordings of ten seconds one after the other, four uploads at once, and films made
@@ -253,7 +272,7 @@ a recording ends. Films that are watched on the same computer during a stream we
 so rather watch them afterwards.
 
 Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
-internet connection of the field, and the computer at the field.
+internet connection of a field, and a computer at a field.
 
 **With each new OBS**: GitHub runs the newest release of OBS on Windows every day, with simulated cameras, and presses
 **Check everything** and every layout (`.github/workflows/obs.yml`, `stream/test_obs.ps1`). When it fails, the run says
@@ -267,9 +286,15 @@ therefore written into the profile, which is then loaded again.
 ## Not built, to be chosen
 
 - **Sound of a commentator or of a camera.** The computer's own microphone can be turned on, but nothing delays it to
-  fit the picture, and the cameras send no sound.
+    fit the picture, and the cameras send no sound.
 - **Uploading recordings or films by itself.** It would need a sign-in to the channel, and somebody to say who may be
-  seen.
+    seen.
 - **Going live or ending the stream by itself**, for example with the first match. A person does both.
 - **Replays from another camera** than the one that was on air.
 - **Streaming to two places at once.** OBS does one.
+
+## Where to go next
+
+- [Streaming](streaming/index.md): what to have ready before the first stream, and what it costs the recordings.
+- [Blur in the recordings](blur.md): cover a part of a camera's picture, also on the stream.
+- [Clips to share](clips.md): send a piece of a recording instead of a whole stream.

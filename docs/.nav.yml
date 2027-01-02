@@ -67,14 +67,16 @@ nav:
       - blur.md
       - cameras/*
     - Streaming:
+      - streaming/index.md
       - live-stream.md
       - obs-and-streaming.md
-      - streaming/*
     - DogLog:
+      - doglog/overview.md
       - doglog.md
       - doglog-room.md
+      - doglog/sending.md
+      - doglog/studio.md
       - try-for-real.md
-      - doglog/*
   - Games:
     - game-definition.md
     - games/*

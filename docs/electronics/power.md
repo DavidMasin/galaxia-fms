@@ -121,6 +121,7 @@ If a thinner wire branches off, such as the one to the board, give it a small fu
 - **MOSFET module:** it must turn on with **3.3 V**. Do not take one with an IRF520: its maker gives its values [for 10 V](https://www.vishay.com/docs/91017/irf520.pdf).
 - **Relay board:** it must have **VCC** and **JD-VCC** as separate pins. Take the jumper between them off. Then VCC goes to 3V3 and JD-VCC to 5 V, as in the [drawing of the motor gate](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/kits/devices/gate-motor.md). With the jumper on, VCC is 5 V too, and
   through the module's input that can reach the board's pin, which is made for 3.3 V.
+  Some boards do not click with VCC on 3.3 V. Try yours before the motor is connected. If it does not click, take another board; do not put the jumper back.
 - **Diode:** a motor, a horn or a solenoid that a MOSFET module switches on and off **in one direction** needs a diode across it, with the ring to +. It catches the voltage kick
   when it switches off.
 - Use a board on a **cable** (WT32-ETH01) when the device allows it. "Motor gate with end switches" is made for the DevKit only: there the two end switches and the board's own time limit stop the motor, also without Wi-Fi.

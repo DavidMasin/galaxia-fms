@@ -1,6 +1,18 @@
+---
+title: Record and stream matches with OBS
+description: Let the FMS drive OBS Studio: a file for each match, scenes that follow the match, the score over the camera, and a stream to YouTube.
+---
+
 # Recording and streaming matches with OBS
 
 Galaxia FMS drives [OBS Studio](https://obsproject.com) (version 28 or newer) through its built-in WebSocket server.
+Once it is set up it does the work below. This guide is for a field with one or more cameras that you put into OBS
+yourself.
+
+> [!NOTE]
+> **Tried in simulation only.** On 2 January 2027 the FMS drove a real OBS 32.2.0 on the same computer: it connected, went to
+> the match scene and recorded a test match to its own file. A real event, a second computer and YouTube were not tried. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
 Once it is set up:
 
 - each match is recorded to its own file, named after the event and the match, from the countdown until a few
@@ -12,8 +24,12 @@ Once it is set up:
 - **Go live** and **End stream** on Galaxia's OBS page start and stop the stream to YouTube (or anywhere else OBS
   streams to).
 
-Everything here is on **Setup → OBS and Streaming** in Galaxia. The same guide is in the app: **Setup guide** at the
-top of that page (`/setup/obs/guide`, in `templates/setup_obs_guide.html`); change both together.
+Everything here is on **Setup → OBS and Streaming** in Galaxia. The button **Setup guide** at the top of that page opens
+the same guide in the FMS, without internet.
+
+![The page OBS and Streaming after a test match: connected to OBS, the scene on air, the last file, and the addresses for OBS's browser sources](images/stream-doglog/obs-page.png)
+
+<!-- The guide in the FMS is templates/setup_obs_guide.html. Change both together. -->
 
 With the field cameras there is a shorter way: `galaxia-stream` makes OBS's scenes by itself, chooses cameras, and shows
 the robot's values too. See [live-stream.md](live-stream.md). Use one of the two for the same OBS, not both: leave
@@ -108,8 +124,11 @@ The stream key and the encoder settings live in OBS; Galaxia only starts and sto
 **Once, on YouTube:**
 
 1. Sign in to [YouTube Studio](https://studio.youtube.com) with the channel's account, and click **Create → Go live**.
-   The first time, YouTube asks to verify the channel with a phone number, and live streaming becomes available up to
-   24 hours later. Do this well before the event.
+   The first time, YouTube asks you to verify the channel, and turning live streaming on can take up to 24 hours. Do this
+   well before the event.
+   - **Whoever owns the channel must be at least 16 years old**, and the channel must have had no live streaming
+     restriction in the past 90 days ([YouTube's rules](https://support.google.com/youtube/answer/2474026), read on
+     2 January 2027). A mentor or the team's own channel is the simplest.
 
 **Once, in OBS:**
 
@@ -122,7 +141,9 @@ The stream key and the encoder settings live in OBS; Galaxia only starts and sto
    NVENC** or **AMD/Intel hardware** if the computer has it (it leaves the processor free), otherwise **x264**; rate
    control **CBR**; bitrate **6000 Kbps** for 1080p at 30 frames per second, or **4500 Kbps** for 720p; keyframe
    interval **2 s**. Lower the bitrate if the upload is slow: it should be at most about two thirds of the measured
-   upload speed.
+   upload speed. These are above the least that YouTube names (5 and 3 Mbit/s). It recommends 14 and 8 Mbit/s
+   ([YouTube's list](https://support.google.com/youtube/answer/2853702), read on 2 January 2027): go higher if your
+   upload carries it.
 4. **Settings → Video**: output resolution 1920×1080 (or 1280×720), 30 frames per second.
 5. **Settings → Audio**: if there is a microphone for an announcer, add it here.
 
@@ -137,7 +158,7 @@ The stream key and the encoder settings live in OBS; Galaxia only starts and sto
 Recording and streaming are independent: each match is still recorded to its own file on the OBS computer while the
 whole session streams.
 
-**Internet on a field without it.** The field network has no internet. The streaming computer needs a second way
+**Internet on a field without it.** If your field's network has no internet, the streaming computer needs a second way
 out: its Wi-Fi on the venue's network or a phone's hotspot, with the field on its Ethernet. Windows sends internet
 traffic over the connection that has a gateway, and the field network's traffic over the Ethernet, so both work at
 once. Check the upload speed there before the event.

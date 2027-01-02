@@ -1,3 +1,8 @@
+---
+title: Livestream the field cameras
+description: Set up OBS with galaxia-stream, put the field cameras on air, and show the match and the robot's values on the stream.
+---
+
 # Livestreaming the field cameras
 
 `galaxia-stream` makes a live programme out of the field cameras (see `field-devices/camera`) with OBS Studio: it sets
@@ -5,20 +10,30 @@ OBS up, puts cameras on air by hand or by itself, draws the match and values fro
 seconds again, and starts and stops the stream. It works without the FMS and without the robot; what is not there is
 not shown.
 
+> [!NOTE]
+> **Tried with simulated cameras and a simulated robot only.** OBS itself was the real one. No stream has gone to YouTube
+> yet. [What was tried](#what-was-tried-and-what-was-not) says more. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+If the FMS should only switch scenes and record matches in an OBS that you set up yourself, you want
+[the other guide](obs-and-streaming.md). [Which of the two](streaming/index.md) says more.
+
 It runs on the computer that receives the cameras, beside OBS. Its page is `http://localhost:8792`, on that computer
 only.
 
-![The page, with simulated cameras](images/live-stream-page.jpg)
+![The live stream page: OBS's picture with one camera large and two small, buttons for the layouts, and at the side a list of what is still missing](images/stream-doglog/live-stream-page.png)
+
+The coloured stripes are simulated cameras.
 
 ## The first time
 
 The page says at every point what is missing and gives the button for it. In full:
 
 1. Install [OBS Studio](https://obsproject.com) 28 or newer and start it once, so that it has made its settings.
-2. Put `galaxia-stream.exe` beside `galaxia-camera.exe` before the camera program is installed on this computer. The
-   camera program then starts it with Windows and keeps it running; do not add it to Windows' autostart as well. Without
-   the camera program's help, a double click starts it. Either way a double click also opens the page,
-   `http://localhost:8792`. Starting this program never puts anything on air and does not open OBS.
+2. Open `http://localhost:8792`. `galaxia-cameras-setup.exe` ([how](installing.md#the-cameras)) puts `galaxia-stream.exe` beside
+   the camera program, which starts it with Windows and keeps it running. If the page does not open, double-click
+   `galaxia-stream.exe`. Without the setup program, put it beside `galaxia-camera.exe` before you install the camera
+   program. Do not add it to Windows' autostart yourself. Starting this program never puts anything on air and does not
+   open OBS.
 3. **Open OBS**. This turns on OBS's WebSocket server, which is off after an installation, and opens OBS. The password
    is read from OBS's own settings on this computer, so there is nothing to copy; if there is none yet, one is made. The
    settings as they were stay beside them, in `config.json.before-galaxia`. If OBS was already open with the
@@ -26,9 +41,10 @@ The page says at every point what is missing and gives the button for it. In ful
 4. **Set up OBS**. This makes a scene collection and a profile called `Galaxia`. Your own scenes and settings stay as
    they are, under Scene Collection and Profile in OBS's menus. It can be pressed again at any time: it adds what is
    missing.
-5. **Where to stream**: choose YouTube and paste the stream key (YouTube Studio → Create → Go live → Stream). It is
-   handed to OBS and kept only there. YouTube wants the channel verified first, which can take a day; steps in
-   [obs-and-streaming.md](obs-and-streaming.md#5-streaming-to-youtube). To begin with, set the broadcast to
+5. **Where to stream**: choose YouTube and paste the stream key (YouTube Studio → **Create** → **Go live** → **Stream**). It is
+   handed to OBS and kept only there. Anyone who has the key can stream to your channel. YouTube wants a verified channel,
+   has a lowest age, and can take a day to turn live streaming on:
+   [what YouTube asks for](obs-and-streaming.md#5-streaming-to-youtube). To begin with, set the broadcast to
    **Unlisted** or **Private** there.
 6. **Robot data**: type the team number, then a part of a value's name under **Add a value**.
 
@@ -196,7 +212,7 @@ None of this has been tried with the real cameras yet. In this order, as each st
    is from 2026 or older, it needs `withNtPublish(true)`.
 6. A minute of driving with **Choose cameras by itself**: it follows the robot and is not nervous.
 7. The driver station while OBS records: nothing about driving feels slower. If it does, stream from another computer.
-8. YouTube with a **Private** broadcast for ten minutes, watched on a phone away from the school's network.
+8. YouTube with a **Private** broadcast for ten minutes, watched on a phone that uses mobile data.
 
 ## When something is wrong
 
@@ -218,7 +234,9 @@ None of this has been tried with the real cameras yet. In this order, as each st
   version. Otherwise look at it on `http://localhost:8791`. If it is fine there, press **Load the pages in
   OBS again**.
 - **Pictures are lost**: the internet is too slow for the quality. Choose a lower one before the next stream; it cannot
-  change while OBS is sending. The upload should be about one and a half times the bitrate.
+  change while OBS is sending. The upload should be about one and a half times the bitrate. The lowest choice, 720p with
+  2.5 Mbit/s, is below the 3 Mbit/s that [YouTube names as the least](https://support.google.com/youtube/answer/2853702)
+  for 720p (read on 2 January 2027): use it only when nothing else goes through.
 - **Pictures come too late**: the computer is too busy. Choose 720p, or in OBS a hardware encoder (Settings →
   Output), with the drawback above.
 
@@ -253,7 +271,7 @@ a recording ends. Films that are watched on the same computer during a stream we
 so rather watch them afterwards.
 
 Not tried: the real cameras, the real robot and its DogLog, the follow program with real cameras beside it, YouTube, the
-internet connection of the field, and the computer at the field.
+internet connection of a field, and a computer at a field.
 
 **With each new OBS**: GitHub runs the newest release of OBS on Windows every day, with simulated cameras, and presses
 **Check everything** and every layout (`.github/workflows/obs.yml`, `stream/test_obs.ps1`). When it fails, the run says

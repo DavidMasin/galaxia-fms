@@ -1,14 +1,27 @@
-# DogLog: every recording as a run with its films
+---
+title: Set up DogLog
+description: Connect Galaxia to DogLog Cloud and a storage bucket, so that every recording of the robot becomes a run with its log and films.
+---
+
+# Set up DogLog: every recording as a run with its films
 
 [DogLog Studio](https://doglog.studio) shows a robot's log and, beside it, the film of the same moment. Galaxia can put
 every recording there: the log and the film of each field camera together in one run, lined up in time, through
 [DogLog's Cloud API](https://doglog.dev/studio/http-api).
+
+> [!NOTE]
+> **Tried with stand-ins only.** All of this ran against a pretended DogLog Cloud and a pretended bucket on one computer. It has
+> not run against the real DogLog Cloud, a real Cloudflare bucket or a signed-in Studio yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+New to this? [Galaxia and DogLog](doglog/index.md) says what DogLog is and what you need.
 
 Nothing leaves the driver station PC before you have set this up and turned it on. Recording, the replay page and the
 library on that PC work without any of it.
 
 Open **http://localhost:8791/doglog** on the driver station PC, or press **DogLog** on the cameras page. The page has the
 steps below, and checks what it can after each one.
+
+![The DogLog page when it is set up: everything is in DogLog, how full the bucket is, and what is sent](images/stream-doglog/doglog-page.png)
 
 ## How it fits together
 
@@ -45,9 +58,9 @@ About ten minutes. You need an internet connection on the driver station PC.
    read, DogLog's key, DogLog's Cloud, a test run. Then it takes the test run away again. What does not work says what to do.
 7. **Read what goes out, look at the cameras' names, and turn it on.**
 
-Do not also turn on Studio's own **Upload logs automatically** for the robot. It sends one whole file for each start of the
-robot's program instead of one for each recording, and never while the robot is connected to an FMS; every log would be
-there twice.
+Do not also turn on Studio's own **Upload logs automatically** for the robot. It sends the finished logs of the
+robot's program whole, and not one for each recording, so the same data would be there twice. It also puts a token for your
+storage on the robot ([DogLog's page about it](https://doglog.dev/studio/relay)).
 
 ### Why two tokens
 
@@ -56,8 +69,8 @@ in Studio ends DogLog's key, so it is better left alone.
 
 ### If Studio looks different
 
-The names of buttons were read from Cloudflare's documentation and from the program of Studio's website (2026.8.0) on
-29 December 2026, not from a signed-in account. We have not seen: what the checkout asks for, what **Create bucket** asks
+The names of buttons were read again on 2 January 2027, in Cloudflare's documentation and in the program of Studio's website
+(2026.9.0), not in a signed-in account. We have not seen: what the checkout asks for, what **Create bucket** asks
 beside the name, and Studio's screens with a team in it. If Studio shows a CORS policy that is not the one on Galaxia's page,
 take Studio's.
 
@@ -105,11 +118,11 @@ so that name is only here.
 
 ## Older recordings, and a run that is missing
 
-These two are parts of their own, and the page shows them when the program has them.
+More about both is in [What is sent, and how to mend it](doglog/sending.md).
 
 - **Older recordings** go up only when you press **Send older recordings**. The window can be closed. It waits while you
   stream or record.
-- **Compare now** lists what is out of step between this computer, the bucket and DogLog, and what would be done about it.
+- **Compare now**, under **In step?**, lists what is out of step between this computer, the bucket and DogLog, and what would be done about it.
   Tick what you want and press **Mend**. What somebody changed in Studio is listed too, without a tick.
 
 ## When something does not work
@@ -125,8 +138,9 @@ These two are parts of their own, and the page shows them when the program has t
 
 ## What it costs
 
-R2 has 10 GB a month free. After that a GB costs about 2 cents a month (0.0185 dollars from 2027 on, by
-[Cloudflare's prices](https://developers.cloudflare.com/r2/pricing/) of 29 December 2026). Looking at films costs nothing for the
+R2 has 10 GB a month free. After that a GB costs about 2 cents a month (0.0185 dollars for new accounts, by
+[Cloudflare's prices](https://developers.cloudflare.com/r2/pricing/) of 2 January 2027; more in
+[Room in the cloud](doglog-room.md#what-it-costs)). Looking at films costs nothing for the
 amount of data; the number of requests is free up to millions a month.
 
 ## Another storage, or a bucket in the EU
@@ -150,8 +164,8 @@ S3-compatible** then, and give the same address. This has not been tried.
     "region": "auto",
     "bucket": "robot-logs"
   },
-  "team": 5987,
-  "event": "ISR 1",
+  "team": 1234,
+  "event": "My event",
   "camera_names": { "field-pc": "Stands" },
   "checked_at": "2027-01-10T16:59:12Z"
 }

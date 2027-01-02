@@ -105,9 +105,9 @@ may watch the field see its sensors and lights only.
 `10.TE.AM.2`, or a mock SystemCore's second address `10.0.100.(80 + team mod 19)`. The computer with Galaxia must reach the
 robot. The switch stays on over a restart, and Galaxia connects again by itself after every deploy.
 
-**In Java and Kotlin** copy [Field.java](../sdk/robot/java/galaxia/Field.java) into the robot project as
+**In Java and Kotlin** copy [Field.java](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/java/galaxia/Field.java) into the robot project as
 `src/main/java/galaxia/Field.java`, also when the project is in Kotlin. Nothing in it has to be changed. **In Python** put
-[galaxia_field.py](../sdk/robot/python/galaxia_field.py) beside `robot.py`. The names, such as `goal/beam`, stand on the page.
+[galaxia_field.py](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/python/galaxia_field.py) beside `robot.py`. The names, such as `goal/beam`, stand on the page.
 
 ```java
 private final Field.Sensor beam = Field.sensor("goal/beam");
@@ -120,8 +120,8 @@ Field.lamp("goal/strip").show(goals.get() > 0 ? "green" : "blink red");
 double flight = Field.stopwatch("shot-to-goal").last(0);
 ```
 
-[sdk/robot](../sdk/robot/) lists all of it, for Python too, and has the file that tells the field which code is on the robot.
-Two examples: a [shot counter](../examples/robot-shot-counter/) and a [cycle timer](../examples/robot-cycle-timer/).
+[sdk/robot](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/robot) lists all of it, for Python too, and has the file that tells the field which code is on the robot.
+Two examples: a [shot counter](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples/robot-shot-counter) and a [cycle timer](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples/robot-cycle-timer).
 
 - **For tests only.** At a competition there is no such thing, so the robot has to play without it. The code can stay in: without
   a field sensors read as nothing, lamps and marks do nothing, and the library neither throws nor waits.
@@ -182,13 +182,13 @@ What to ask for:
 What the robot's program logs is what you can look at later: on [the Robot page](robot-data.md), beside a film, and in DogLog
 Studio. A program that logs nothing leaves a recording that says when the robot was enabled and little else. This part is for
 Java, with WPILib 2027 and [DogLog](https://doglog.dev) 2027.2 or newer. All of it is in a project that builds,
-[examples/robot-doglog](../examples/robot-doglog/).
+[examples/robot-doglog](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples/robot-doglog).
 
 ### The lines
 
 1. In WPILib's VS Code: **WPILib: Manage Vendor Libraries → Install new libraries (online)**, `https://doglog.dev/vendordep.json`.
-2. Copy [Field.java](../sdk/robot/java/galaxia/Field.java) and [galaxia-build.gradle](../sdk/robot/java/galaxia-build.gradle) into the
-   project ([how](../sdk/robot/README.md#which-code-is-on-the-robot)). They say which code is on the robot; DogLog does not.
+2. Copy [Field.java](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/java/galaxia/Field.java) and [galaxia-build.gradle](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/java/galaxia-build.gradle) into the
+   project ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/README.md#which-code-is-on-the-robot)). They say which code is on the robot; DogLog does not.
    Leave `withNames` in the gradle file at `false`: otherwise the laptop's and its user's name are in every log, and so also where
    DogLog's runs are kept.
 3. In `Robot.java`:
@@ -284,7 +284,7 @@ Galaxia lines them up by itself. To see for yourself, something has to happen th
 
 - **Without any parts:** the Robot Signal Light goes from steady to blinking when the robot is enabled. In the log that is the
   moment `/DriverStation/ControlWord` changes.
-- **Better, a light strip on the robot:** [Moment.java](../examples/robot-doglog/src/main/java/frc/robot/Moment.java) flashes it white for a third of a
+- **Better, a light strip on the robot:** [Moment.java](https://github.com/Galaxia5987/galaxia-fms/blob/main/examples/robot-doglog/src/main/java/frc/robot/Moment.java) flashes it white for a third of a
   second at each enable and when the driver presses Start, and logs `Moment/Light` in the same loop. The light must come on in the
   picture where the value turns true, or one or two pictures after it.
 

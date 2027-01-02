@@ -1,0 +1,96 @@
+# The menu of the documentation site. The guides that were here before the site keep their place in docs/, because the
+# programs, the README and many comments name them there. New pages go into the folder of their section, and the
+# "<folder>/*" line takes them in by themselves, in the order of their file names.
+# Change only the lines of your own section.
+nav:
+  - Home: index.md
+  - Start here:
+    - start/*
+  - Set up:
+    - Install:
+      - installing.md
+      - new-field.md
+      - first-try.md
+      - backup.md
+      - setup/*
+    - Network and computers:
+      - field-network.md
+      - field-modes.md
+      - computers.md
+      - joining.md
+      - network/*
+    - People and access:
+      - accounts.md
+      - access.md
+      - people/*
+  - Use the field:
+    - Run the field:
+      - handbook.md
+      - running-matches.md
+      - practice.md
+      - practice-queue.md
+      - notices.md
+      - workshop-screen.md
+      - run/*
+    - Robot and programming:
+      - programming.md
+      - robot-data.md
+      - code-journal.md
+      - batteries.md
+      - compare-autonomous.md
+      - log-files.md
+      - robot/*
+    - Phone app:
+      - app.md
+      - app-practice.md
+      - robot-on-the-phone.md
+      - app-android.md
+      - app/*
+  - Field electronics:
+    - Build your field's electronics:
+      - electronics/*
+    - Devices:
+      - tutorial-first-sensor.md
+      - devices.md
+      - automation.md
+      - devices/*
+    - Libraries:
+      - sdk/*
+  - Cameras:
+    - Cameras and recordings:
+      - cameras.md
+      - all-cameras.md
+      - recording-light.md
+      - evening-strip.md
+      - log-marks.md
+      - clips.md
+      - blur.md
+      - cameras/*
+    - Streaming:
+      - live-stream.md
+      - obs-and-streaming.md
+      - streaming/*
+    - DogLog:
+      - doglog.md
+      - doglog-room.md
+      - try-for-real.md
+      - doglog/*
+  - Games:
+    - game-definition.md
+    - games/*
+  - Reference:
+    - API:
+      - webhooks.md
+      - api/*
+    - For developers:
+      - develop/index.md
+      - develop/code-map.md
+      - develop/one-rule.md
+      - architecture.md
+      - develop/releasing.md
+      - develop/credits.md
+      - PLAN.md
+      - Milestones: milestones
+    - What is new: releases
+  - Help:
+    - help/*

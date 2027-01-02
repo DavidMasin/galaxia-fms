@@ -80,7 +80,7 @@ second setting.
 **What has been seen.** On 2026-11-27 a field ran this way: a VH-109 reporting the firmware
 `VH-109_AP_PRACTICE_1.2.9` at 10.0.100.2, with Galaxia's "radio only" setting, which these two settings replace.
 The FMS saw the robot through the access point, and the driver station connected once a VLAN on the switch was put
-right ([WORKLOG.md](../WORKLOG.md), 2026-11-27).
+right ([WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md), 2026-11-27).
 
 **The wrong-station check is off** in this setup, as it was with "radio only". Upstream Cheesy Arena makes it
 whenever the access point is configured, which is right if the access point gives each station's VLAN the
@@ -114,7 +114,7 @@ also go over 5 Mbps for ten seconds in every minute.
 ## A Layer 3 Cisco switch
 
 Cheesy Arena's setup, unchanged: a Vivid-Hosting VH-113 access point and a Cisco Catalyst 3500-series switch,
-loaded once with [`switch_config.txt`](../switch_config.txt). For every match the FMS logs into the switch over
+loaded once with [`switch_config.txt`](https://github.com/Galaxia5987/galaxia-fms/blob/main/switch_config.txt). For every match the FMS logs into the switch over
 Telnet and gives VLANs 10 to 60 their team addresses (`10.TE.AM.4`) and DHCP pools; the switch routes them to
 the FMS on VLAN 100 and its access list lets through only what a driver station needs. Turn both settings on, and
 fill in the switch's address and password. Upstream Cheesy Arena moved this to SSH with a username on

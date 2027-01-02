@@ -32,9 +32,17 @@ func TestHandbook(t *testing.T) {
 	}
 	source, err := docs.Handbook.ReadFile("handbook.md")
 	assert.Nil(t, err)
-	for _, guide := range regexp.MustCompile(`]\(([a-z-]+\.md)`).FindAllStringSubmatch(string(source), -1) {
+	for _, guide := range regexp.MustCompile(`]\(([a-z/-]+\.md)`).FindAllStringSubmatch(string(source), -1) {
 		_, err = os.Stat(filepath.Join("..", "docs", guide[1]))
 		assert.Nil(t, err, guide[1])
-		assert.Contains(t, page, guidesUrl+guide[1])
+		assert.Contains(t, page, `href="`+guidesUrl+guidePage(guide[1]))
 	}
+}
+
+func TestGuidePage(t *testing.T) {
+	assert.Equal(t, "practice/", guidePage("practice.md"))
+	assert.Equal(t, "help/glossary/", guidePage("help/glossary.md"))
+	assert.Equal(t, "help/", guidePage("help/index.md"))
+	assert.Equal(t, "", guidePage("index.md"))
+	assert.Equal(t, "openapi.yaml", guidePage("openapi.yaml"))
 }

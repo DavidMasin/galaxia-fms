@@ -1,15 +1,20 @@
-# Field devices
+---
+title: Field devices reference
+description: The device protocol of Galaxia FMS over MQTT, WebSocket, HTTP and USB, with bindings, lighting and safety in full.
+---
+
+# Field devices: the reference
 
 How electronics connect to Galaxia FMS: the device protocol, how inputs and outputs are bound to the match, the
-Lighting page, and safety. This is the reference for firmware and for the FMS code alike. The "add your first
-sensor" tutorial builds on it.
+Lighting page, and safety. This is the reference, for somebody who writes firmware or wants an exact
+rule. To set up a field, start with [Field devices](devices/overview.md); to build one sensor, with
+[Add your first sensor](tutorial-first-sensor.md).
 
-Status: the specification for milestones 5 (device framework) and 6 (firmware SDKs). It follows the protocol David
-approved in [PLAN.md](PLAN.md) section 7. Additions made while writing it are marked "added". The core of the
-framework is built (package `device`, described in [architecture.md](architecture.md#devices-m5)): the registry,
-the MQTT broker, the WebSocket, HTTP and USB serial transports, virtual devices, the PLC as a device, bindings,
-outputs and safety; the Devices, Bindings, Virtual devices and Lighting pages; and the `galaxia-fms device sim`
-command.
+> [!NOTE]
+> **Tried in simulation only.** The protocol runs against simulated devices, and the firmware on a simulated ESP32. No real
+> board has run a match with it yet. Tell us how it went: [issues](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+How the code is put together is in [architecture.md](architecture.md#devices-m5).
 
 ## Overview
 
@@ -42,8 +47,8 @@ All transports carry the same messages into the same device registry.
 | Virtual | in the FMS | Development and tests, driven from a web page and the command line |
 
 The MQTT broker runs inside the FMS. The ports are settings (`DeviceMqttPort`, `DeviceMqttWsPort`, under Field
-Devices on Setup → Settings); a port of 0 turns that listener off (added). MQTT over WebSocket accepts any path; `/mqtt` is the one browser clients use by
-default (added).
+Devices on Setup → Settings); a port of 0 turns that listener off. MQTT over WebSocket accepts any path; `/mqtt` is the one browser clients use by
+default.
 
 ## MQTT
 
@@ -70,7 +75,7 @@ ready-to-paste snippet for each SDK.
 
 Tokens are stored as SHA-256 hashes. They are long random strings, so a slow hash adds nothing.
 
-Added:
+In detail:
 
 - The refusal codes are, for MQTT 3.1.1 and 5: bad username or password `0x04` / `0x86`, not authorised `0x05` /
   `0x87`. A client id that is not a valid device id, or is reserved, is refused with `0x02` / `0x85`. The reserved
@@ -114,7 +119,7 @@ subscribes to `field/#`.
 Outputs are retained, so a device that restarts gets its current outputs as soon as it subscribes. Removing a
 binding clears the retained output.
 
-Added:
+In detail:
 
 - Clearing an output publishes an empty retained message, which removes the retained one; a device that receives
   an empty message on `out/{ch}` turns that output off.
@@ -132,7 +137,7 @@ Added:
   with an output bound to `countdown.beat` or `countdown.go`. If the start is called off the state goes back to
   `idle`. A match that starts without a countdown goes from `idle` straight to `running`.
 
-The fields the payloads above leave open (added; this is what the FMS and all three SDKs do):
+The fields the payloads above leave open (this is what the FMS and all three SDKs do):
 - **`seq` in `in`** is one counter per device, across all its input channels, counting from 1 when the device
   starts. Heartbeats have their own counter.
   - The FMS keeps the last `seq` with the input's value, in the `device.input` event and on the Devices page's
@@ -182,7 +187,7 @@ The fields the payloads above leave open (added; this is what the FMS and all th
 | `channels[].pixels` | `led_strip` | Number of LEDs, 1 or more; not allowed on other types |
 | `channels[].unit`, `min`, `max` | no | For `analog` inputs and `pwm` outputs only: shown in the editors |
 
-Added: optional hints for the person who sets the device up. A value the FMS does not know is ignored, never a reason
+Optional hints for the person who sets the device up. A value the FMS does not know is ignored, never a reason
 to refuse the manifest.
 
 | Field | Notes |
@@ -193,7 +198,7 @@ to refuse the manifest.
 | `channels[].job` | The [job](#field-electronics) the channel is made for, offered first |
 
 A manifest that breaks any of these rules is refused as a whole, with every problem listed, and shows as the
-device's last refusal on the Devices page (added: the "only" rules above are checked).
+device's last refusal on the Devices page (the "only" rules above are checked).
 
 **Input types**
 
@@ -205,7 +210,7 @@ device's last refusal on the Devices page (added: the "only" rules above are che
 | `encoder` | signed number | A position. |
 | `text` | string | RFID tags, barcodes. |
 
-Added:
+In detail:
 
 - `v` may also be `true` or `false` (1 or 0). A digital value other than 0 or 1, a negative counter total, or a
   value of the wrong kind is refused and shows on the Devices page; a number sent on a `text` channel is taken as
@@ -235,12 +240,12 @@ An LED strip command:
 | `ms` | Period in milliseconds for `blink`, `pulse`, `chase` and `rainbow` |
 | `v` | Fill fraction for `progress`, 0 to 1 |
 | `br` | Brightness, 0 to 1 (default 1) |
-| `seg` (added) | Optional list of segments, each `{"s":0,"n":10,"p":...,"c":[...],"ms":...,"v":...}` with its own pattern; LEDs not in any segment are off. When present, the top-level pattern is ignored. |
+| `seg` | Optional list of segments, each `{"s":0,"n":10,"p":...,"c":[...],"ms":...,"v":...}` with its own pattern; LEDs not in any segment are off. When present, the top-level pattern is ignored. |
 
 Any command may carry `"at": <UTC milliseconds>` to say when to show it. Devices keep their clock from
 `field/clock` (or NTP). A command whose time has passed is shown at once.
 
-**Pattern definitions** (added). Every strip, the Lighting page's preview and the virtual devices draw patterns
+**Pattern definitions**. Every strip, the Lighting page's preview and the virtual devices draw patterns
 the same way, from the shared field clock, so strips on different devices blink and chase in step. `t` is the
 field clock in milliseconds (UTC), `n` the number of LEDs in the strip or segment, `i` the LED's index within it,
 `A` the first colour, `B` the second (black when absent), and `ms` the period, with the default shown.
@@ -272,7 +277,7 @@ the FMS reverses the segment order itself; devices always count from LED 0.
 
 Closing the socket marks the device offline.
 
-Added:
+In detail:
 - The hello must come within 10 seconds. Anything else first closes the socket with code 1002; a binary frame
   closes it with 1003.
 - A refused device is closed with 1008 and the reason: a bad token, a blocked device, an invalid device id, or a
@@ -312,7 +317,7 @@ For a client that cannot hold a connection open. Every request carries `Authoriz
 
 An HTTP device counts as online for 15 seconds after each request. HTTP devices cannot carry safety channels.
 
-Added:
+In detail:
 - Errors come back as `{"error":"..."}`. The statuses are 401 for a missing or bad token, 400 for an invalid id,
   and 403 for a reserved id, a blocked device, or a pending device's `in` or `out`.
 - `PUT manifest` answers `{"approved":bool}`. A manifest with a safety channel is refused with 422 and why.
@@ -341,7 +346,7 @@ One JSON object per line, 115200 baud, `\n` line ends.
 A serial device needs no token: being plugged into the FMS computer is the credential. It still has to be
 approved the first time.
 
-Added:
+In detail:
 - Ports are chosen on `/setup/devices/serial` and stored in the setting `DeviceSerialPorts` (none by default). A
   change applies at once, but not while a match is on the field or uncommitted.
 - A port that cannot be opened, or is lost (unplugged), is tried again every second, so plugging a board back in
@@ -362,7 +367,7 @@ switch on the PLC keep working exactly as in Cheesy Arena, directly in the arena
 Devices page but are not bindings, and the coils stay driven by the arena. A PLC that is configured but cannot be
 reached is a device fault and blocks the match start, as before.
 
-Added: the `plc` device is there while a PLC address is set, and online while the PLC answers; it is never stored
+The `plc` device is there while a PLC address is set, and online while the PLC answers; it is never stored
 and cannot be edited, blocked or deleted. Its channel ids are the PLC's names in snake case (`red1EStop` becomes
 `red1_e_stop`). Its inputs may be bound like any device's; its coils cannot. The coils shown are the states the
 arena drives them to; overrides made for field testing are not shown. A stop bound to a PLC input faults if the PLC
@@ -409,7 +414,7 @@ The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/set
 `/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
 while any fault is latched, with a button that clears the faults of devices that are back.
 
-Field actions (added):
+Field actions:
 - `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
@@ -426,13 +431,16 @@ phone. It needs an account that may set up devices: an admin or a technician
 ([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
 whatever is set up here can be refined there.
 
+[Add a device](devices/add-a-device.md) and [Look after the devices](devices/look-after.md) explain it step by step. This
+section says what stands behind it.
+
 **Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
 place, choose what each part does, then try each part. Nothing is let in by itself. A device that has just been let in
 does nothing until one of its parts has a job.
 
 For **a new, empty board** the guide lists the ready-made devices of [field-devices/kits](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/kits/README.md)
 with what they need. `galaxia-device-setup` then loads the board, on the computer it is plugged into. Such a board names
-its place and jobs, so the guide has them chosen already.
+its place and jobs, so the guide has the place filled in and offers the right job first.
 
 **Jobs** say what one input or output is for. The choice depends on the type of the channel and on the game: only the
 elements that devices may change are offered.
@@ -466,7 +474,7 @@ always work**. It ends when a match begins, when the page is left, or after 10 m
 **Replacing a broken device**: connect the new one, open the old one and choose **Replace**. The new device takes the
 name, place, jobs and lights, and the old one is forgotten; it is refused if a part has no equal on the new one. A part
 matches one of the same type, a stop circuit only a stop circuit, and something that moves only something that moves.
-Automations and moving-part settings name a device by its id: look at them after replacing one that has them. **Copy**
+Automations, checks and moving-part settings that name the old device go along to the new one. **Copy**
 gives a second device the same jobs, for another station or alliance.
 
 **The map** shows where each device is, and **labels** prints a QR code for each that opens its page.
@@ -562,7 +570,7 @@ robot-scope elements. An `analog` binding may set `threshold` (and `hysteresis`)
 Field actions fire on the input's active edge. `estop`, `astop` and `field_stop` are held while the input is
 active (0 on a safety channel, 1 otherwise) and latch like the station stops do.
 
-Added, about input bindings:
+In detail, about input bindings:
 
 - Binding ids are 1 to 64 letters, digits, dots, dashes and underscores, unique among the inputs and outputs of a
   set. Unknown keys in a binding are errors, so that a typo is not silently ignored.
@@ -640,7 +648,7 @@ outputs:
 
 The FMS evaluates output bindings 20 times a second and sends a command only when it changes.
 
-Added, about output bindings:
+In detail, about output bindings:
 
 - `stations` is keyed by the field's stations, `R1` to `B3`, the ones the game leaves unused included. `connected`
   means the driver station is connected and its robot linked; `ready` that nothing at the station keeps the match
@@ -699,7 +707,7 @@ LEDs and stack lights are configured on Setup → Lighting, without writing bind
   for a second at the start, alliance colour during the match, green on field reset, purple for volunteers, red
   blinking on E-stop, orange blinking on a fault, white at idle.
 
-Added:
+In detail:
 - **Targets and fall-through.**
   - A cell's target is a fixture (the whole strip) or `<fixture>/<segment>`.
   - For each run of LEDs the FMS goes down the moments that apply now and takes the first look that applies:
@@ -762,7 +770,7 @@ Added:
 - **A wireless device must never be the only E-stop path.** The driver station E-stops and the wired field stops
   are the primary stops. A wireless stop box is a convenience on top of them.
 
-Added:
+In detail:
 
 - The heartbeat watchdog watches every approved, connected device that has a safety channel bound to a stop.
   Silence is counted from the last heartbeat, or from the moment the device connected; when a device falls silent,
@@ -858,7 +866,7 @@ A field profile is a named physical setup, such as "tent" or "school gym". Bindi
 per game and per profile; fixtures are kept per profile. The active profile is chosen in Settings. A new event
 starts with one profile, `default`.
 
-Added: a profile's name is free text, unique; renaming a profile keeps its bindings, and the active profile cannot
+A profile's name is free text, unique; renaming a profile keeps its bindings, and the active profile cannot
 be deleted. Binding sets are stored as the YAML the Bindings page exports.
 
 ## Restoring a backup
@@ -894,13 +902,13 @@ Devices publish on the event bus:
 | `device.output` | `id`, `channel`, the command |
 | `device.fault`, `device.fault_cleared` | `id`, `binding`, `reason` |
 | `device.refused` | `id`, `binding`, `reason`: an input the FMS would not apply |
-| `device.checking` (added) | `id`, `channel`: the field check saw the first half of an input's change |
-| `device.checked` (added) | `id`, `channel`, `ok`: a part was tried in the field check |
+| `device.checking` | `id`, `channel`: the field check saw the first half of an input's change |
+| `device.checked` | `id`, `channel`, `ok`: a part was tried in the field check |
 | `motion.stopped`, `motion.allowed` | Moving parts are kept still (`reason`), or may move again |
 | `motion.limit` | A moving part reached its longest time |
 | `outputs.off` | Every output was switched off, or let go again |
 
-Added: `device.pending` is published when an unknown device first connects, with its id as its name (the manifest
+`device.pending` is published when an unknown device first connects, with its id as its name (the manifest
 comes later), and when restoring a backup makes a connected device pending again. `device.input` is published for every input message, and for a heartbeat's channel only when its
 value changes; `conf` is left out when the input had none. `device.output` is published for every command sent,
 including clearing (a null command). `device.refused` also covers a malformed message, a manifest that is refused

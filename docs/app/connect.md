@@ -95,14 +95,14 @@ When nothing answers, the app says why as far as the phone can tell, and keeps t
 
 | The app says | What to do |
 |---|---|
-| The phone is on no Wi-Fi | Join the field's Wi-Fi |
-| Galaxia may not use the local network | Press **Open Settings** and turn on **Local Network**. iOS asks only once |
-| A VPN is on | Turn it off, or let it leave the field's network alone |
-| This phone may be on another Wi-Fi | Join the field's Wi-Fi. At the field, the phone's own address begins like the field's |
-| The Galaxia is too old for this app | [Update Galaxia](../installing.md) on the field computer |
-| Is Galaxia running on the field's computer? | Look there: Galaxia has to be open, and Windows must let it answer on private networks |
-| This is not an address | Write it as four numbers and a port, such as `10.0.100.5:8080` |
-| Too many tries. Wait a minute. | Wait, then type the password slowly. An admin can set a new one |
+| **The phone is on no Wi-Fi** | Join the field's Wi-Fi |
+| **Galaxia may not use the local network** | Press **Open Settings** and turn on **Local Network**. iOS asks only once |
+| **A VPN is on on this phone** | Turn it off, or let it leave the field's network alone |
+| **This phone may be on another Wi-Fi than the field's** | Join the field's Wi-Fi. At the field, the phone's own address begins like the field's |
+| **The Galaxia on the field's computer is too old for this app** | [Update Galaxia](../installing.md) on the field computer |
+| **Is Galaxia running on the field's computer, ...?** | Look there: Galaxia has to be open, and Windows must let it answer on private networks |
+| **This is not an address** | Write it as four numbers and a port, such as `10.0.100.5:8080` |
+| **Too many tries. Wait a minute.** | Wait, then type the password slowly. An admin can set a new one |
 
 The field is not listed by itself, but typing its address works? Some access points do not pass on what computers announce. Nothing is
 wrong; the app remembers the field from now on.

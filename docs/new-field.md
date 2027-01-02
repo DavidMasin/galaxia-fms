@@ -35,8 +35,8 @@ first account, a phone, a device, something that happens by itself, and a match 
 | 1. Name the field | Type a name, or keep the one that is there, and press **Save the name** | You saved a name | [Accounts](accounts.md) |
 | 2. Make the owner's account | Your name, a username, a password of at least 8 characters, **Make the account** | There is an account with the admin role | [Accounts](accounts.md) |
 | 3. Connect a phone | Join the field's Wi-Fi, scan the code with the Galaxia app and sign in | Somebody is signed in with the app | [The phone app](app.md) |
-| 4. Add the first device | Choose a ready-made device and build it, or press **Use a simulated one** and choose one. Then **Set it up**, and let it in | A device was let in | [Devices](devices.md#field-electronics) |
-| 5. Let something happen by itself | Pick one of those that fit your device, and press **Add** | The chosen game has an [automation](help/glossary.md#automation) that is on | [Automation](automation.md) |
+| 4. Add the first device | Choose a ready-made device and build it, or press **Use a simulated one** and choose one. Then **Set it up**, **Let it in and make it blink**, and **Next** | A device was let in | [Devices](devices.md#field-electronics) |
+| 5. Let something happen by itself | Press **Set this up** on one of those that fit your device. The Automation page opens: press **Add** there | The chosen game has an [automation](help/glossary.md#automation) that is on | [Automation](automation.md) |
 | 6. Play a match without robots | Clear the field, press **Play it now**, and say yes | The match ran to its end. One that was aborted does not count | [Automation](automation.md) |
 
 > [!WARNING]

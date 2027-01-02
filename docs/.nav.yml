@@ -50,10 +50,19 @@ nav:
     - Build your field's electronics:
       - electronics/*
     - Devices:
+      - devices/overview.md
       - tutorial-first-sensor.md
-      - devices.md
+      - devices/add-a-device.md
+      - devices/score-from-a-sensor.md
+      - devices/lights.md
+      - devices/stop-buttons.md
       - automation.md
-      - devices/*
+      - devices/look-after.md
+      - devices/ready-made.md
+      - devices/ready-made-list.md
+      - devices/without-hardware.md
+      - devices/raspberry-pi.md
+      - devices.md
     - Libraries:
       - sdk/*
   - Cameras:

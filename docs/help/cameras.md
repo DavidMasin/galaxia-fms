@@ -1,9 +1,9 @@
 ---
-title: Cameras and recordings
+title: The cameras do not work
 description: No camera picture, nothing recorded, an amber recording light, or films that do not arrive in DogLog. What to do about each.
 ---
 
-# Cameras and recordings
+# The cameras do not work
 
 For whoever looks after the cameras. Work at the driver station computer: the cameras page is `http://localhost:8791` there, and opens on no other
 computer unless you allow it.

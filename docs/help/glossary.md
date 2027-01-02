@@ -176,7 +176,7 @@ The program by FIRST that drives a robot: the FIRST Driver Station, or the older
 
 ### Driver station computer
 
-The Windows computer that a robot is driven from. It runs the Driver Station, and Galaxia Driver Station beside it. Short: DS PC.
+The Windows computer that a robot is driven from. It runs the Driver Station, and Galaxia Driver Station beside it. On screens and in older guides: driver station PC, or DS PC.
 
 ### Dry run
 

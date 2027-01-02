@@ -194,6 +194,7 @@ About a quarter of an hour before the first match:
     - (2), (3) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
     - (4) **Equipment**: the radio, the switch and this computer should say **OK**.
     - (5) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
+
 3. Hold **FMS mode**, if it is not in use. It checks everything first. If it shows a list, put right what it names, then press **Check
    again** or **Switch anyway**.
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take

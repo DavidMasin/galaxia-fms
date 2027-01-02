@@ -39,23 +39,23 @@ DogLog's Cloud keeps no films. That is why it takes a storage of your own.
 About ten minutes. You need an internet connection on the driver station PC.
 
 1. **Make your team in DogLog Studio.** Open [doglog.studio](https://doglog.studio), press **Cloud** in the sidebar, sign in
-   with a passkey, Apple or Google, and press **Create team**. You are its admin.
+    with a passkey, Apple or Google, and press **Create team**. You are its admin.
 2. **Make a bucket in Cloudflare.** Sign in at [dash.cloudflare.com](https://dash.cloudflare.com), open **Storage & databases**,
-   **R2**, **Overview**, and go through the checkout. Press **Create bucket** and name it, such as `robot-logs`. Do not choose
-   a jurisdiction: Studio's choice "Cloudflare R2" cannot open such a bucket (see below).
+    **R2**, **Overview**, and go through the checkout. Press **Create bucket** and name it, such as `robot-logs`. Do not choose
+    a jurisdiction: Studio's choice "Cloudflare R2" cannot open such a bucket (see below).
 3. **Let Studio's website into the bucket.** Open the bucket, **Settings**, and under **CORS Policy** press **Add CORS
-   policy**. On **JSON**, put in the policy from Galaxia's page and press **Save**. Without it the website can neither play your
-   films nor write DogLog's key; only Studio's desktop app can.
+    policy**. On **JSON**, put in the policy from Galaxia's page and press **Save**. Without it the website can neither play your
+    films nor write DogLog's key; only Studio's desktop app can.
 4. **Give Galaxia a token.** Back on R2's **Overview**, under **Account Details** beside **API Tokens**, press **Manage**, then
-   **Create Account API token**. Name it `Galaxia`, choose **Object Read & Write** and only your bucket. Copy the **Access Key
-   ID** and the **Secret Access Key** to Galaxia's page, with the account ID and the bucket's name, and press **Save and check**.
-   Cloudflare shows a "Token value" too, which is not needed, and shows the secret only once.
+    **Create Account API token**. Name it `Galaxia`, choose **Object Read & Write** and only your bucket. Copy the **Access Key
+    ID** and the **Secret Access Key** to Galaxia's page, with the account ID and the bucket's name, and press **Save and check**.
+    Cloudflare shows a "Token value" too, which is not needed, and shows the secret only once.
 5. **Connect the bucket in Studio.** Make a second token in the same way, named `Studio`. In Studio, **Cloud**, press
-   **Configure remote storage**, choose **Cloudflare R2**, and type in the account ID, the bucket and the second token. Leave
-   **Use read-only access** off and **Root folder** empty. When it says **Storage connected**, press **Done** and leave Studio open
-   for two minutes: it writes its key into the bucket by itself (`.doglog/api-key`).
+    **Configure remote storage**, choose **Cloudflare R2**, and type in the account ID, the bucket and the second token. Leave
+    **Use read-only access** off and **Root folder** empty. When it says **Storage connected**, press **Done** and leave Studio open
+    for two minutes: it writes its key into the bucket by itself (`.doglog/api-key`).
 6. **Press "Check everything".** It goes the whole way with a log of twelve bytes: storage and clock, CORS, token, write and
-   read, DogLog's key, DogLog's Cloud, a test run. Then it takes the test run away again. What does not work says what to do.
+    read, DogLog's key, DogLog's Cloud, a test run. Then it takes the test run away again. What does not work says what to do.
 7. **Read what goes out, look at the cameras' names, and turn it on.**
 
 Do not also turn on Studio's own **Upload logs automatically** for the robot. It sends the finished logs of the
@@ -77,19 +77,19 @@ take Studio's.
 ## What leaves the computer, and who can see it
 
 - **To your bucket at Cloudflare:** the robot's logs, with the marks of a run in them, and the films of the field cameras. The films show whoever is in the
-  picture. Tell the people at the field. Where the program can blur, step 7 names the cameras whose films are blurred before they
-  go. Finding faces misses some: turned away, covered or very small.
+    picture. Tell the people at the field. Where the program can blur, step 7 names the cameras whose films are blurred before they
+    go. Finding faces misses some: turned away, covered or very small.
 - **To DogLog's Cloud:** no films and no logs, but file names and sizes, the cameras' names, how film and log fit
-  together, and for each recording its time, length, match, event and team number. A driver's name and the name that somebody
-  gave a recording stay here.
+    together, and for each recording its time, length, match, event and team number. A driver's name and the name that somebody
+    gave a recording stay here.
 - **Two of these are typed by people: the cameras' names and the event.** If a camera is called after a person, give it another
-  name for DogLog in step 7, before the first film goes up. The name is also in the film's file name, and what was sent
-  keeps the old one.
+    name for DogLog in step 7, before the first film goes up. The name is also in the film's file name, and what was sent
+    keeps the old one.
 - **What was typed at a mark** can hold names, so it goes into the logs only with the tick **Send the notes typed at marks to
-  DogLog**. Notes that were sent stay there until the log is sent again.
+    DogLog**. Notes that were sent stay there until the log is sent again.
 - **DogLog's Cloud can also read the token that you typed in Studio**, unless you turn on **End-to-end encryption** in
-  Studio's Cloud page. With that on, whoever loses all signed-in devices and links also loses the shared dashboards and
-  the connection. File names and details stay readable for DogLog either way.
+    Studio's Cloud page. With that on, whoever loses all signed-in devices and links also loses the shared dashboards and
+    the connection. File names and details stay readable for DogLog either way.
 - **Who can look:** everybody in your DogLog team, and everybody with a token for the bucket. The bucket itself is private.
 - DogLog's [privacy page](https://doglog.dev/studio/privacy) names the services it uses.
 
@@ -121,9 +121,9 @@ so that name is only here.
 More about both is in [What is sent, and how to mend it](doglog/sending.md).
 
 - **Older recordings** go up only when you press **Send older recordings**. The window can be closed. It waits while you
-  stream or record.
+    stream or record.
 - **Compare now**, under **In step?**, lists what is out of step between this computer, the bucket and DogLog, and what would be done about it.
-  Tick what you want and press **Mend**. What somebody changed in Studio is listed too, without a tick.
+    Tick what you want and press **Mend**. What somebody changed in Studio is listed too, without a tick.
 
 ## When something does not work
 
@@ -172,11 +172,11 @@ S3-compatible** then, and give the same address. This has not been tried.
 ```
 
 - `settings.Load` gives settings that are off when there is no file or it cannot be read. `Settings.Active()` says whether
-  something may be sent now; ask it anew each time.
+    something may be sent now; ask it anew each time.
 - `settings.Change` is the only way to write it, so that two parts of the program do not undo each other's changes. `room`
-  belongs to `doglog/room`. No secret goes into this file.
+    belongs to `doglog/room`. No secret goes into this file.
 - `camera/doglog_page.go` serves the page and lists its addresses; `camera/doglog_check.go` is "Check everything". The parts
-  that do the work come in through `DoglogParts`. A program without them shows the steps and says that it cannot send yet.
+    that do the work come in through `DoglogParts`. A program without them shows the steps and says that it cannot send yet.
 - The check leaves files under `galaxia/setup-check/` and a run `galaxia-setup-check-...` for a few seconds. If it is cut off
-  there, the next check takes them away.
+    there, the next check takes them away.
 - For a try without the real services, `GALAXIA_DOGLOG_API` allows a storage at an `http://` address.

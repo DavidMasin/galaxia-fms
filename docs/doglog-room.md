@@ -61,9 +61,9 @@ You choose the most room to use, 9 GB at first, as Cloudflare R2 gives 10 GB for
 up:
 
 1. The oldest films that nobody marked Keep leave the cloud and DogLog. Their logs stay, so the graphs of every enable
-   stay in DogLog.
+    stay in DogLog.
 2. Films marked Keep never leave by themselves, and neither does anything that Galaxia did not put there. Both count
-   as used.
+    as used.
 3. If that is not enough, nothing leaves, the new film stays on the PC, and the page says why and what to do.
 
 Sending old recordings later never pushes out newer ones, unless the old one is marked Keep. If you choose less room,

@@ -65,11 +65,11 @@ stream or record, and it never pushes a newer film out of the bucket. **Stop sen
 ## A run is missing or wrong: compare and mend
 
 1. On the DogLog page, under **In step?**, press **Compare now**. It compares three things: the recordings here, the files in
-   the bucket, and DogLog's list.
+    the bucket, and DogLog's list.
 2. Read what it found. **Everything that was sent is in step** means that nothing has to be done. **All ... recordings** opens a
-   table that says for each recording what is where.
+    table that says for each recording what is where.
 3. Look at the ticks. What Galaxia can mend safely is ticked. What somebody seems to have done on purpose in Studio, such as a
-   run that was removed, has no tick: tick it only when that was a mistake.
+    run that was removed, has no tick: tick it only when that was a mistake.
 4. Press **Mend ... chosen**.
 
 Mending deletes no file, neither here nor in the bucket. It leaves alone everything that Galaxia did not put there.
@@ -97,7 +97,7 @@ new ones are there.
 ## If it still does not work
 
 - **Nothing arrives** stands at the top of the DogLog page: press **Check everything**. The table in
-  [When something does not work](../doglog.md#when-something-does-not-work) says what each answer mostly means.
+    [When something does not work](../doglog.md#when-something-does-not-work) says what each answer mostly means.
 - **The camera program does not answer**: it is closed. See [the field cameras](../cameras.md#what-the-warnings-mean).
 - **The film does not fit the graph**: [check that a film fits the robot's log](../cameras.md#check-that-a-film-fits-the-robots-log).
-  A corrected film is told to DogLog by itself.
+    A corrected film is told to DogLog by itself.

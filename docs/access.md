@@ -1,10 +1,23 @@
+---
+title: Who can reach what
+description: One page for what every person, computer and phone may reach, the sign-in page on the field's Wi-Fi, and what cannot be enforced.
+---
+
 # Who can reach what
+
+This guide is for whoever decides what people and computers may reach. It needs [accounts](accounts.md) first.
+
+> [!NOTE]
+> **Tried in simulation only.** This has not run on a real field, switch, Wi-Fi router or robot yet, as far as we know. Tell us how it went:
+> <https://github.com/Galaxia5987/galaxia-fms/issues>.
 
 Setup → **Who can reach what** (`/setup/access`) lists every person, computer, phone and device, and what each can
 reach. Press a line to change it; every change is saved at once, and "Who changed what" keeps it. It needs an account
 that manages accounts.
 
-![Who can reach what](images/access-page.png)
+![The page Who can reach what: a line for each person, and Yes or No for matches, scores, devices, the robot and more](images/people/people.png)
+
+![One person's panel: the role, for how long, and a switch for each single thing](images/people/one-person.png)
 
 There is one rule for each side, and the page puts them together:
 
@@ -40,7 +53,7 @@ There is one rule for each side, and the page puts them together:
   end time: a device on the list stays there until somebody takes it off. When the robot does not
   answer, or wants a password, the page says so; the password is typed on the field's computer.
 
-  ![The robot's list, switched on](images/access-robot.png)
+    ![The robot's list, switched on: every device says Kept out in the column Robot](images/people/robot-list.png)
 
 - **Computers that work on the robot** are the laptops that were let in to put code on it, and those that ask
   ([joining.md](joining.md)). It takes the permission **Let computers in to the robot**.
@@ -51,7 +64,7 @@ There is one rule for each side, and the page puts them together:
 
 The page is `web/setup_access.go` over `GET /api/v1/access`; the devices come from `fieldctl/accessoverview.go`.
 
-# When a computer's time ends
+## When a computer's time ends
 
 A computer that was [let in to the robot](joining.md) for a time may be driving the robot at that moment, and a robot that loses
 its driver station stops where it is. So the end is announced, and it waits for the robot, but not for ever:
@@ -75,16 +88,18 @@ the robot and its code, the laptop loses the robot a quarter of an hour later, w
 warning. Galaxia has to run for that: Galaxia Field alone does not know the accounts, and only keeps to the time it was given. Nobody but an admin lets a
 computer in for longer than a week otherwise.
 
-# Signing in on the field network
+## Signing in on the field network
 
 People join the field devices' Wi-Fi, sign in with their account of this field, and their account decides what their
 device may reach: Galaxia's pages, and in normal mode the robot, while the device stays on the field network. "Just
 use Wi-Fi" gives a device the internet and nothing else.
 
+![The Access tab of Galaxia Field: a laptop that asks, and the sign-in page switched off](images/people/field-access.png)
+
 It is off until you switch it on, on the **Access** tab of the field app (`fieldctl/access.go`). Accounts live in
 Galaxia ([accounts.md](accounts.md)). Driver stations, field devices, stop panels and matches never depend on it.
 
-## Setting it up
+### Setting it up
 
 1. Make the accounts in Galaxia (Setup, Accounts). `Reach the robot` lets an account reach the robot's pages and
    dashboards; `Put code on the robot` adds SSH; admins, mentors and programmers have it.
@@ -98,7 +113,7 @@ Galaxia ([accounts.md](accounts.md)). Driver stations, field devices, stop panel
 To undo it, untick "Sign-in page on" and save. The page, the extra addresses and every sign-in go. The firewall rules
 are removed too, and nothing on the switch, router or robot was ever changed.
 
-## What people see
+### What people see
 
 - A phone or computer that joins the Wi-Fi opens the sign-in page by itself, because every name it looks up leads to
   this computer until it has chosen. The page is also at `http://galaxiafms.local`, `http://galaxiafms.internal` and
@@ -112,7 +127,7 @@ are removed too, and nothing on the switch, router or robot was ever changed.
   removed, somebody signs the device out on the panel, or another device turns up with its address. The field app
   starting again forgets them all; robot keys stay.
 
-## Reaching the robot while on the field network
+### Reaching the robot while on the field network
 
 Normal mode only. The field computer passes connections on; it does not route or share networks in Windows.
 
@@ -131,7 +146,7 @@ is not known. Connections that were open are ended.
 While it is open the field computer has two more addresses, `10.0.100.6` and `10.TE.AM.9`. Give neither to another
 device. Both can be changed in `galaxia-field.yaml` (`access:`, `robot_door` and `own_host`).
 
-## Changing the field from another computer
+### Changing the field from another computer
 
 Changing the mode, undoing, confirming, cancelling and the practice timer from another computer (the driver station
 app's Field page) needs one of these:
@@ -148,7 +163,7 @@ app's Field page) needs one of these:
 This holds with the sign-in page off as well. Watching the mode, and a stop panel joining, need nothing. The
 Network and Health tabs take the same as changing the field, since they list every device.
 
-### Letting a driver station in, once
+#### Letting a driver station in, once
 
 1. Start Galaxia Driver Station on that computer. Under **Field** it shows a code.
 2. On the field computer, open Galaxia Field, **Access**. The computer is under **Driver stations**. If the code is the
@@ -176,7 +191,7 @@ Galaxia's own folder, so copying that folder to another computer, or a thumb dri
 computer asks for itself. Another Windows user on the same computer asks for itself, too. Do not copy the key file: two computers
 with one key are one driver station to the field.
 
-## What it enforces, and what it cannot
+### What it enforces, and what it cannot
 
 | | How sure |
 |---|---|
@@ -198,7 +213,7 @@ To make the last four rows real, something has to stand between the devices and 
 network and VLANs (such as a UniFi or Omada one) on the switch we have, with a small Linux gateway or a managed router
 between the VLANs. The Archer C80's guest network keeps guests from the field, but offers no login.
 
-## Notes for developers
+### Notes for developers
 
 - `fieldctl/access.go`: sign-ins and the page's port. `robotrelay.go`: the way to the robot and every check on it.
   `robottunnel.go`: robot keys (WireGuard and gVisor's TCP stack, inside the app). `fieldcontrol.go`: who may change
@@ -211,3 +226,9 @@ between the VLANs. The Archer C80's guest network keeps guests from the field, b
   (`%LOCALAPPDATA%\Galaxia\private`), without their private halves, since the profile's folder may be shared.
 - Never switch on forwarding, Internet Connection Sharing or NAT on the field computer: it would join the teams'
   networks. The way to the robot refuses to open when forwarding is on.
+
+## Where to go next
+
+- [What Galaxia protects and what it does not](people/security.md)
+- [Which computers can open which](computers.md)
+- [A new computer to the robot](joining.md)

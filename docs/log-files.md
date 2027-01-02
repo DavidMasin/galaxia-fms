@@ -1,7 +1,15 @@
+---
+title: Open a log file with its films
+description: Open a robot's .wpilog on the driver station computer and see the cameras' films of each enable beside the log's values.
+---
+
 # Open a log file with its films
 
 You have a log of the robot, a `.wpilog` from its USB drive, from DogLog, or from last week, and want to see what the
 cameras saw. On the driver station PC open `http://localhost:8791/recordings/open`, choose the file or drop it on the page.
+
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot's log yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 - **On the left** is each time the robot was enabled in the log. Autonomous and driving after each other are one, as they are one
   film. A full green dot: this is the film. An empty green one: it is likely. Yellow: perhaps. None: no camera filmed it.

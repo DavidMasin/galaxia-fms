@@ -44,6 +44,17 @@ See https://github.com/Galaxia5987/galaxia-fms/blob/main/README.md#status.
         self.assertEqual([], problems("# Handbook\n", "docs/handbook.md"))
         self.assertEqual(2, len(problems(START + "> [!NOTE]\n> No.", "docs/handbook.md")))
 
+    def test_lists(self):
+        for good in ("- a\n    - b\n", "- a\n  goes on\n- b\n", "- a\n    - b\n- c\n", "1. a\n\n    ```\n  x\n    ```\n", "- a\n\nText\n\n  more"):
+            self.assertEqual([], list(check.check_lists(good)), good)
+        for bad in "- a\n  - b\n", "1. a\n   - b\n", "1. a\n\n   More.\n", "- a\n  ```\n  x\n  ```\n", "1. a\n\n    More.\n2. b\n", \
+                "1. a\n\n    - b\n    - c\n2. d\n3. e\n":
+            self.assertEqual(1, len(list(check.check_lists(bad))), bad)
+
+    def test_address_on_site(self):
+        for page, address in ("app.md", "app"), ("app/index.md", "app"), ("app/more.md", "app/more"), ("index.md", "."):
+            self.assertEqual(address, check.address_on_site(check.DOCS / page))
+
     def test_line_numbers(self):
         self.assertEqual([(8, "write a note as GitHub does: > [!NOTE]")],
                          list(check.check_page("docs/page.md", START + "\n!!! note")))

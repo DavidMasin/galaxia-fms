@@ -8,11 +8,13 @@ repo_name: Galaxia5987/galaxia-fms
 edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: site
-copyright: Galaxia FMS is built on Cheesy Arena by Team 254. See the licence and notice in the repository.
 
 # Files in docs/ that are not pages of the site.
 exclude_docs: |
   docs.go
+  *.py
+  /images/*/pr/
+  /images/fms-look-*
   /assets/site/README.md
 
 theme:
@@ -20,14 +22,18 @@ theme:
   custom_dir: tools/docs-site/overrides
   language: en
   logo: assets/site/logo.svg
-  favicon: assets/site/logo.svg
+  favicon: assets/site/favicon.svg
   font: false          # Rubik comes with the site (docs/assets/site), nothing is fetched from another server.
   palette:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-sunny, name: Switch to the light look}
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-night, name: Switch to the dark look}
   features:
     - navigation.tabs
@@ -45,6 +51,9 @@ theme:
 extra_css:
   - assets/site/site.css
 
+extra_javascript:
+  - assets/site/site.js
+
 plugins:
   - search
   - awesome-nav
@@ -57,6 +66,7 @@ hooks:
   - tools/docs-site/hooks.py
 
 markdown_extensions:
+  - sane_lists     # As on GitHub: a list that goes on at 4 after a paragraph starts at 4.
   - tables
   - attr_list
   - md_in_html

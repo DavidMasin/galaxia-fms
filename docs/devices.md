@@ -1,15 +1,20 @@
-# Field devices
+---
+title: Field devices reference
+description: The device protocol of Galaxia FMS over MQTT, WebSocket, HTTP and USB, with bindings, lighting and safety in full.
+---
+
+# Field devices: the reference
 
 How electronics connect to Galaxia FMS: the device protocol, how inputs and outputs are bound to the match, the
-Lighting page, and safety. This is the reference for firmware and for the FMS code alike. The "add your first
-sensor" tutorial builds on it.
+Lighting page, and safety. This is the reference, for somebody who writes firmware or wants an exact
+rule. To set up a field, start with [Field devices](devices/overview.md); to build one sensor, with
+[Add your first sensor](tutorial-first-sensor.md).
 
-Status: the specification for milestones 5 (device framework) and 6 (firmware SDKs). It follows the protocol David
-approved in [PLAN.md](PLAN.md) section 7. Additions made while writing it are marked "added". The core of the
-framework is built (package `device`, described in [architecture.md](architecture.md#devices-m5)): the registry,
-the MQTT broker, the WebSocket, HTTP and USB serial transports, virtual devices, the PLC as a device, bindings,
-outputs and safety; the Devices, Bindings, Virtual devices and Lighting pages; and the `galaxia-fms device sim`
-command.
+> [!NOTE]
+> **Tried in simulation only.** The protocol runs against simulated devices, and the firmware on a simulated ESP32. No real
+> board has run a match with it yet. Tell us how it went: [issues](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+How the code is put together is in [architecture.md](architecture.md#devices-m5).
 
 ## Overview
 
@@ -18,13 +23,13 @@ sensor, a Pico W driving an LED strip, a Raspberry Pi running a vision program, 
 device, or the field PLC.
 
 1. A device connects and sends its **manifest**: its id, name, firmware version and **channels**. A channel is
-   one input (a button, a counter, a reading) or one output (a light, a strip, a display).
+    one input (a button, a counter, a reading) or one output (a light, a strip, a display).
 2. A device the FMS has not seen before is **pending** until someone approves it on the Devices page.
 3. **Bindings**, made on the Bindings page, say what each input does (add to a score, start the match, stop a
-   robot) and what each output shows. LEDs and stack lights are set on the **Lighting** page, which turns its
-   scenes into output bindings.
+    robot) and what each output shows. LEDs and stack lights are set on the **Lighting** page, which turns its
+    scenes into output bindings.
 4. Bindings are stored per game and per **field profile** (a named physical setup, such as "tent"), and can be
-   exported and imported as YAML.
+    exported and imported as YAML.
 
 The FMS code never names a particular device or channel. Everything is data.
 
@@ -42,8 +47,8 @@ All transports carry the same messages into the same device registry.
 | Virtual | in the FMS | Development and tests, driven from a web page and the command line |
 
 The MQTT broker runs inside the FMS. The ports are settings (`DeviceMqttPort`, `DeviceMqttWsPort`, under Field
-Devices on Setup → Settings); a port of 0 turns that listener off (added). MQTT over WebSocket accepts any path; `/mqtt` is the one browser clients use by
-default (added).
+Devices on Setup → Settings); a port of 0 turns that listener off. MQTT over WebSocket accepts any path; `/mqtt` is the one browser clients use by
+default.
 
 ## MQTT
 
@@ -70,20 +75,20 @@ ready-to-paste snippet for each SDK.
 
 Tokens are stored as SHA-256 hashes. They are long random strings, so a slow hash adds nothing.
 
-Added:
+In detail:
 
 - The refusal codes are, for MQTT 3.1.1 and 5: bad username or password `0x04` / `0x86`, not authorised `0x05` /
-  `0x87`. A client id that is not a valid device id, or is reserved, is refused with `0x02` / `0x85`. The reserved
-  ids are `plc` (the field PLC) and `inline` (the broker's own client). A username other than the client id is a bad
-  username.
+    `0x87`. A client id that is not a valid device id, or is reserved, is refused with `0x02` / `0x85`. The reserved
+    ids are `plc` (the field PLC) and `inline` (the broker's own client). A username other than the client id is a bad
+    username.
 - Approving, blocking or deleting a connected device, or giving it a new token, drops its connection, so that it
-  connects again with its new rights (a device that was pending must subscribe to its outputs again, which it may
-  now do). An SDK must reconnect by itself. Losing the connection within five seconds of being approved is not a
-  fault.
+    connects again with its new rights (a device that was pending must subscribe to its outputs again, which it may
+    now do). An SDK must reconnect by itself. Losing the connection within five seconds of being approved is not a
+    fault.
 - A device that was approved without ever presenting a token (a virtual or serial one) cannot connect over MQTT
-  until it is given one on the Devices page.
+    until it is given one on the Devices page.
 - The FMS takes a device to be offline when the broker sees its connection go, which is also when the broker sends
-  its Last Will. The will is for other subscribers; `{"online":false}` on the status topic changes nothing by itself.
+    its Last Will. The will is for other subscribers; `{"online":false}` on the status topic changes nothing by itself.
 - A session a device leaves without a clean start is forgotten after 60 seconds. Devices should connect clean.
 
 ### Topics
@@ -114,41 +119,46 @@ subscribes to `field/#`.
 Outputs are retained, so a device that restarts gets its current outputs as soon as it subscribes. Removing a
 binding clears the retained output.
 
-Added:
+In detail:
 
 - Clearing an output publishes an empty retained message, which removes the retained one; a device that receives
-  an empty message on `out/{ch}` turns that output off.
+    an empty message on `out/{ch}` turns that output off.
 - A `sound` command is not retained, so that a device that restarts does not play it again.
 - `field/state` is published when the state, the phase or a score changes, and once a second otherwise; the
-  remaining times alone do not count as a change. When the broker (re)starts it publishes every output in force and
-  the last field state again.
+    remaining times alone do not count as a change. When the broker (re)starts it publishes every output in force and
+    the last field state again.
 - `state` is `idle`, `countdown`, `running`, `post` or `timeout`. While it is `countdown`, between Start being
-  pressed and the match starting:
-  - `t0` is the moment the match starts, in UTC milliseconds on the clock `field/clock` tells;
-  - `beats` is when each beat of the countdown falls relative to `t0`, in milliseconds, ending with the start
-    itself at 0.
+    pressed and the match starting:
 
-  A device that keeps the field clock can act on the beat by itself; one that does not lets the FMS do the timing
-  with an output bound to `countdown.beat` or `countdown.go`. If the start is called off the state goes back to
-  `idle`. A match that starts without a countdown goes from `idle` straight to `running`.
+    - `t0` is the moment the match starts, in UTC milliseconds on the clock `field/clock` tells;
+    - `beats` is when each beat of the countdown falls relative to `t0`, in milliseconds, ending with the start
+        itself at 0.
 
-The fields the payloads above leave open (added; this is what the FMS and all three SDKs do):
+    A device that keeps the field clock can act on the beat by itself; one that does not lets the FMS do the timing
+    with an output bound to `countdown.beat` or `countdown.go`. If the start is called off the state goes back to
+    `idle`. A match that starts without a countdown goes from `idle` straight to `running`.
+
+The fields the payloads above leave open (this is what the FMS and all three SDKs do):
+
 - **`seq` in `in`** is one counter per device, across all its input channels, counting from 1 when the device
-  starts. Heartbeats have their own counter.
-  - The FMS keeps the last `seq` with the input's value, in the `device.input` event and on the Devices page's
-    data, so a gap shows that messages were lost.
-  - It never reorders or drops a message because of its `seq`. Counters are safe to repeat, because a counter
-    sends its running total.
+    starts. Heartbeats have their own counter.
+
+    - The FMS keeps the last `seq` with the input's value, in the `device.input` event and on the Devices page's
+        data, so a gap shows that messages were lost.
+    - It never reorders or drops a message because of its `seq`. Counters are safe to repeat, because a counter
+        sends its running total.
+
 - **`ts` in `in`** is when the device read the value, in field-clock UTC milliseconds (the device's estimate from
-  `field/clock`). It is optional: the FMS applies an input when it arrives. The Programming page times by it, to about a
-  hundredth of a second instead of a twentieth ([programming.md](programming.md#how-exact)).
+    `field/clock`). It is optional: the FMS applies an input when it arrives. The Programming page times by it, to about a
+    hundredth of a second instead of a twentieth ([programming.md](programming.md#how-exact)).
 - **`up` in `status`** is the device's uptime in seconds.
 - **Several commands with future `at` times** on one channel queue in time order. A new command replaces every
-  pending command due at or after its own time.
-  - So a command for now cancels everything pending, such as a cancelled countdown.
-  - Commands sent ahead for successive moments are all kept.
-  - The SDKs keep a limited number per channel and drop the oldest beyond it: 8 on Arduino and MicroPython, 32 in
-    the Python SDK.
+    pending command due at or after its own time.
+
+    - So a command for now cancels everything pending, such as a cancelled countdown.
+    - Commands sent ahead for successive moments are all kept.
+    - The SDKs keep a limited number per channel and drop the oldest beyond it: 8 on Arduino and MicroPython, 32 in
+        the Python SDK.
 
 ### Manifest
 
@@ -182,7 +192,7 @@ The fields the payloads above leave open (added; this is what the FMS and all th
 | `channels[].pixels` | `led_strip` | Number of LEDs, 1 or more; not allowed on other types |
 | `channels[].unit`, `min`, `max` | no | For `analog` inputs and `pwm` outputs only: shown in the editors |
 
-Added: optional hints for the person who sets the device up. A value the FMS does not know is ignored, never a reason
+Optional hints for the person who sets the device up. A value the FMS does not know is ignored, never a reason
 to refuse the manifest.
 
 | Field | Notes |
@@ -193,7 +203,7 @@ to refuse the manifest.
 | `channels[].job` | The [job](#field-electronics) the channel is made for, offered first |
 
 A manifest that breaks any of these rules is refused as a whole, with every problem listed, and shows as the
-device's last refusal on the Devices page (added: the "only" rules above are checked).
+device's last refusal on the Devices page (the "only" rules above are checked).
 
 **Input types**
 
@@ -205,15 +215,15 @@ device's last refusal on the Devices page (added: the "only" rules above are che
 | `encoder` | signed number | A position. |
 | `text` | string | RFID tags, barcodes. |
 
-Added:
+In detail:
 
 - `v` may also be `true` or `false` (1 or 0). A digital value other than 0 or 1, a negative counter total, or a
-  value of the wrong kind is refused and shows on the Devices page; a number sent on a `text` channel is taken as
-  its text.
+    value of the wrong kind is refused and shows on the Devices page; a number sent on a `text` channel is taken as
+    its text.
 - The first total the FMS ever receives from a counter only sets the starting point: the FMS cannot tell how much
-  of it was counted while it was not listening (before the device was approved, say). A device should report each
-  counter, at 0, right after its manifest when it starts. The last total of every counter is stored, so a restart of
-  the FMS counts nothing again.
+    of it was counted while it was not listening (before the device was approved, say). A device should report each
+    counter, at 0, right after its manifest when it starts. The last total of every counter is stored, so a restart of
+    the FMS counts nothing again.
 - An input from a pending device, or sent before the manifest, is refused.
 
 **Output types and commands**
@@ -235,12 +245,12 @@ An LED strip command:
 | `ms` | Period in milliseconds for `blink`, `pulse`, `chase` and `rainbow` |
 | `v` | Fill fraction for `progress`, 0 to 1 |
 | `br` | Brightness, 0 to 1 (default 1) |
-| `seg` (added) | Optional list of segments, each `{"s":0,"n":10,"p":...,"c":[...],"ms":...,"v":...}` with its own pattern; LEDs not in any segment are off. When present, the top-level pattern is ignored. |
+| `seg` | Optional list of segments, each `{"s":0,"n":10,"p":...,"c":[...],"ms":...,"v":...}` with its own pattern; LEDs not in any segment are off. When present, the top-level pattern is ignored. |
 
 Any command may carry `"at": <UTC milliseconds>` to say when to show it. Devices keep their clock from
 `field/clock` (or NTP). A command whose time has passed is shown at once.
 
-**Pattern definitions** (added). Every strip, the Lighting page's preview and the virtual devices draw patterns
+**Pattern definitions**. Every strip, the Lighting page's preview and the virtual devices draw patterns
 the same way, from the shared field clock, so strips on different devices blink and chase in step. `t` is the
 field clock in milliseconds (UTC), `n` the number of LEDs in the strip or segment, `i` the LED's index within it,
 `A` the first colour, `B` the second (black when absent), and `ms` the period, with the default shown.
@@ -264,29 +274,30 @@ the FMS reverses the segment order itself; devices always count from LED 0.
 
 1. The device sends `{"type":"hello","id":"...","token":"...","manifest":{...}}`.
 2. The FMS answers `{"type":"welcome","approved":true}`, or `{"type":"welcome","approved":false}` for a pending
-   device (which may then only send `status`), or closes the socket with a reason.
+    device (which may then only send `status`), or closes the socket with a reason.
 3. The device sends `{"type":"status",...}`, `{"type":"in","ch":"count","v":3}` and `{"type":"hb","seq":9,"ch":{...}}`
-   with the same fields as the MQTT payloads.
+    with the same fields as the MQTT payloads.
 4. The FMS sends `{"type":"out","ch":"strip",...command}`, `{"type":"cmd","do":"identify"}`, and
-   `{"type":"field",...}` with the `field/state` payload. On connect it sends every current output.
+    `{"type":"field",...}` with the `field/state` payload. On connect it sends every current output.
 
 Closing the socket marks the device offline.
 
-Added:
+In detail:
+
 - The hello must come within 10 seconds. Anything else first closes the socket with code 1002; a binary frame
-  closes it with 1003.
+    closes it with 1003.
 - A refused device is closed with 1008 and the reason: a bad token, a blocked device, an invalid device id, or a
-  reserved one.
+    reserved one.
 - `manifest` in the hello is optional. To change the manifest, connect again. When the manifest in the hello is
-  refused, the welcome carries `"error"`, and the refusal shows on the Devices page.
+    refused, the welcome carries `"error"`, and the refusal shows on the Devices page.
 - Approving, blocking or deleting a connected device, or giving it a new token, closes the socket with 1012; the
-  device should connect again.
+    device should connect again.
 - A newer connection with the same id closes the older one with 1008 ("replaced by a newer connection"), which
-  counts as a dropped connection.
+    counts as a dropped connection.
 - The FMS pings every 5 s. A connection that sends nothing, pongs included, for 15 s is closed, and the device goes
-  offline.
+    offline.
 - The FMS sends `{"type":"clock",...}` every second with the `field/clock` payload. On connect it sends the last
-  field state.
+    field state.
 - An `out` with no command fields (`{"type":"out","ch":"strip"}`) clears the output: the device turns it off.
 - A pending device's `in` and `hb` are dropped. Messages are at most 64 KiB.
 
@@ -312,21 +323,22 @@ For a client that cannot hold a connection open. Every request carries `Authoriz
 
 An HTTP device counts as online for 15 seconds after each request. HTTP devices cannot carry safety channels.
 
-Added:
+In detail:
+
 - Errors come back as `{"error":"..."}`. The statuses are 401 for a missing or bad token, 400 for an invalid id,
-  and 403 for a reserved id, a blocked device, or a pending device's `in` or `out`.
+    and 403 for a reserved id, a blocked device, or a pending device's `in` or `out`.
 - `PUT manifest` answers `{"approved":bool}`. A manifest with a safety channel is refused with 422 and why.
 - `POST in` answers 204. An unreadable input gets 400; one the FMS refuses gets 422 with why.
 - `GET out` answers at once when `since` is missing or differs from the device's current number. Otherwise it
-  waits up to `wait` seconds (default 0, at most 60), and answers 20 ms after a change, so all the changes from one
-  evaluation arrive together.
+    waits up to `wait` seconds (default 0, at most 60), and answers 20 ms after a change, so all the changes from one
+    evaluation arrive together.
 - `outputs` holds every output in force; a channel missing from it is off. Sounds sent since `since` appear in
-  `outputs` once. Device commands come as `"commands":[{"do":"identify"}]`.
+    `outputs` once. Device commands come as `"commands":[{"do":"identify"}]`.
 - Sequence numbers start from the clock when the FMS starts. A number from an earlier run, or 0 after the device
-  restarts, is answered at once, without old sounds or commands.
+    restarts, is answered at once, without old sounds or commands.
 - A waiting request keeps the device online.
 - Approving needs nothing from the device. Blocking or deleting a device ends its waiting requests with 403 and
-  takes it offline at once.
+    takes it offline at once.
 - Request bodies are at most 64 KiB.
 
 ## USB serial
@@ -334,24 +346,25 @@ Added:
 One JSON object per line, 115200 baud, `\n` line ends.
 
 - Device to FMS: `{"t":"manifest",...}`, `{"t":"status",...}`, `{"t":"in","ch":"count","v":3}`,
-  `{"t":"hb","seq":9,"ch":{...}}`.
+    `{"t":"hb","seq":9,"ch":{...}}`.
 - FMS to device: `{"t":"out","ch":"strip",...command}`, `{"t":"cmd","do":"identify"}`,
-  `{"t":"clock","t_ms":1794510000123}` every second.
+    `{"t":"clock","t_ms":1794510000123}` every second.
 
 A serial device needs no token: being plugged into the FMS computer is the credential. It still has to be
 approved the first time.
 
-Added:
+In detail:
+
 - Ports are chosen on `/setup/devices/serial` and stored in the setting `DeviceSerialPorts` (none by default). A
-  change applies at once, but not while a match is on the field or uncommitted.
+    change applies at once, but not while a match is on the field or uncommitted.
 - A port that cannot be opened, or is lost (unplugged), is tried again every second, so plugging a board back in
-  reconnects it.
+    reconnects it.
 - The FMS opens the port with DTR and RTS on. A device sends its manifest when it starts and whenever the port is
-  opened (DTR rises). Until then everything else on the port is ignored, and the serial page says so.
+    opened (DTR rises). Until then everything else on the port is ignored, and the serial page says so.
 - Lines that do not start with `{` are logging and are ignored. `\r\n` is accepted. Lines are at most 64 KiB.
 - An `out` with no command fields clears the output. Field state is not sent over serial.
 - Approving takes effect on the line at once. Blocking takes the device offline. Deleting makes it a new pending
-  device.
+    device.
 - A manifest with another id on the same port is another device, and the old one goes offline.
 
 ## The PLC
@@ -362,7 +375,7 @@ switch on the PLC keep working exactly as in Cheesy Arena, directly in the arena
 Devices page but are not bindings, and the coils stay driven by the arena. A PLC that is configured but cannot be
 reached is a device fault and blocks the match start, as before.
 
-Added: the `plc` device is there while a PLC address is set, and online while the PLC answers; it is never stored
+The `plc` device is there while a PLC address is set, and online while the PLC answers; it is never stored
 and cannot be edited, blocked or deleted. Its channel ids are the PLC's names in snake case (`red1EStop` becomes
 `red1_e_stop`). Its inputs may be bound like any device's; its coils cannot. The coils shown are the states the
 arena drives them to; overrides made for field testing are not shown. A stop bound to a PLC input faults if the PLC
@@ -374,6 +387,7 @@ Most people need only [Field electronics](#field-electronics). The pages below s
 told.
 
 **Setup → Devices** lists the devices waiting for approval first, with a large Approve button, then every device:
+
 - its connection and health;
 - its channels, with inputs live and outputs as they show now;
 - its faults and its last refusal.
@@ -390,8 +404,9 @@ game and the devices: the actions a channel type allows, the elements devices ma
 type takes.
 
 **Setup → Devices → Virtual devices** makes devices inside the FMS, from seven templates or a pasted manifest:
+
 - the templates are a button, a beam-break counter, an E-stop box, an analog sensor, an RFID reader, a 30-pixel strip
-  and a 4-relay stack light;
+    and a 4-relay stack light;
 - they need approval like any device;
 - they keep running when the page is closed;
 - they announce `sdk: galaxia-virtual`.
@@ -400,6 +415,7 @@ A counter's first click sends the total the device holds first, so that it count
 
 `galaxia-fms device sim --broker <fms>:1883 --token <secret> --manifest <file>` does the same from a terminal, over
 MQTT. It reads commands from standard input:
+
 - `in <channel> <value>`, or `+n` for a counter;
 - `hb on|off`;
 - `status`, `help` and `quit`.
@@ -409,7 +425,8 @@ The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/set
 `/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
 while any fault is latched, with a button that clears the faults of devices that are back.
 
-Field actions (added):
+Field actions:
+
 - `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
 - Both run one at a time with the Match Play buttons.
@@ -426,13 +443,16 @@ phone. It needs an account that may set up devices: an admin or a technician
 ([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
 whatever is set up here can be refined there.
 
+[Add a device](devices/add-a-device.md) and [Look after the devices](devices/look-after.md) explain it step by step. This
+section says what stands behind it.
+
 **Add a device** goes step by step: power it, pick it from the ones waiting and see it blink, give it a name and a
 place, choose what each part does, then try each part. Nothing is let in by itself. A device that has just been let in
 does nothing until one of its parts has a job.
 
 For **a new, empty board** the guide lists the ready-made devices of [field-devices/kits](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/kits/README.md)
 with what they need. `galaxia-device-setup` then loads the board, on the computer it is plugged into. Such a board names
-its place and jobs, so the guide has them chosen already.
+its place and jobs, so the guide has the place filled in and offers the right job first.
 
 **Jobs** say what one input or output is for. The choice depends on the type of the channel and on the game: only the
 elements that devices may change are offered.
@@ -466,7 +486,7 @@ always work**. It ends when a match begins, when the page is left, or after 10 m
 **Replacing a broken device**: connect the new one, open the old one and choose **Replace**. The new device takes the
 name, place, jobs and lights, and the old one is forgotten; it is refused if a part has no equal on the new one. A part
 matches one of the same type, a stop circuit only a stop circuit, and something that moves only something that moves.
-Automations and moving-part settings name a device by its id: look at them after replacing one that has them. **Copy**
+Automations, checks and moving-part settings that name the old device go along to the new one. **Copy**
 gives a second device the same jobs, for another station or alliance.
 
 **The map** shows where each device is, and **labels** prints a QR code for each that opens its page.
@@ -562,37 +582,37 @@ robot-scope elements. An `analog` binding may set `threshold` (and `hysteresis`)
 Field actions fire on the input's active edge. `estop`, `astop` and `field_stop` are held while the input is
 active (0 on a safety channel, 1 otherwise) and latch like the station stops do.
 
-Added, about input bindings:
+In detail, about input bindings:
 
 - Binding ids are 1 to 64 letters, digits, dots, dashes and underscores, unique among the inputs and outputs of a
-  set. Unknown keys in a binding are errors, so that a typo is not silently ignored.
+    set. Unknown keys in a binding are errors, so that a typo is not silently ignored.
 - A binding to a device the FMS has not heard from yet is kept, with a warning, and checked when the device sends
-  its manifest. A binding that does not fit a device's manifest (a channel it does not have, of the wrong direction
-  or type, or an op that does not suit it) is an error: the set is not saved, and a saved binding that stops fitting
-  when a device's manifest changes stops working and is listed as a problem until it fits again.
+    its manifest. A binding that does not fit a device's manifest (a channel it does not have, of the wrong direction
+    or type, or an op that does not suit it) is an error: the set is not saved, and a saved binding that stops fitting
+    when a device's manifest changes stops working and is listed as a problem until it fits again.
 - A digital input rests at 0 (inactive): a first reading of 0 is no edge, a first reading of 1 is a rising one. A
-  binding saved while its input is active takes that level without acting on it (a stop is held at once).
+    binding saved while its input is active takes that level without acting on it (a stop is held at once).
 - `edge`, `invert` and `debounce_ms` are for digital inputs, and analog or encoder ones with a `threshold`. A
-  threshold turns on when the scaled reading reaches it and off when it falls below `threshold - hysteresis`. A
-  safety channel cannot be inverted. A debounced level that holds for `debounce_ms` counts even if no further message
-  arrives. `min_interval_ms` does not apply to counters. A stop takes no `edge`, `min_interval_ms` or `phases`: it
-  is held at any time. `hold` takes no `edge`.
+    threshold turns on when the scaled reading reaches it and off when it falls below `threshold - hysteresis`. A
+    safety channel cannot be inverted. A debounced level that holds for `debounce_ms` counts even if no further message
+    arrives. `min_interval_ms` does not apply to counters. A stop takes no `edge`, `min_interval_ms` or `phases`: it
+    is held at any time. `hold` takes no `edge`.
 - `scale` (default 1), `offset` (default 0) and `threshold` are for analog and encoder inputs.
 - With a counter input, `increment` and `decrement` change the element by the difference and take no `value`.
-  With a digital input, `value` is the amount (a positive number; a whole one for a counter element). `set` with an
-  analog or encoder input sets a number element; with a text input, an enum. Such a `set` is applied only when the
-  reading differs from the last one applied (a refused one is tried again with the next reading).
+    With a digital input, `value` is the amount (a positive number; a whole one for a counter element). `set` with an
+    analog or encoder input sets a number element; with a text input, an enum. Such a `set` is applied only when the
+    reading differs from the last one applied (a refused one is tried again with the next reading).
 - Outside a match, and once the score grace after it has passed, score actions do nothing and are not reported as
-  refusals. `phases` lets through input in the score grace after one of its phases ended, as the score credits it to
-  that phase.
+    refusals. `phases` lets through input in the score grace after one of its phases ended, as the score credits it to
+    that phase.
 - `start_gate` is refused unless the start button is required, and outside the time before a match. A press counts
-  for the loaded match only: starting the match uses it up, and loading or resetting a match takes it back.
+    for the loaded match only: starting the match uses it up, and loading or resetting a match takes it back.
 - `field_reset` and `volunteers` are refused while a match is in progress. `commit` and `next_match` are carried out
-  by the web layer, off the arena loop; if it refuses, the refusal shows on the device.
+    by the web layer, off the arena loop; if it refuses, the refusal shows on the device.
 - A refusal shows on the device (with how many times in a row it happened) and is published as `device.refused` at
-  most once a second for the same device, binding and reason.
+    most once a second for the same device, binding and reason.
 - The change's source is `{kind: device, id: <device id>, name: "<device name> · <channel name or id>"}`, with the
-  input's `conf` as its confidence.
+    input's `conf` as its confidence.
 
 ### Output bindings
 
@@ -621,43 +641,43 @@ outputs:
 ```
 
 - `when` and the expressions inside `look` use the game's live expression names (see
-  [game-definition.md](game-definition.md#live)), plus `stations` (by station id: `team`, `connected`, `ready`,
-  `estop`, `astop`, `bypass`), `field_reset`, `volunteers`, `fault`, and `start_gate` (`on`: the start button is
-  required; `pressed`: it has been pressed for the loaded match), so that a lamp in the button can show
-  `start_gate.on && !start_gate.pressed`.
+    [game-definition.md](game-definition.md#live)), plus `stations` (by station id: `team`, `connected`, `ready`,
+    `estop`, `astop`, `bypass`), `field_reset`, `volunteers`, `fault`, and `start_gate` (`on`: the start button is
+    required; `pressed`: it has been pressed for the loaded match), so that a lamp in the button can show
+    `start_gate.on && !start_gate.pressed`.
 - `inputs["<device>"].<channel>` is the latest value of any device's input, so that a lamp can follow a sensor directly:
-  `when: "inputs['beam-red-1'].beam == 1"`. An input that has said nothing yet, or whose device is offline, reads 0
-  (`""` for text).
+    `when: "inputs['beam-red-1'].beam == 1"`. An input that has said nothing yet, or whose device is offline, reads 0
+    (`""` for text).
 - `alliance` sets `own`. The colour `"alliance"` means that alliance's colour from the game.
 - `on` fires a pulse on an event instead: `match.start`, `match.end`, `match.abort`, `phase.<id>.start`,
-  `phase.<id>.end`, `cue.<id>`, `score.posted`, and from the countdown to a match `countdown.start`,
-  `countdown.beat` (each beat), `countdown.go` (the start it ends with) and `countdown.cancel` (it was called off).
-  `pulse_ms` is how long the output stays on. Outputs are evaluated every 50 ms, so a pulse follows its event by
-  up to that.
+    `phase.<id>.end`, `cue.<id>`, `score.posted`, and from the countdown to a match `countdown.start`,
+    `countdown.beat` (each beat), `countdown.go` (the start it ends with) and `countdown.cancel` (it was called off).
+    `pulse_ms` is how long the output stays on. Outputs are evaluated every 50 ms, so a pulse follows its event by
+    up to that.
 - `digital`, `relay` and `pwm` outputs take `when` (on/off) or `value` (an expression giving 0 to 1 for `pwm`).
-  The FMS blinks a digital output itself when its look says `blink`.
+    The FMS blinks a digital output itself when its look says `blink`.
 - An output channel can be driven by one binding, or by the Lighting page, not both.
 
 The FMS evaluates output bindings 20 times a second and sends a command only when it changes.
 
-Added, about output bindings:
+In detail, about output bindings:
 
 - `stations` is keyed by the field's stations, `R1` to `B3`, the ones the game leaves unused included. `connected`
-  means the driver station is connected and its robot linked; `ready` that nothing at the station keeps the match
-  from starting.
+    means the driver station is connected and its robot linked; `ready` that nothing at the station keeps the match
+    from starting.
 - `on` and `when` cannot be used together. `on` needs `pulse_ms` (except on a `sound` output), and `pulse_ms` is
-  only for `on`. An event that fires during a pulse starts it again.
+    only for `on`. An event that fires during a pulse starts it again.
 - A `digital`, `relay` or `pwm` output needs `when`, `value` or `on`. With `value` and `when`, the value applies
-  while the condition holds. Its `look` and `else` may only set `p` (`off`, `solid` or `blink`) and `ms` (the
-  blink period, 1000 by default); `else` is how it looks while the condition is false (off without one). Blinking
-  starts on, from the moment the condition last changed. A `pwm` value is clamped to 0..1.
+    while the condition holds. Its `look` and `else` may only set `p` (`off`, `solid` or `blink`) and `ms` (the
+    blink period, 1000 by default); `else` is how it looks while the condition is false (off without one). Blinking
+    starts on, from the moment the condition last changed. A `pwm` value is clamped to 0..1.
 - A `led_strip` output needs a `look`; without an `else` it is off while the condition is false. Colours are
-  `#rrggbb` or `alliance`, which needs the binding's `alliance`. Fills (`v`, a number or an expression) are clamped
-  to 0..1 and rounded to a thousandth, so that a fill that follows the clock is not sent on every evaluation.
+    `#rrggbb` or `alliance`, which needs the binding's `alliance`. Fills (`v`, a number or an expression) are clamped
+    to 0..1 and rounded to a thousandth, so that a fill that follows the clock is not sent on every evaluation.
 - A `display` output needs a `value`: a string is shown as `{"text":...}`, a number as `{"v":...}`. While `when` is
-  false (or after a pulse) it shows `{"text":""}`.
+    false (or after a pulse) it shows `{"text":""}`.
 - A `sound` output takes `look: { play: <sound> }` and `on` or `when`: it plays when the event fires or the
-  condition turns true. Nothing else applies to it.
+    condition turns true. Nothing else applies to it.
 - The PLC's coils cannot be bound. A binding to a device whose manifest is not known yet sends nothing until it is.
 - An output whose expression fails keeps its last command; the failure is logged once.
 - A digital output that blinks sends `{"v":1}` and `{"v":0}` in turn, and each is a `device.output` event.
@@ -667,119 +687,132 @@ Added, about output bindings:
 LEDs and stack lights are configured on Setup → Lighting, without writing bindings.
 
 - **Fixtures** (per field profile): every `led_strip`, `digital`, `relay` and `pwm` output that should show
-  lighting. Each has a name, an optional alliance, a brightness limit, an optional reversed direction, and named
-  **segments** (a start LED and a count, each with an optional alliance of its own).
+    lighting. Each has a name, an optional alliance, a brightness limit, an optional reversed direction, and named
+    **segments** (a start LED and a count, each with an optional alliance of its own).
 - **Scenes** (per game and field profile): a grid with field moments down the side and fixtures or segments
-  across the top. Each cell is a look: pattern, colours, period, optional progress value, and an optional
-  `when` condition. Colours can be fixed, `alliance` (the fixture's or segment's alliance), `winner` (the
-  winning alliance's colour) or a theme colour.
+    across the top. Each cell is a look: pattern, colours, period, optional progress value, and an optional
+    `when` condition. Colours can be fixed, `alliance` (the fixture's or segment's alliance), `winner` (the
+    winning alliance's colour) or a theme colour.
 - **Moments**, highest priority first:
 
-  | Moment | When |
-  |--------|------|
-  | `estop` | Any station E-stop or the field stop is active |
-  | `fault` | A device fault is latched |
-  | `countdown_go` | For 1 second from the start of a match that was counted down to |
-  | `countdown_beat` | For 0.3 seconds from each beat of the countdown to a match |
-  | `cue.<id>` | For 2 seconds after the cue fires |
-  | `phase.<id>` | While that phase runs |
-  | `countdown` | From Start being pressed until the match starts |
-  | `score_posted` | For 10 seconds after a score is posted |
-  | `match_end` | After the match, until the score is posted |
-  | `field_reset` | Field reset signalled |
-  | `volunteers` | Volunteers signalled |
-  | `teams_ready` | Before the match, with every station ready |
-  | `awards` | The alliance station displays show the logo |
-  | `idle` | Otherwise |
+    | Moment | When |
+    |--------|------|
+    | `estop` | Any station E-stop or the field stop is active |
+    | `fault` | A device fault is latched |
+    | `countdown_go` | For 1 second from the start of a match that was counted down to |
+    | `countdown_beat` | For 0.3 seconds from each beat of the countdown to a match |
+    | `cue.<id>` | For 2 seconds after the cue fires |
+    | `phase.<id>` | While that phase runs |
+    | `countdown` | From Start being pressed until the match starts |
+    | `score_posted` | For 10 seconds after a score is posted |
+    | `match_end` | After the match, until the score is posted |
+    | `field_reset` | Field reset signalled |
+    | `volunteers` | Volunteers signalled |
+    | `teams_ready` | Before the match, with every station ready |
+    | `awards` | The alliance station displays show the logo |
+    | `idle` | Otherwise |
 
 - A cell left empty falls through to the next moment down that has a look for it.
 - **Preview** shows each fixture as a simulated strip. **Test** sends a scene to the hardware. **Identify**
-  flashes one fixture.
+    flashes one fixture.
 - A new fixture gets a starting set of scenes: off during the countdown with a white flash on each beat and green
-  for a second at the start, alliance colour during the match, green on field reset, purple for volunteers, red
-  blinking on E-stop, orange blinking on a fault, white at idle.
+    for a second at the start, alliance colour during the match, green on field reset, purple for volunteers, red
+    blinking on E-stop, orange blinking on a fault, white at idle.
 
-Added:
+In detail:
+
 - **Targets and fall-through.**
-  - A cell's target is a fixture (the whole strip) or `<fixture>/<segment>`.
-  - For each run of LEDs the FMS goes down the moments that apply now and takes the first look that applies:
-    the segment's own, else the whole fixture's at that moment.
-  - A cell whose `when` is false, or whose expression fails, falls through. `idle` always applies.
-  - Ids are lowercase letters, digits, `-` and `_`, at most 40.
+
+    - A cell's target is a fixture (the whole strip) or `<fixture>/<segment>`.
+    - For each run of LEDs the FMS goes down the moments that apply now and takes the first look that applies:
+        the segment's own, else the whole fixture's at that moment.
+    - A cell whose `when` is false, or whose expression fails, falls through. `idle` always applies.
+    - Ids are lowercase letters, digits, `-` and `_`, at most 40.
+
 - **Moments in detail.**
-  - `estop` includes the PLC's and devices' field stops.
-  - `fault` is any latched device fault.
-  - Of several cues, the most recent comes first.
-  - `match_end` lasts until a score is posted after the match.
-  - `teams_ready` applies only before a match, when every station the game uses is ready. It stops applying when
-    Start is pressed.
-  - The three countdown moments exist only for a match that is counted down to. `countdown_go` and
-    `countdown_beat` come before the cues so that the start shows even over a cue of the first phase. A fixture
-    set up before these moments existed has no look for them and shows its idle look during the countdown;
-    give it looks on the Lighting page.
+
+    - `estop` includes the PLC's and devices' field stops.
+    - `fault` is any latched device fault.
+    - Of several cues, the most recent comes first.
+    - `match_end` lasts until a score is posted after the match.
+    - `teams_ready` applies only before a match, when every station the game uses is ready. It stops applying when
+        Start is pressed.
+    - The three countdown moments exist only for a match that is counted down to. `countdown_go` and
+        `countdown_beat` come before the cues so that the start shows even over a cue of the first phase. A fixture
+        set up before these moments existed has no look for them and shows its idle look during the countdown;
+        give it looks on the Lighting page.
+
 - **Colours.**
-  - The choices are `#rrggbb`, `alliance`, `winner` and `off`, with at most two per look.
-  - `alliance` is the alliance of the LEDs the look is drawn on: the segment's, else the fixture's. It is white
-    where there is none.
-  - `winner` is white after a tie, or before any match is posted.
-  - Theme colours are not available yet.
+
+    - The choices are `#rrggbb`, `alliance`, `winner` and `off`, with at most two per look.
+    - `alliance` is the alliance of the LEDs the look is drawn on: the segment's, else the fixture's. It is white
+        where there is none.
+    - `winner` is white after a tie, or before any match is posted.
+    - Theme colours are not available yet.
+
 - **Fixture kinds.**
-  - Strips take every pattern.
-  - `digital` and `relay` take `off`, `solid` and `blink`; `pwm` also takes `progress`. These show no colours,
-    and they blink the way output bindings do.
-  - A pwm level is the brightness × the fixture's limit (× the fill).
+
+    - Strips take every pattern.
+    - `digital` and `relay` take `off`, `solid` and `blink`; `pwm` also takes `progress`. These show no colours,
+        and they blink the way output bindings do.
+    - A pwm level is the brightness × the fixture's limit (× the fill).
+
 - **Brightness** is the look's `br` times the fixture's limit.
-  - With segments, the command carries the brightest piece's brightness and dims the others through their
-    colours. A rainbow cannot be dimmed that way.
+
+    - With segments, the command carries the brightest piece's brightness and dims the others through their
+        colours. A rainbow cannot be dimmed that way.
+
 - **Pieces.**
-  - A whole-fixture look split around a segment's own look is sent as pieces.
-  - A progress bar still fills as one bar, while chase and rainbow run within each piece.
-  - With `reverse`, pieces are mirrored and a progress bar fills from the fixture's first LED.
-  - Fills are a whole number of LEDs.
+
+    - A whole-fixture look split around a segment's own look is sent as pieces.
+    - A progress bar still fills as one bar, while chase and rainbow run within each piece.
+    - With `reverse`, pieces are mirrored and a progress bar fills from the fixture's first LED.
+    - Fills are a whole number of LEDs.
+
 - **Test and Identify.** Test shows one moment over idle for 10 seconds, taking every condition as true.
-  Identify sends `identify` and blinks the fixture white for 3 seconds.
+    Identify sends `identify` and blinks the fixture white for 3 seconds.
 - **Starting scenes** are given once per fixture and game; a cleared cell stays clear. Imported fixtures get
-  none.
+    none.
 - **Channel claims.** The page refuses a fixture on a channel a binding drives. A fixture whose channel something
-  else drives is shown as not driven, and is retried every 5 seconds.
+    else drives is shown as not driven, and is retried every 5 seconds.
 - **Profiles.** Lighting is kept by the profile's id, so renaming a profile keeps it. The active profile is
-  chosen on Setup → Settings, under Field Devices. Export and import carry one profile's fixtures and its scenes
-  for the active game.
+    chosen on Setup → Settings, under Field Devices. Export and import carry one profile's fixtures and its scenes
+    for the active game.
 
 ## Safety
 
 - A `safety` input is wired normally closed: the circuit is closed, and the input reads 1, while things are
-  safe. A broken wire reads as a stop.
+    safe. A broken wire reads as a stop.
 - A device with safety channels sends `hb` every 200 ms with the state of each.
 - If a device bound to a stop is silent for 1 second, disconnects, or reports a safety channel as 0, the FMS acts
-  as if the stop was pressed and **latches a fault**. The fault stays until an operator clears it on the Devices
-  page or Match Play, and only clears if the device is back and reporting safe.
+    as if the stop was pressed and **latches a fault**. The fault stays until an operator clears it on the Devices
+    page or Match Play, and only clears if the device is back and reporting safe.
 - A match cannot start while a device bound to a stop is offline or faulted, or while any device marked
-  **required** is offline. The stop panel of the driver station app is the one exception, and only while the driver
-  stations enable the robots (normal mode, driver stations in control): it leaves Galaxia then, its stop being the
-  Driver Station's space bar, so neither its absence nor the fault of its leaving holds up a clock. Both count again as
-  soon as Galaxia holds the robots. Stop boxes are always waited for, because they also stop what moves on the field.
+    **required** is offline. The stop panel of the driver station app is the one exception, and only while the driver
+    stations enable the robots (normal mode, driver stations in control): it leaves Galaxia then, its stop being the
+    Driver Station's space bar, so neither its absence nor the fault of its leaving holds up a clock. Both count again as
+    soon as Galaxia holds the robots. Stop boxes are always waited for, because they also stop what moves on the field.
 - **A wireless device must never be the only E-stop path.** The driver station E-stops and the wired field stops
-  are the primary stops. A wireless stop box is a convenience on top of them.
+    are the primary stops. A wireless stop box is a convenience on top of them.
 
-Added:
+In detail:
 
 - The heartbeat watchdog watches every approved, connected device that has a safety channel bound to a stop.
-  Silence is counted from the last heartbeat, or from the moment the device connected; when a device falls silent,
-  every stop bound to it faults, since none of them can be trusted.
+    Silence is counted from the last heartbeat, or from the moment the device connected; when a device falls silent,
+    every stop bound to it faults, since none of them can be trusted.
 - A safety channel that reads 0 latches a fault on its stop, which holds the stop after it reads 1 again. A plain
-  digital input bound to a stop holds the stop while it is active and latches nothing.
+    digital input bound to a stop holds the stop while it is active and latches nothing.
 - Faults are also latched on every stop of a device that disconnects (unless it is reconnecting because it was just
-  approved), that connects again before its old connection was seen to go, or that is blocked.
+    approved), that connects again before its old connection was seen to go, or that is blocked.
 - A fault is cleared on request only if the device is approved and connected, has sent a heartbeat within the last
-  second (if it has a safety channel bound to a stop), and reports every stop bound to it as released; otherwise the
-  request says why. Removing a stop binding drops its fault.
+    second (if it has a safety channel bound to a stop), and reports every stop bound to it as released; otherwise the
+    request says why. Removing a stop binding drops its fault.
 - A stop device that is pending, blocked or has never connected also keeps a match from starting, and so does an
-  active field stop from a device. Each condition names the device and the stops bound to it.
+    active field stop from a device. Each condition names the device and the stops bound to it.
 - Without a PLC, a station's device stops are its only buttons. With a PLC, a station is stopped if either stops
-  it, and either's field stop aborts the match. A device's A-stop button counts as a physical button for the team
-  E-stop display: while it is pressed the display cannot release the A-stop, and letting go of it releases one
-  made from the display too (see [architecture.md](architecture.md#match-state-machine-m3b)).
+    it, and either's field stop aborts the match. A device's A-stop button counts as a physical button for the team
+    E-stop display: while it is pressed the display cannot release the A-stop, and letting go of it releases one
+    made from the display too (see [architecture.md](architecture.md#match-state-machine-m3b)).
 
 ### Moving parts
 
@@ -792,8 +825,8 @@ automation or a person's button.
 A moving part is kept still:
 
 - while an emergency stop, the field stop or a stop device's fault is active, and after an aborted match. **It stays
-  still until a person presses "Let them move"** on the Field control or the Field electronics page, and even then a
-  command that was in force has to be given anew;
+    still until a person presses "Let them move"** on the Field control or the Field electronics page, and even then a
+    command that was in force has to be given anew;
 - after each start of the FMS, until a person lets it move in the same way;
 - outside a match, unless it is set to move at any time. A person holding its button may move it between matches;
 - while the field is marked safe to enter;
@@ -825,21 +858,21 @@ On the wire:
 | Status | `stopped` | `{"gate": 1794510000000}`: a movement (its `since`) the device ended by itself while the FMS goes on asking for it. |
 
 - While a part moves, the FMS repeats its command every 250 ms with `"ttl":1000`. An FMS that stops, a sleeping PC, a
-  lost Wi-Fi or a pulled cable therefore stops the motor within a second.
+    lost Wi-Fi or a pulled cable therefore stops the motor within a second.
 - It does not start again when the silence ends, however short it was: the device ignores repeats of a movement (`since`)
-  that it ended by itself, and says so in its status (`stopped`), and the FMS then keeps the part still until it is asked
-  anew. An FMS that was held up itself for a second does the same. A device whose program does not know `since` yet starts
-  the part again if the silence was too short for the FMS to notice that the device was away.
+    that it ended by itself, and says so in its status (`stopped`), and the FMS then keeps the part still until it is asked
+    anew. An FMS that was held up itself for a second does the same. A device whose program does not know `since` yet starts
+    the part again if the silence was too short for the FMS to notice that the device was away.
 - A command that moves something is never retained, and never sent to a device because it connects. A board must start
-  with its moving outputs off.
+    with its moving outputs off.
 - Turning a part off clears the output (an empty message).
 - A part set to **hold** when it must stop (a servo, whose 0 is a position; only a `pwm` output can be) stays at its level, gets no `ttl` and no
-  longest time, and is sent a command only when it changes.
+    longest time, and is sent a command only when it changes.
 - An output of the type `digital`, `relay` or `pwm` that people marked, on a device that does not say `moving` itself,
-  is guarded by the FMS but has no timeout of its own: nothing would turn it off if the FMS went away. It therefore moves
-  only while a person holds its button, never for a binding or an automation. The pages say so.
+    is guarded by the FMS but has no timeout of its own: nothing would turn it off if the FMS went away. It therefore moves
+    only while a person holds its button, never for a binding or an automation. The pages say so.
 - A moving part is not tested by hand on the Devices page: it moves while its button is held (`HoldMoving`, repeated by
-  the page; 0.7 seconds of silence stop it).
+    the page; 0.7 seconds of silence stop it).
 
 **A horn** or another output that moves nothing but must not stay on says `max_on_ms` and `min_off_ms`. The FMS keeps them
 as well as the device: it turns the output off, and it goes on again only when it is asked anew. Such a command is not
@@ -858,7 +891,7 @@ A field profile is a named physical setup, such as "tent" or "school gym". Bindi
 per game and per profile; fixtures are kept per profile. The active profile is chosen in Settings. A new event
 starts with one profile, `default`.
 
-Added: a profile's name is free text, unique; renaming a profile keeps its bindings, and the active profile cannot
+A profile's name is free text, unique; renaming a profile keeps its bindings, and the active profile cannot
 be deleted. Binding sets are stored as the YAML the Bindings page exports.
 
 ## Restoring a backup
@@ -868,18 +901,18 @@ replaces them. The Devices, Bindings and Lighting pages show the restored event 
 does not need a restart.
 
 - A device the backup has is what the backup says: approved, pending or blocked, with its token, name and notes.
-  If it is connected and nothing about its rights changed, it stays connected. If its rights changed it is made
-  to connect again, and it is refused if the backup blocks it or pins another token for it.
+    If it is connected and nothing about its rights changed, it stays connected. If its rights changed it is made
+    to connect again, and it is refused if the backup blocks it or pins another token for it.
 - A connected device the backup does not have is **pending again**, like a new device. Approve it on the
-  Devices page. A device that is neither connected nor in the backup is forgotten.
+    Devices page. A device that is neither connected nor in the backup is forgotten.
 - Counters go on counting from the last total the FMS heard, so nothing is scored twice.
 - Stops stay as they are. A stop that is pressed stays pressed, and a latched fault stays latched, as long as
-  the restored bindings still bind that channel to a stop. A fault whose stop the restored bindings do not have
-  is cleared, and `device.fault_cleared` says so.
+    the restored bindings still bind that channel to a stop. A fault whose stop the restored bindings do not have
+    is cleared, and `device.fault_cleared` says so.
 - A stop device that loses its approval in the restore faults every stop bound to it. Approve it, and clear the
-  faults once it reports safe.
+    faults once it reports safe.
 - The bindings and the lighting in force are the backup's, for the field profile and the game the restored event
-  uses. Fixtures the backup does not have are switched off.
+    uses. Fixtures the backup does not have are switched off.
 
 ## Events
 
@@ -894,13 +927,13 @@ Devices publish on the event bus:
 | `device.output` | `id`, `channel`, the command |
 | `device.fault`, `device.fault_cleared` | `id`, `binding`, `reason` |
 | `device.refused` | `id`, `binding`, `reason`: an input the FMS would not apply |
-| `device.checking` (added) | `id`, `channel`: the field check saw the first half of an input's change |
-| `device.checked` (added) | `id`, `channel`, `ok`: a part was tried in the field check |
+| `device.checking` | `id`, `channel`: the field check saw the first half of an input's change |
+| `device.checked` | `id`, `channel`, `ok`: a part was tried in the field check |
 | `motion.stopped`, `motion.allowed` | Moving parts are kept still (`reason`), or may move again |
 | `motion.limit` | A moving part reached its longest time |
 | `outputs.off` | Every output was switched off, or let go again |
 
-Added: `device.pending` is published when an unknown device first connects, with its id as its name (the manifest
+`device.pending` is published when an unknown device first connects, with its id as its name (the manifest
 comes later), and when restoring a backup makes a connected device pending again. `device.input` is published for every input message, and for a heartbeat's channel only when its
 value changes; `conf` is left out when the input had none. `device.output` is published for every command sent,
 including clearing (a null command). `device.refused` also covers a malformed message, a manifest that is refused

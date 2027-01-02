@@ -14,5 +14,6 @@ def on_page_markdown(markdown, page, config, files):
             "From installing Galaxia FMS to an evening of matches and closing up, in simple words with pictures.",
         )
     elif release:
+        page.meta.setdefault("search", {"boost": 0.5})  # A guide comes before an old release that names the same.
         page.meta.setdefault("title", f"Version {release[1]}")
         page.meta.setdefault("description", f"What is new in version {release[1]} of Galaxia FMS.")

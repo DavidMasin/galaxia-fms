@@ -1,10 +1,18 @@
+---
+title: Which code ran on the robot
+description: A journal of every program that ran on the robot, with its recordings and your notes, and the whole evening on one page.
+---
+
 # Which code ran on the robot
 
 **Run > Code on the robot** in Galaxia FMS keeps a journal by itself: each time the robot's program starts, it notes when,
 and which code it was if the code says so. What was recorded while it ran is beside it, so you can see later which change did
 what. It works in normal mode and in FMS mode, and needs the robot to answer Galaxia as the [Robot page](robot-data.md) does.
 
-![The page with four entries](images/robot/code-journal.png)
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot or a real deploy yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+![Code on the robot: what runs now, and the journal with notes, links to recordings and films](images/robot/code-journal.png)
 
 ## What to do with it
 
@@ -15,7 +23,8 @@ what. It works in normal mode and in FMS mode, and needs the robot to answer Gal
 ## What it can know, and what not
 
 - **Which code**: the program has to publish it. Any table will do, as `Metadata/GitSHA`, `GitBranch`, `GitDirty`, `BuildDate`,
-  `GitMessage`, `BuiltBy` and `BuiltOn`. AdvantageKit's templates do most of it with the gversion plugin. Without it the page
+  `GitMessage`, `BuiltBy` and `BuiltOn`. The simplest way is [two files to copy](robot/field-in-code.md#which-code-is-on-the-robot).
+  AdvantageKit's templates do most of it with the gversion plugin. Without it the page
   says that the program started, which may be new code, a restart, or the robot being switched on.
 - **One commit built twice is one code.** With changes that were not committed, two builds are two codes, if `BuildDate` is there.
 - **Who**: nobody at the field can see which computer put code on the robot. The page shows the computers that were let in and
@@ -30,6 +39,8 @@ what. It works in normal mode and in FMS mode, and needs the robot to answer Gal
 **The whole evening**, at the top of the page, opens the evening on one page: how often the program started, how often and how long
 the robot was enabled, the lowest battery, faults, notes, who practised, and which computers were let in from Galaxia.
 **Make a PDF** gives the same to print or send, for a mentor who was not there. It has the names of people and computers in it.
+
+![The evening on one page: starts, time enabled, lowest battery, and the journal](images/robot/tonight.jpg)
 
 An evening lasts from 5:00 to 5:00. Enables and faults come from the field's journal of events, which is kept for 30 days. For
 older days they are counted from the recordings that are still there.

@@ -1,7 +1,23 @@
+---
+title: The implementation plan
+description: "The plan of November 2026 that Galaxia FMS was built from: decisions, design, milestones, and what came out differently."
+search:
+  boost: 0.5
+---
+
 # Galaxia FMS: implementation plan
 
 Status: **approved on 2026-11-12.** The decisions are recorded in section 1. Progress is tracked milestone by
 milestone in [docs/milestones/](https://github.com/Galaxia5987/galaxia-fms/tree/main/docs/milestones).
+
+> [!IMPORTANT]
+> **Read this first.** This is the plan as it was approved in November 2026, before the work began. It says what was
+> intended, not what the program does today. Where the work came out differently, some sections have a note "As built", but
+> not all of them. "I" is the author of the plan, "you" is the owner of the project.
+>
+> - What is done of each milestone, and what is not: [the table on the milestones page](milestones/index.md#how-far-the-plan-is).
+> - How the program works now: [architecture.md](architecture.md) and [the map of the code](develop/code-map.md).
+> - Setting up and running a field: [the handbook](handbook.md).
 
 Contents
 
@@ -27,24 +43,24 @@ Contents
 
 ## 1. Decisions
 
-Settled with David on 2026-11-12.
+Settled with the project's owner on 2026-11-12.
 
 | # | Question | Decision |
 |---|----------|----------|
-| D1 | Licence and publishing | The work is published on David's GitHub fork of Cheesy Arena. `LICENSE` and every Team 254 notice are kept unchanged. The licence's limit on redistributing modifications still applies ([2.4](#24-licence)); asking Team 254 for their blessing remains worth doing. |
-| D2 | Fork sync | `main` was reset to upstream `main` and Galaxia is built there. The previous `main` is preserved as the branch `legacy/community-2026`. One behaviour is carried over from it: David's radio change, which configures the field radio without configuring a managed switch ([section 12](#12-diagnostics-and-networking-modes)). |
+| D1 | Licence and publishing | The work is published on the owner's GitHub fork of Cheesy Arena. `LICENSE` and every Team 254 notice are kept unchanged. The licence's limit on redistributing modifications still applies ([2.4](#24-licence)); asking Team 254 for their blessing remains worth doing. |
+| D2 | Fork sync | `main` was reset to upstream `main` and Galaxia is built there. The previous `main` is preserved as the branch `legacy/community-2026`. One behaviour is carried over from it: the owner's radio change, which configures the field radio without configuring a managed switch ([section 12](#12-diagnostics-and-networking-modes)). |
 | D3 | Game definition schema | Approved as drafted in [section 6](#6-draft-game-definition-schema-v1). |
 | D4 | Device protocol | Approved as drafted in [section 7](#7-draft-device-protocol-v1). |
 | D5 | Expression language | `expr-lang/expr` ([6.9](#69-expression-language)). |
 | D6 | Alliance shapes | Both. The official format (two alliances of three, with alliance selection and bracket playoffs) and the general one (1 to 4 alliances of 1 to 4 robots, without brackets). See [5.2](#52-alliances-and-stations). |
 | D7 | Names | Repository `galaxia-fms`, Go module `github.com/DavidMasin/galaxia-fms`. |
 | D8 | Fork-only features | Fortinet switch support and the Jetson Modbus script are dropped. A Jetson or Raspberry Pi with GPIO becomes an ordinary device through the Python client. |
-| D9 | Smart App Control on the development laptop | Left as it is; operating-system security settings are David's to change. Formatting uses a `gofmt` built from the Go source tree (`go run cmd/gofmt`), which runs. Blocked test binaries are re-run, and GitHub Actions is the authority on test results. |
-| D10 | LED configuration (added by David, "very important") | A dedicated Lighting page: [7.8](#78-lighting-page). |
+| D9 | Smart App Control on the development laptop | Left as it is; operating-system security settings are the owner's to change. Formatting uses a `gofmt` built from the Go source tree (`go run cmd/gofmt`), which runs. Blocked test binaries are re-run, and GitHub Actions is the authority on test results. |
+| D10 | LED configuration (added by the owner, "very important") | A dedicated Lighting page: [7.8](#78-lighting-page). |
 
 Still useful to know, but not blocking: which microcontroller boards are on hand (ESP32 variant, Pico W or
-Pico 2 W). Answered on 2026-11-30: the tent has a Layer 2 managed switch and a VH-109 running Vivid-Hosting's
-field firmware, and the field PC runs Windows ([field-network.md](field-network.md)).
+Pico 2 W). Answered later: which switch and which radio firmware a practice field uses, and the setups that came out
+of it ([field-network.md](field-network.md)).
 
 ---
 
@@ -52,21 +68,23 @@ field firmware, and the field PC runs Windows ([field-network.md](field-network.
 
 ### 2.1 Your fork
 
-- `origin` is `DavidMasin/cheesy-arena`, a fork of `Team254/cheesy-arena`.
+- `origin` is the owner's `cheesy-arena`, a fork of `Team254/cheesy-arena`.
 - Fork `main` and upstream `main` split on 2026-02-07 (`bc660ae`). Since then:
-  - Fork: 126 commits. 125 are by other authors, mostly from the `Li-Kai-Huang/cheesy-arena` `2026frcgame`
-    branch (a community implementation of the 2026 game, Fortinet switch support, a Jetson Modbus PLC
-    script, extra images and videos). One is yours (`f270f56`, "Changes"): per-station game data, a
-    `-skipStationMatch` flag, a `-serverIP` flag, and the team Ethernet switch configuration commented out.
-  - Upstream: 100 commits. The official 2026 game, DMX hub lighting, a four-alliance double-elimination
-    bracket, the 2027 driver station protocol, Nexus AutoQueue, an FMS-style field monitor, better logging,
-    and Go 1.26.
+
+    - Fork: 126 commits. 125 are by other authors, mostly from the `Li-Kai-Huang/cheesy-arena` `2026frcgame`
+        branch (a community implementation of the 2026 game, Fortinet switch support, a Jetson Modbus PLC
+        script, extra images and videos). One is yours (`f270f56`, "Changes"): per-station game data, a
+        `-skipStationMatch` flag, a `-serverIP` flag, and the team Ethernet switch configuration commented out.
+    - Upstream: 100 commits. The official 2026 game, DMX hub lighting, a four-alliance double-elimination
+        bracket, the 2027 driver station protocol, Nexus AutoQueue, an FMS-style field monitor, better logging,
+        and Go 1.26.
+
 - Upstream now covers all four of your changes in its own way: game data is sent to driver stations; a
-  `-dev` flag binds the listeners to every address; and with "network security" switched off in settings it
-  skips both the station-mismatch check and the switch configuration. Nothing of yours needs porting.
-  Galaxia turns that combination into one "flat network" setting.
+    `-dev` flag binds the listeners to every address; and with "network security" switched off in settings it
+    skips both the station-mismatch check and the switch configuration. Nothing of yours needs porting.
+    Galaxia turns that combination into one "flat network" setting.
 - After approval, `main` was reset to upstream `main` (`248d9de`) and the old `main` was pushed as
-  `legacy/community-2026`. An `upstream` remote points at Team254 for future merges.
+    `legacy/community-2026`. An `upstream` remote points at Team254 for future merges.
 
 ### 2.2 The codebase (upstream `248d9de`)
 
@@ -89,16 +107,16 @@ About 34,500 lines of Go (15,000 of them tests), 5,100 lines of templates, 5,000
 Other facts that shape the plan:
 
 - **Concurrency.** The arena loop and the HTTP handlers mutate `Arena` from different goroutines with no
-  locking. That is survivable with a handful of human operators. It is not with devices publishing score
-  inputs many times a second.
+    locking. That is survivable with a handful of human operators. It is not with devices publishing score
+    inputs many times a second.
 - **Assets are read from disk.** `templates/` and `static/` must sit next to the binary. "Single binary"
-  needs `go:embed`.
+    needs `go:embed`.
 - **The database is opened with `NoSync: true`.** Fast, but a power cut can lose recent writes.
 - **Auth is one shared admin password.** No roles. Displays, API and logs are open.
 - **Driver station protocol.** The control packet carries match type, a 16-bit match number and a repeat
-  number (hard-coded to 1). The alliance station byte can only say Red 1-3 or Blue 1-3.
+    number (hard-coded to 1). The alliance station byte can only say Red 1-3 or Blue 1-3.
 - **Nexus.** Upstream already pulls lineups from Nexus and pushes `match-start`, `break-start`, `break-end`
-  and `post-scores` to a Nexus "auto-queue" endpoint.
+    and `post-scores` to a Nexus "auto-queue" endpoint.
 
 ### 2.3 Test baseline and this laptop
 
@@ -109,24 +127,24 @@ On unmodified upstream, on this laptop:
 - `go build` succeeds and the binary runs.
 - `go test ./...`: `field`, `model`, `network`, `partner`, `plc`, `tournament`, `websocket` pass.
 - `web` fails two tests on every run: `TestAllianceStationDisplayWebsocket` and
-  `TestAnnouncerDisplayWebsocket`. Both count WebSocket messages after one arena tick and receive one extra.
-  Upstream's own CI (Ubuntu) is green, so this looks specific to Windows; my best guess is the coarser clock
-  making the 2026 hub-timing code emit an extra score update. I have not confirmed the cause. That code is
-  deleted in milestone 3.
+    `TestAnnouncerDisplayWebsocket`. Both count WebSocket messages after one arena tick and receive one extra.
+    Upstream's own CI (Ubuntu) is green, so this looks specific to Windows; my best guess is the coarser clock
+    making the 2026 hub-timing code emit an extra score update. I have not confirmed the cause. That code is
+    deleted in milestone 3.
 - `game`, `led` and `playoff` did not run in the full pass because **Smart App Control blocked their test
-  binaries** ("An Application Control policy has blocked this file"). It also blocks `gofmt.exe` every time
-  and blocked the Go linker once before allowing it. The Go binaries are not Authenticode-signed, and every
-  test binary is a brand-new unsigned executable, so the blocks are unpredictable.
+    binaries** ("An Application Control policy has blocked this file"). It also blocks `gofmt.exe` every time
+    and blocked the Go linker once before allowing it. The Go binaries are not Authenticode-signed, and every
+    test binary is a brand-new unsigned executable, so the blocks are unpredictable.
 
 What that means: on this laptop I cannot format code with `gofmt`, and any local test run can fail for
 reasons unrelated to the code. I have not changed any security setting. The options, all yours to choose:
 
 1. Turn Smart App Control off in Windows Security. Check first whether your Windows build lets you turn it
-   back on; on older builds it could not be re-enabled without reinstalling Windows.
+    back on; on older builds it could not be re-enabled without reinstalling Windows.
 2. Install WSL and do Go work inside Linux, where Smart App Control does not apply. That is a Windows feature
-   install that needs admin rights.
+    install that needs admin rights.
 3. Leave it on. I treat GitHub Actions as the source of truth for test results and formatting, and retry
-   local runs. This is slower and depends on D1, because CI needs the code on GitHub.
+    local runs. This is slower and depends on D1, because CI needs the code on GitHub.
 
 Also not installed, and needed in later milestones: `ffmpeg` (milestone 9), PlatformIO (milestone 6), OBS
 (milestone 9). I will ask before installing each.
@@ -147,10 +165,10 @@ Consequences for Galaxia:
 - Running a modified Cheesy Arena on your own practice field is clearly allowed.
 - Publishing the modified source is allowed only with Team 254's permission, or as a contribution back.
 - I will keep `LICENSE` and every Team 254 copyright header exactly as they are, and add a `NOTICE` file
-  describing what Galaxia changed.
+    describing what Galaxia changed.
 - Code that is wholly new and does not derive from Cheesy Arena (firmware SDKs, the Python client, example
-  sketches, game definition files) can carry its own permissive licence, for example MIT, in its own
-  directory. The FMS binary as a whole stays under Team 254's terms.
+    sketches, game definition files) can carry its own permissive licence, for example MIT, in its own
+    directory. The FMS binary as a whole stays under Team 254's terms.
 
 The match sounds that ship with Cheesy Arena (`start.wav`, `end.wav` and so on) stay as they are, under the
 same terms. All countdown audio will be new and original to this project.
@@ -161,22 +179,22 @@ Lite is current (it was resynchronised with the full version through September 2
 picture of how Team 254 themselves strip the game out. They did it by reduction, not abstraction:
 
 - A score becomes four integers per alliance (auto, teleop, post-match, foul points against). One scoring
-  panel types them in. Fouls lose their team and rule. Bonus ranking points and playoff tiebreakers are
-  gone.
+    panel types them in. Fouls lose their team and rule. Bonus ranking points and playoff tiebreakers are
+    gone.
 - Publishing to The Blue Alliance is switched off entirely rather than made generic.
 - Game data to driver stations, the endgame Companion event and the LED package are removed, because only
-  game code fed them.
+    game code fed them.
 - `PUT` and `PATCH /api/scores` let an external program set or add to those integers. The handler has no
-  authentication.
+    authentication.
 
 What I take from it:
 
 - The score summary's field names are the widest coupling in the codebase. They reach notifiers, team
-  signs, reports, the API, six templates, four scripts and the TBA breakdown. Galaxia needs one generic
-  shape (breakdown rows plus named values) that all of those read, or each will need touching per game.
+    signs, reports, the API, six templates, four scripts and the TBA breakdown. Galaxia needs one generic
+    shape (breakdown rows plus named values) that all of those read, or each will need touching per game.
 - Fouls are the deepest coupling. They need a proper generic model, not an integer.
 - Brackets, the field monitor, networking and the display registry needed no changes in Lite. They should
-  need little in Galaxia.
+    need little in Galaxia.
 - Upstream names game-only tests `*GameSpecific`, which makes them easy to find and replace.
 
 ---
@@ -253,10 +271,10 @@ flowchart LR
 Today the HTTP handlers reach into `Arena` directly. Galaxia puts a **command queue** in front of it:
 
 - Every mutation (start match, score change, foul, device input, settings change) is a command posted to a
-  channel and applied by the arena goroutine between ticks.
+    channel and applied by the arena goroutine between ticks.
 - Reads for displays and the API come from an immutable snapshot the core republishes after each change.
 - The loop stays at 10 ms but sleeps until the next scheduled deadline when one is closer, so phase
-  boundaries and the "GO!" instant are hit within about a millisecond rather than within a tick.
+    boundaries and the "GO!" instant are hit within about a millisecond rather than within a tick.
 - Database writes are handed to a writer goroutine so a slow disk never stalls the loop.
 
 This removes the existing data races and gives devices, panels and the API one ordered path into the match.
@@ -306,7 +324,7 @@ New packages are marked with a plus sign.
 - TBA publishing of teams, matches, rankings, alliances and awards. Nexus lineups and AutoQueue.
 - Blackmagic and Companion clients, re-pointed to listen on the event bus.
 - The display registry and the per-display WebSocket pattern. The `websocket.Notifier` stays as the
-  transport to browsers and is fed from the bus.
+    transport to browsers and is fed from the bus.
 - Per-team match logs (they become the input to connection reports).
 - Timeouts, test matches, field reset and volunteer signals, team signs.
 - PDF and CSV reports, apart from game-specific columns.
@@ -337,7 +355,7 @@ New packages are marked with a plus sign.
 
 - `game/` (all of it, once milestone 3 has moved every caller).
 - `led/` hub fixtures, zones and modes, and `field/arena_leds.go`. The sACN packet writer is kept and
-  re-exposed as an output transport so a DMX universe can be driven by output bindings.
+    re-exposed as an output transport so a DMX universe can be driven by output bindings.
 - 2026 PLC enums, `GetHubCounts`, `SetHubMotors`, `SetHubLights`.
 - 2026 blocks in templates, JavaScript and CSS, `shift_change.wav`, `game-logo.png`.
 - 2026 settings fields and the "Game-Specific" settings fieldset.
@@ -354,7 +372,7 @@ bbolt stays. It is pure Go, already proven here, and the data is small. Changes:
 
 - Open with syncing on (drop `NoSync`), now that writes happen off the arena loop.
 - The event journal and practice timelines are append-only JSON Lines files under `data/journal/`, one per
-  day. They are easy to tail, export and line up with robot logs.
+    day. They are easy to tail, export and line up with robot logs.
 - Existing Cheesy Arena databases are not migrated. Galaxia starts a fresh `data/event.db`.
 
 ### 5.2 Alliances and stations
@@ -363,12 +381,12 @@ A game declares 1 to 4 alliances and 1 to 4 robots per alliance.
 
 - A station id is the alliance short code plus position: `R1`, `B3`, `G2`.
 - The driver station protocol can only express Red 1-3 and Blue 1-3. Each alliance declares which driver
-  station colour it reports as; position 4 reports as position 3. Robot code that reads its alliance colour
-  gets red or blue regardless of the game's alliance names.
+    station colour it reports as; position 4 reports as position 3. Robot code that reads its alliance colour
+    gets red or blue regardless of the game's alliance names.
 - The isolated network mode supports six team networks (that is what the access point and switch
-  configuration provide), so it requires at most six robots per match. The flat mode has no such limit.
+    configuration provide), so it requires at most six robots per match. The flat mode has no such limit.
 - Schedules: 2x3 games keep Cheesy Arena's pre-generated schedules. Every other shape uses a new generator
-  that balances partners, opponents and station positions.
+    that balances partners, opponents and station positions.
 - Bracket playoffs and alliance selection are offered only when the game has exactly two alliances (D6).
 
 ### 5.3 Tables
@@ -421,7 +439,7 @@ ScoreChange {
 
 - The raw state is the fold of the change list. Undo appends a reverting change; nothing is ever erased.
 - Post-match edits are ordinary changes with `phase: post`. Saving one recomputes the result, the match
-  winner, the rankings and the playoff bracket, and re-queues the TBA publish.
+    winner, the rankings and the playoff bracket, and re-queues the TBA publish.
 - A crash journal mirrors the live match (phase, start time, changes) to disk as it happens.
 
 ---
@@ -598,11 +616,11 @@ live:                               # may read the clock; for displays and devic
 ```
 
 - **Derived** values are pure functions of raw state. They are what make bonuses, thresholds, multipliers and
-  cooperative conditions.
+    cooperative conditions.
 - **Triggers** exist because some facts cannot be recomputed later, such as a coin flip. The result is stored
-  as a raw change with source `rule`, so it is audited and a scorer can override it.
+    as a raw change with source `rule`, so it is audited and a scorer can override it.
 - **Live** values may use `phase`, `phase_remaining` and `match_time`. The validator rejects any scoring
-  expression that depends on them.
+    expression that depends on them.
 
 ### 6.6 Score breakdown, ranking, playoffs
 
@@ -789,23 +807,23 @@ hit the countdown beats together with the displays.
 - Each device has an id and a token. MQTT username is the id, password is the token. The FMS stores a hash.
 - "Add device" on the device page creates the pair and shows a ready-to-paste snippet for each SDK.
 - A device that connects with an unknown id is held as pending: it may publish its manifest and nothing else
-  until an admin approves it on the device page.
+    until an admin approves it on the device page.
 - Broker access rules: a device may publish and subscribe only under `dev/{its id}/` and subscribe to
-  `field/`.
+    `field/`.
 - Network isolation: in the isolated network mode the team VLANs cannot reach the broker port; devices live
-  on the field administration network or their own SSID. In the flat mode the token is the only protection,
-  and the settings page says so.
+    on the field administration network or their own SSID. In the flat mode the token is the only protection,
+    and the settings page says so.
 
 ### 7.5 Safety channels
 
 - A channel with `"safety": true` is wired normally-closed: the circuit is closed when things are safe.
 - The device sends `hb` every 200 ms with the state of each safety channel.
 - If a bound safety device is silent for one second, or reports open, the FMS acts as if the stop was
-  pressed (station E-stop, A-stop, or field stop, according to the binding) and raises a fault that an
-  operator must clear.
+    pressed (station E-stop, A-stop, or field stop, according to the binding) and raises a fault that an
+    operator must clear.
 - A match cannot start while any bound safety device is offline.
 - The documentation will state plainly: a wireless device must never be the only E-stop path. The driver
-  station's own E-stop and the wired PLC path remain the primary stops.
+    station's own E-stop and the wired PLC path remain the primary stops.
 
 ### 7.6 Bindings
 
@@ -882,26 +900,26 @@ scheduled outputs are handled inside the SDK.
 LEDs get their own page under Setup, so nobody has to think in terms of bindings to light the field.
 
 - **Fixtures.** Every LED output is listed in one place, whatever it hangs off: an addressable strip on an
-  ESP32 or Pico, a relay-driven stack light, a PLC coil, or a DMX universe sent over sACN. Each has a name,
-  pixel count, colour order, brightness limit, an optional reversed direction, and named **segments** (for
-  example pixels 0-29 "red goal", 30-59 "blue goal").
+    ESP32 or Pico, a relay-driven stack light, a PLC coil, or a DMX universe sent over sACN. Each has a name,
+    pixel count, colour order, brightness limit, an optional reversed direction, and named **segments** (for
+    example pixels 0-29 "red goal", 30-59 "blue goal").
 - **Scenes.** A grid with field moments down the side and fixtures or segments across the top. Each cell
-  picks a pattern (off, solid, blink, pulse, chase, rainbow, progress bar, countdown) and its colours.
-  "Alliance colour" and "theme colour" are offered as colours, so a scene survives a change of game or
-  branding. The moments are: idle, field safe, field reset, teams ready, each countdown beat, GO, each phase
-  of the selected game, each cue (such as the endgame warning), match end, score posted (winner's colour),
-  E-stop, device fault, and awards mode.
+    picks a pattern (off, solid, blink, pulse, chase, rainbow, progress bar, countdown) and its colours.
+    "Alliance colour" and "theme colour" are offered as colours, so a scene survives a change of game or
+    branding. The moments are: idle, field safe, field reset, teams ready, each countdown beat, GO, each phase
+    of the selected game, each cue (such as the endgame warning), match end, score posted (winner's colour),
+    E-stop, device fault, and awards mode.
 - **Score-driven lighting.** Any cell can instead take an expression or one of the game's live values. For
-  example: a goal strip lit while that alliance's goal is open, or a progress bar of balls scored against a
-  bonus threshold.
+    example: a goal strip lit while that alliance's goal is open, or a progress bar of balls scored against a
+    bonus threshold.
 - **Preview and test.** A simulated strip per fixture on the page shows each scene before it reaches
-  hardware. "Test" pushes a scene to the real fixture. "Identify" flashes one fixture so you can find it.
+    hardware. "Test" pushes a scene to the real fixture. "Identify" flashes one fixture so you can find it.
 - **Storage.** Scenes are saved per game and field profile, like bindings, and can be exported and
-  imported. Underneath, each cell is an output binding, so anything the page cannot express can still be
-  done on the bindings page.
+    imported. Underneath, each cell is an output binding, so anything the page cannot express can still be
+    done on the bindings page.
 - **Defaults.** A new fixture gets a sensible scene set immediately (alliance colours during a match, green
-  when the field is safe, countdown beats, red on E-stop), so it does something useful before anyone
-  configures it.
+    when the field is safe, countdown beats, red on E-stop), so it does something useful before anyone
+    configures it.
 
 ---
 
@@ -921,21 +939,22 @@ publishes `match.countdown_cancelled` and returns to `Idle`.
 **Sync.**
 
 - Each display measures its offset from the server clock over its WebSocket (several round trips, keep the
-  one with the lowest latency) and repeats this every few seconds.
+    one with the lowest latency) and repeats this every few seconds.
 - Animation is driven from `t0` and the synced clock on every frame, so a display that stutters catches up
-  rather than drifting.
+    rather than drifting.
 - Audio is decoded up front into buffers and scheduled on the Web Audio clock at exact times. Each display
-  has an audio latency offset in its settings. Exactly one display is designated to play audio.
+    has an audio latency offset in its settings. Exactly one display is designated to play audio.
 - Devices get the same `t0` on `field/countdown` and the clock on `field/clock`.
 
 **As built (2026-11-22).** The countdown on the field is in; how it works is in
 [architecture.md](architecture.md#the-countdown-m9) and what was measured in
 [milestones/09-countdown.md](milestones/09-countdown.md). Differences from the text of this section:
+
 - The state is called `Countdown` in the code and `countdown` in the API, replacing the transitional `StartMatch`.
 - Displays measure their clock offset with `GET /api/v1/time`, not over their WebSocket: display sockets only
-  send, and a plain request is simpler to time. Six samples at once, then one every 5 s, keeping the fastest.
+    send, and a plain request is simpler to time. Six samples at once, then one every 5 s, keeping the fastest.
 - Devices are told the moment in `field/state` (`t0` and `beats` while the state is `countdown`), not on a topic
-  of its own, so there is nothing new to subscribe to.
+    of its own, so there is nothing new to subscribe to.
 - A team's E-stop during the countdown calls the start off, as a field stop does.
 - Sound plays on every audience display unless that display is told `sound=false`; nothing enforces "exactly one".
 - The countdown is drawn with a 2D canvas and prepared bitmaps, not WebGL.
@@ -1026,85 +1045,87 @@ practice statistics, from the UI and from `/api/v1/exports/`.
 ## 11. Displays and media
 
 - **Displays.** Audience overlay, match timer, field monitor, queueing, rankings, announcer, pit, practice
-  statistics, wall, alliance station, bracket, logo. Score areas, breakdown rows, indicators and ranking
-  columns are rendered from the definition. A game's own templates and CSS take over when present.
+    statistics, wall, alliance station, bracket, logo. Score areas, breakdown rows, indicators and ranking
+    columns are rendered from the definition. A game's own templates and CSS take over when present.
 - **Theme.** `data/theme/theme.yaml`: logo, colours, fonts, sound replacements. Applied as CSS variables.
-  Every audio file is replaceable from the settings page.
+    Every audio file is replaceable from the settings page.
 - **Countdown.** A dedicated module shared by the audience display, field timer and OBS overlay.
-  - Rendering: one WebGL canvas for the ring, glow, shockwave and particles, with DOM numerals animated only
-    through `transform` and `opacity`. Motion blur on the numeral slam is done with layered trailing copies.
-    Custom cubic-bezier and spring curves per element, three depth layers with slight parallax, and a
-    camera pulse on each beat.
-  - "GO!" releases a shockwave and a particle burst coloured from both alliances, and the numerals resolve
-    into the running match timer without a cut.
-  - A transparent-background variant for OBS, a "preview countdown" button in settings, and a fallback
-    renderer (CSS only, no particles) that is selected automatically when frame time is too high or by a
-    display setting.
-  - Measured, not assumed: a test page records frame times during the countdown and reports the worst
-    frame. The milestone report will state the numbers and the hardware they were measured on.
+
+    - Rendering: one WebGL canvas for the ring, glow, shockwave and particles, with DOM numerals animated only
+        through `transform` and `opacity`. Motion blur on the numeral slam is done with layered trailing copies.
+        Custom cubic-bezier and spring curves per element, three depth layers with slight parallax, and a
+        camera pulse on each beat.
+    - "GO!" releases a shockwave and a particle burst coloured from both alliances, and the numerals resolve
+        into the running match timer without a cut.
+    - A transparent-background variant for OBS, a "preview countdown" button in settings, and a fallback
+        renderer (CSS only, no particles) that is selected automatically when frame time is too high or by a
+        display setting.
+    - Measured, not assumed: a test page records frame times during the countdown and reports the worst
+        frame. The milestone report will state the numbers and the hardware they were measured on.
+
 - **Audio.** Voice lines generated offline with a text-to-speech voice whose licence allows redistribution
-  (see [14.2](#142-external-services)). Whooshes, impacts and the "GO!" hit are synthesised by a script in
-  `tools/audio/` so they are original and reproducible. Sources and the script are committed.
+    (see [14.2](#142-external-services)). Whooshes, impacts and the "GO!" hit are synthesised by a script in
+    `tools/audio/` so they are original and reproducible. Sources and the script are committed.
 - **OBS.** Through obs-websocket: scene per match state, start and stop recording per match or run, file
-  names containing the match or run id and driver.
+    names containing the match or run id and driver.
 - **Camera recording.** When OBS is not in use, `ffmpeg` records a USB or RTSP camera per run. Clips are
-  linked to their run in the UI. `ffmpeg` is an external program; the FMS detects it and says so clearly if
-  it is missing.
+    linked to their run in the UI. `ffmpeg` is an external program; the FMS detects it and says so clearly if
+    it is missing.
 - **Vision scoring.** A vision program is a device that sends counts with `conf`. Below a threshold set on
-  the binding, the scoring panel highlights the value until a human confirms or corrects it.
+    the binding, the scoring panel highlights the value until a human confirms or corrects it.
 
 ---
 
 ## 12. Diagnostics and networking modes
 
 - **Connection report**, per team per match: packet loss, trip time, battery voltage over time, lowest
-  voltage and suspected brownouts, bandwidth, signal-to-noise, and a disconnect timeline. Built from the
-  per-team match log. Reachable from a QR code on the field monitor.
+    voltage and suspected brownouts, bandwidth, signal-to-noise, and a disconnect timeline. Built from the
+    per-team match log. Reachable from a QR code on the field monitor.
 - **Field health dashboard**: access point, switch, PLC, every device, disk space, clock sync, database
-  backup age, outbox depth.
+    backup age, outbox depth.
 - **Networking modes**, chosen in settings:
-  - **Flat**: one ordinary network. No access point or switch configuration, driver stations accepted from
-    any address, station mismatch check off. For everyday practice. Upstream has the pieces (the `-dev`
-    flag plus "network security" off); this makes them one setting with no command-line flag.
-  - **Radio only**: the field radio is configured for each match's teams, but no managed switch is touched
-    and the station mismatch check (which depends on the switch's per-team addressing) is off. This is the
-    behaviour carried over from David's old `main`. It is available from milestone 1 as a "Configure the
-    managed switch" checkbox beside the existing network security setting.
-  - **Isolated**: Cheesy Arena's full setup with a managed switch, per-team VLANs and the field access
-    point.
 
-  > **As built (2026-11-30).** David's field has a Layer 2 switch, a VH-109 running Vivid-Hosting's field
-  > firmware, and a Windows field computer. With the practice-field variant of that firmware the access point
-  > routes and gives out the teams' addresses, so a Layer 2 switch only carries fixed VLANs. "Radio only" became
-  > two independent settings, as upstream made them on 2026-11-17: configure the access point, and configure the
-  > Layer 3 switch. The wrong-station check stays with the Layer 3 switch, as it was; upstream also makes it when
-  > only the access point is configured. The setups are in [field-network.md](field-network.md).
+    - **Flat**: one ordinary network. No access point or switch configuration, driver stations accepted from
+        any address, station mismatch check off. For everyday practice. Upstream has the pieces (the `-dev`
+        flag plus "network security" off); this makes them one setting with no command-line flag.
+    - **Radio only**: the field radio is configured for each match's teams, but no managed switch is touched
+        and the station mismatch check (which depends on the switch's per-team addressing) is off. This is the
+        behaviour carried over from the owner's old `main`. It is available from milestone 1 as a "Configure the
+        managed switch" checkbox beside the existing network security setting.
+    - **Isolated**: Cheesy Arena's full setup with a managed switch, per-team VLANs and the field access
+        point.
+
+    > **As built (2026-11-30).** With the practice-field variant of Vivid-Hosting's firmware, a VH-109 access
+    > point routes and gives out the teams' addresses, so a Layer 2 switch only carries fixed VLANs. "Radio only" became
+    > two independent settings, as upstream made them on 2026-11-17: configure the access point, and configure the
+    > Layer 3 switch. The wrong-station check stays with the Layer 3 switch, as it was; upstream also makes it when
+    > only the access point is configured. The setups are in [field-network.md](field-network.md).
 
 ---
 
 ## 13. Operations and security
 
 - **Single binary.** Templates, static files, the JSON Schema, example games and default audio are embedded.
-  On first run the binary creates `data/` beside itself. Files placed in `data/override/` replace embedded
-  ones.
+    On first run the binary creates `data/` beside itself. Files placed in `data/override/` replace embedded
+    ones.
 - **Targets.** `linux/amd64`, `linux/arm64` (Raspberry Pi 5), `windows/amd64`, `darwin/arm64`. No CGO.
 - **Service.** `galaxia-fms service install|uninstall|start|stop` registers a systemd unit or a Windows
-  service.
+    service.
 - **Recovery.** Crash journal as in [section 8](#8-match-flow-and-the-countdown).
 - **Backups.** A copy of the database on every score commit (as today), on a timer, and on clean shutdown,
-  with rotation.
+    with rotation.
 - **UPS.** Optional monitor. On battery below a threshold: stop accepting match starts, finish or abort the
-  current match by policy, back up, shut down.
+    current match by policy, back up, shut down.
 - **Roles.**
 
-  | Role | Can |
-  |------|-----|
-  | admin | Everything, including settings, users, devices, games |
-  | scorer | Scoring panels, match review edits, commit |
-  | referee | Referee panel, fouls, cards, post results |
-  | read-only | Every page and API read; no changes |
+    | Role | Can |
+    |------|-----|
+    | admin | Everything, including settings, users, devices, games |
+    | scorer | Scoring panels, match review edits, commit |
+    | referee | Referee panel, fouls, cards, post results |
+    | read-only | Every page and API read; no changes |
 
-  Displays stay open by default so a TV needs no login; a setting requires a display token instead.
+    Displays stay open by default so a TV needs no login; a setting requires a display token instead.
 
 ---
 
@@ -1159,8 +1180,8 @@ events:
 
 - Lineups, pulled from Nexus: `GET /api/v1/event/{event}/match/{match}/lineups`.
 - AutoQueue, pushed to Nexus: `POST /api/v1/event/{event}/auto-queue?key=...` with one of four events:
-  `match-start`, `post-scores` (with the winner), `break-start` (with a duration) and `break-end`. The key is
-  generated per event by someone with the Lead queuer role.
+    `match-start`, `post-scores` (with the winner), `break-start` (with a duration) and `break-end`. The key is
+    generated per event by someone with the Lead queuer role.
 
 So an unofficial FMS can drive Nexus's queue timing through AutoQueue, and that is all it can push.
 Plan: keep upstream's integration, move it onto the event bus and the offline outbox, and label it in the UI
@@ -1174,10 +1195,10 @@ exemption. Consequences:
 
 - A game's `tba.breakdown` section maps its values onto official keys for a stated year.
 - The validator runs before every publish. It blocks when a mapped key fails to evaluate or is not in the
-  known key list for that year, and warns when official keys are left unmapped. Key lists for known years
-  ship with the FMS (2026 comes from upstream's own breakdown struct).
+    known key list for that year, and warns when official keys are left unmapped. Key lists for known years
+    ship with the FMS (2026 comes from upstream's own breakdown struct).
 - An invented game with no `tba` section publishes teams, schedule, alliance scores, winners and rankings,
-  with no breakdown. The settings page says so.
+    with no breakdown. The settings page says so.
 - Match videos use `match_videos/add` (milestone 12).
 
 **Statbotics.** `https://api.statbotics.io/v3`, no key. The response shape changed in June 2026
@@ -1190,12 +1211,12 @@ deviation. The base URL is a setting.
 Win probability sits behind a `Predictor` interface with two defaults:
 
 - Pre-match: Statbotics' own formula. `p(red) = 1 / (1 + 10^(-5/8 x d))`, where `d` is the difference of the
-  alliances' summed ratings divided by the year's score standard deviation.
+    alliances' summed ratings divided by the year's score standard deviation.
 - Live: a normal model on the current margin. With `f` the fraction of the match remaining, `m` the current
-  score margin, `e` the pre-match expected margin and `s` the score standard deviation:
-  `p(red) = Phi((m + e x f) / (s x sqrt(f)))`. It starts at the pre-match prediction and converges on the
-  actual result as time runs out. `s` falls back to the spread of this event's own results when no rating
-  source is configured.
+    score margin, `e` the pre-match expected margin and `s` the score standard deviation:
+    `p(red) = Phi((m + e x f) / (s x sqrt(f)))`. It starts at the pre-match prediction and converges on the
+    actual result as time runs out. `s` falls back to the spread of this event's own results when no rating
+    source is configured.
 
 Games with more than two alliances get a pairwise generalisation; I will describe it in the milestone 10
 report rather than guess at it here.
@@ -1224,21 +1245,21 @@ replace every file with your own recordings from the settings page.
 ## 15. Testing and CI
 
 - **Unit tests** for the schema validator, expression checks, every element type, score computation,
-  rankings and tiebreakers, undo, bindings (debounce, minimum interval, phase gating, invert), the safety
-  watchdog, webhook signing and retry.
+    rankings and tiebreakers, undo, bindings (debounce, minimum interval, phase gating, invert), the safety
+    watchdog, webhook signing and retry.
 - **Golden tests**: each example game has a set of raw states with expected scores and ranking points. The
-  `rebuilt-style` set is ported from upstream's own score tests.
+    `rebuilt-style` set is ported from upstream's own score tests.
 - **Integration tests** run complete matches with simulated driver stations over the real TCP and UDP
-  protocol and virtual devices over the real MQTT broker, then assert on the event stream, the stored
-  result and the rankings. A full simulated event runs in accelerated time.
+    protocol and virtual devices over the real MQTT broker, then assert on the event stream, the stored
+    result and the rankings. A full simulated event runs in accelerated time.
 - **Front end**: a headless-browser smoke test loads each generated panel and display for each example game
-  and checks for console errors.
+    and checks for console errors.
 - **Firmware**: PlatformIO builds every example sketch in CI. The MicroPython library runs its tests on the
-  Unix port. I cannot flash real boards from here; the milestone 6 report will say what was and was not
-  tried on hardware.
+    Unix port. I cannot flash real boards from here; the milestone 6 report will say what was and was not
+    tried on hardware.
 - **CI** on GitHub Actions: build, `go vet`, `gofmt` check, tests with the race detector on Ubuntu;
-  cross-compile for all four targets; a Windows test job once the Windows-specific failures in
-  [2.3](#23-test-baseline-and-this-laptop) are gone.
+    cross-compile for all four targets; a Windows test job once the Windows-specific failures in
+    [2.3](#23-test-baseline-and-this-laptop) are gone.
 
 ---
 
@@ -1268,34 +1289,34 @@ facing. Likewise the game editor's first working version (raw YAML with live val
 lands with milestone 3, because it is the fastest way to test generated panels; milestone 11 adds the
 form-based editor and polish.
 
-**Order change, 2026-11-13.** At David's request the device framework (milestone 5) and firmware (milestone 6)
+**Order change, 2026-11-13.** At the owner's request the device framework (milestone 5) and firmware (milestone 6)
 come straight after milestone 3, before the API (milestone 4). Running three- and four-alliance games on the field
 (generic alliances and stations, first planned as the end of milestone 3) moves to after milestone 6. The
-reasoning is in [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md).
+field's electronics were wanted first.
 
 ---
 
 ## 17. Risks and limits
 
 - **Size.** This is a large rewrite of a working system. Milestone 3 is the riskiest: it changes the match
-  model, the arena loop and most templates at once. I will keep the upstream tests that still apply passing
-  throughout, and port rather than discard them.
+    model, the arena loop and most templates at once. I will keep the upstream tests that still apply passing
+    throughout, and port rather than discard them.
 - **Hardware I cannot touch.** Firmware is compiled and unit-tested, not flashed, unless you run it. The
-  access point and switch code is kept as upstream wrote it and cannot be exercised here. OBS, ffmpeg and
-  camera work depends on what is installed on the field PC.
+    access point and switch code is kept as upstream wrote it and cannot be exercised here. OBS, ffmpeg and
+    camera work depends on what is installed on the field PC.
 - **External accounts.** TBA publishing, Nexus and YouTube upload need your keys. I will build and test
-  against recorded responses and say which paths were never run against the live service.
+    against recorded responses and say which paths were never run against the live service.
 - **"60 fps".** I can measure on this laptop's browser. A Raspberry Pi driving a 4K TV may need the fallback
-  renderer. The display setting and the automatic downgrade exist for that reason.
+    renderer. The display setting and the automatic downgrade exist for that reason.
 - **Three or four alliances.** Supported for matches, scoring and rankings. Driver stations will still show
-  red or blue. No brackets.
+    red or blue. No brackets.
 - **The MQTT broker library is not actively maintained.** See [14.1](#141-go-modules). It is isolated
-  behind an interface so it can be replaced.
+    behind an interface so it can be replaced.
 - **The Blue Alliance only accepts official breakdown keys.** Invented games publish scores and rankings
-  without a breakdown.
+    without a breakdown.
 - **Nexus AutoQueue uses undocumented endpoints.** They work today for Cheesy Arena; Nexus could change
-  them.
+    them.
 - **Smart App Control** on this laptop makes local verification unreliable until D9 is settled.
 - **Upstream drift.** After milestone 3, merging future Cheesy Arena changes becomes manual. Fixes to the
-  driver station protocol and network code will still apply cleanly for the most part; anything touching
-  scoring will not.
+    driver station protocol and network code will still apply cleanly for the most part; anything touching
+    scoring will not.

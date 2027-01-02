@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import pathspec
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -25,7 +26,15 @@ MAX_PICTURE = 400 * 1024
 MAX_DESCRIPTION = 160
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 TEXTS = {".md", ".yaml", ".yml", ".html", ".css", ".js", ".svg", ".json", ".txt"}
+SITE = "https://galaxia5987.github.io/galaxia-fms/"
 REPOSITORY = "https://github.com/Galaxia5987/galaxia-fms/"
+
+# Drawings that the site has as copies of the repository's own, and where the original is.
+COPIES = {
+    "docs/images/build-electronics/first-try-wiring.svg": "field-devices/kits/devices/all-rounder-devkit.svg",
+    "docs/images/build-electronics/team-stop-wiring.svg": "field-devices/kits/devices/team-stop-eth.svg",
+    "docs/images/build-electronics/goal-lights-wiring.svg": "field-devices/kits/devices/goal-lights-devkit.svg",
+}
 
 # These pages carry no front matter: the FMS shows the handbook itself, and a release's notes are also the text of the
 # release on GitHub. hooks.py gives them their title and description.
@@ -110,8 +119,38 @@ def check_front_matter(name, text):
         yield 1, f"the description has {length} characters, more than {MAX_DESCRIPTION}"
 
 
+def check_lists(text):
+    """What belongs to a point of a list needs four spaces a level on the site; with two or three, which is enough on
+    GitHub, the site shows it flat, outside its point."""
+    fence, in_list, after_blank, block = None, False, False, 0  # block: how far the text since the last empty line is indented
+    for number, line in enumerate(text.split("\n"), 1):
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not line.strip(" \t`~"):
+                fence = None
+            continue
+        if not line.strip():
+            after_blank, block = True, 0
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        point = re.match(r" *(?:[-*+]|\d+[.)]) ", line)
+        if after_blank and in_list:
+            block = indent
+        if point and indent < block and block >= 4:
+            yield number, "put an empty line before this point of the list, or the site joins it to the text above"
+        if not indent:
+            block = 0
+            in_list = bool(point) or in_list and not after_blank and not line.startswith(("#", "|", "```", "<"))
+        elif in_list and indent % 4 > 1 and (point or after_blank or mark):
+            yield number, "indent what belongs to a point of a list by four spaces a level, or the site shows it outside"
+        if mark:
+            fence = mark[1]
+        after_blank = False
+
+
 def check_page(name, text):
     yield from check_front_matter(name, text)
+    yield from check_lists(text)
     prose = without_code(text)
     for found in MARKDOWN_PICTURE.finditer(prose):
         if not found[1].strip():
@@ -151,13 +190,53 @@ def files_to_check(only):
             if not path.exists():
                 sys.exit(f"{path}: no such file or folder")
         files = [f for f in files if any(f == w or w in f.parents for w in wanted)]
+        if not files:
+            sys.exit("Nothing was checked: give files or folders of docs/.")
     return sorted(files)
+
+
+def address_on_site(page):
+    """The address of a page in docs/: app.md and app/index.md both are app/."""
+    path = page.relative_to(DOCS).with_suffix("")
+    return (path.parent if path.name.lower() in ("index", "readme") else path).as_posix()
+
+
+def check_whole(files):
+    """What shows only when files are looked at together."""
+    places = {}
+    for page in files_to_check([DOCS]):
+        if page.suffix == ".md" and page.parent != DOCS / "assets/site":
+            places.setdefault(address_on_site(page), []).append(page)
+    for address, pages in places.items():
+        if len(pages) > 1 and any(page in files for page in pages):
+            names = " and ".join(page.relative_to(ROOT).as_posix() for page in pages)
+            yield f"{names}: both become /{address}/ on the site, and only one of them is shown"
+    for copy, original in COPIES.items():
+        if ROOT / copy in files and (ROOT / copy).read_bytes() != (ROOT / original).read_bytes():
+            yield f"{copy}: is no longer the same as {original}: copy it again"
 
 
 def unused_pictures():
     """Pictures in docs/ that no page names. MkDocs puts them on the site all the same."""
     texts = "\n".join(read(f) for f in files_to_check([]) if f.suffix in (".md", ".html", ".css", ".js", ".yml"))
-    return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts]
+    settings = re.search(r"^exclude_docs: \|\n((?:  .*\n)+)", read(ROOT / "mkdocs.yml"), re.M)
+    left_out = pathspec.GitIgnoreSpec.from_lines(line.strip() for line in settings[1].splitlines())
+    return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts
+            and not left_out.match_file(f.relative_to(DOCS).as_posix())]
+
+
+def check_own_links(folder):
+    """Links that carry the site's whole address, which MkDocs takes for a link to somebody else."""
+    found = {}
+    for file in sorted(folder.rglob("*.html")):
+        for link in re.finditer(r"""<a\b[^>]*\bhref=["']?""" + re.escape(SITE) + r"""([^\s"'>#?]*)#?([^\s"'>]*)""", read(file)):
+            page = folder / link[1]
+            page = page / "index.html" if page.is_dir() else page
+            if not page.is_file() or link[2] and not re.search(rf"""\bid=["']?{re.escape(link[2])}[\s"'>]""", read(page)):
+                found.setdefault(link[0].split(SITE)[1], file.relative_to(folder).as_posix())
+    for address, place in found.items():
+        print(f"{place} on the site: links to {SITE}{address}, which is not there")
+    return len(found)
 
 
 def check_built(folder):
@@ -172,7 +251,7 @@ def check_built(folder):
                 found.setdefault(outside[1], file.relative_to(folder).as_posix())
     for address, place in found.items():
         print(f"{place} on the site: fetches {address}, but nothing may come from another server")
-    return len(found)
+    return len(found) + check_own_links(folder)
 
 
 def check(files):
@@ -191,6 +270,9 @@ def check(files):
         for line, problem in sorted(problems):
             print(f"{name}:{line}: {problem}")
         count += len(problems)
+    for problem in check_whole(files):
+        print(problem)
+        count += 1
     for file in unused_pictures():
         if file in files:
             print(f"Warning: {file.relative_to(ROOT).as_posix()}: no page uses this picture, but it is on the site")

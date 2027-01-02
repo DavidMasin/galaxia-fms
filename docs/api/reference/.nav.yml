@@ -1,0 +1,8 @@
+# The order of the API reference. The pages are written by tools/docs-gen/api.py.
+nav:
+  - index.md
+  - server.md
+  - matches.md
+  - events.md
+  - "*"
+  - shapes.md

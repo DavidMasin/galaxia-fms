@@ -1,9 +1,18 @@
+---
+title: Blur in the recordings
+description: Blur areas of a camera's picture and people's faces in the recordings, and what the blur does not do.
+---
+
 # Blur in the recordings
 
-For each camera you can blur areas of its picture, and people's faces, in what it records. Open the cameras page on the driver
-station PC ([localhost:8791](http://localhost:8791)) and press **Blur**.
+For each camera you can blur areas of its picture, and people's faces, in what it records. This is for whoever answers for the films, before one of them is shown or sent to somebody. Open the cameras page on the driver
+station computer ([localhost:8791](http://localhost:8791)) and press **Blur**.
 
 ![The Blur page: a camera's picture with one blurred area, and the switch for faces](images/blur-page.jpg)
+
+> [!NOTE]
+> **Tried in simulation only.** It has run with simulated cameras and public photos. Look at a film of your own before you rely on it. Tell us how it went:
+> [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 - **An area:** choose the camera and drag over its picture. Drag the area to move it, and its white corner to change its size.
   An area belongs to the picture, not to the thing in it: when the camera is moved, draw it again.
@@ -33,13 +42,18 @@ the newest recording first.
   covers the areas, never the faces, and shows no picture of such a camera when it cannot. Somebody who knows how can get at the video
   without the cover, so let only people look who may see everything.
 - **Blur belongs to a camera's name.** A camera that comes back under another name has none until you choose it again.
-- Live pictures on the driver station PC, the pictures of the last two minutes and what the follow program sees stay as they are.
+- Live pictures on the driver station computer, the pictures of the last two minutes and what the follow program sees stay as they are.
 - What was sent somewhere before stays there as it was.
+
+## If it does not work
+
+- **It stays at "Not blurred yet":** it waits while something is recorded or a stream is live. Leave the computer on for a while afterwards.
+- **"Could not be blurred":** point at it to see why. Until it is solved the film does not leave the computer.
+- **Somebody can still be recognised:** draw an area there, open the recording, and press **Blur as chosen now**.
 
 ## In numbers
 
-Measured on 29 December 2026 with simulated cameras and public photos, on a computer with four slow processor cores; nothing with the
-real cameras yet.
+Measured on 29 December 2026 with simulated cameras and public photos, on a computer with four slow processor cores.
 
 | | |
 |---|---|
@@ -51,7 +65,7 @@ real cameras yet.
 | The same with areas only | 3 seconds |
 
 A film is searched about eight times a second, so a face that is missed once is mostly found in the next picture, and the time between is
-blurred too. By the measured cameras of the field, a face 8 metres away is about 28 pixels wide, and one 15 metres away about 15.
+blurred too. With cameras such as those we measured, a face 8 metres away is about 28 pixels wide, and one 15 metres away about 15.
 
 ## For programmers
 

@@ -5,36 +5,77 @@
 nav:
   - Home: index.md
   - Start here:
-    - start/*
+    - start/index.md
+    - start/what-you-need.md
+    - start/try-it.md
+    - start/field-evening.md
+    - start/site-map.md
   - Set up:
     - Install:
+      - setup/index.md
       - installing.md
+      - setup/updating.md
       - new-field.md
       - first-try.md
       - backup.md
-      - setup/*
+      - setup/linux-and-mac.md
     - Network and computers:
+      - network/index.md
       - field-network.md
+      - network/one-network.md
+      - network/layer-2-switch.md
+      - network/layer-3-cisco.md
       - field-modes.md
-      - computers.md
-      - joining.md
-      - network/*
+      - network/modes.md
+      - Equipment:
+        - network/switches.md
+        - network/procurve-1700.md
+        - network/procurve-command-line.md
+        - network/switch-by-hand.md
+        - network/radios.md
+        - network/wifi.md
+        - network/internet.md
+      - Computers and the robot:
+        - computers.md
+        - joining.md
+        - network/reach-the-robot.md
+        - network/driver-station-app.md
+      - Look after it:
+        - network/network-map.md
+        - network/connections-and-health.md
+        - network/field-app-recipes.md
+        - network/try-without-a-field.md
+        - network/ports.md
     - People and access:
+      - people/index.md
       - accounts.md
       - access.md
-      - people/*
+      - people/security.md
+      - people/privacy.md
   - Use the field:
     - Run the field:
+      - run/index.md
       - handbook.md
-      - running-matches.md
+      - run/cheat-sheet.md
+      - run/stops.md
       - practice.md
+      - run/drills.md
+      - run/before-the-start.md
+      - running-matches.md
       - practice-queue.md
-      - notices.md
+      - run/displays.md
       - workshop-screen.md
-      - run/*
+      - run/match-logs.md
+      - notices.md
     - Robot and programming:
-      - programming.md
+      - robot/index.md
+      - robot/check-the-robot.md
+      - robot/why-it-lags.md
+      - robot/replay.md
       - robot-data.md
+      - robot/doglog.md
+      - programming.md
+      - robot/field-in-code.md
       - code-journal.md
       - batteries.md
       - compare-autonomous.md
@@ -42,51 +83,112 @@ nav:
       - robot/*
     - Phone app:
       - app.md
+      - app/get.md
+      - app/connect.md
       - app-practice.md
       - robot-on-the-phone.md
+      - app/notices.md
+      - app/everything.md
       - app-android.md
-      - app/*
+      - app/build.md
   - Field electronics:
     - Build your field's electronics:
-      - electronics/*
+      - electronics/index.md
+      - electronics/first-try.md
+      - electronics/boards.md
+      - electronics/power.md
+      - electronics/counting.md
+      - electronics/lights.md
+      - electronics/stop-buttons.md
+      - electronics/parts.md
+      - electronics/cases.md
     - Devices:
+      - devices/overview.md
       - tutorial-first-sensor.md
-      - devices.md
+      - devices/add-a-device.md
+      - devices/score-from-a-sensor.md
+      - devices/lights.md
+      - devices/stop-buttons.md
       - automation.md
-      - devices/*
+      - devices/look-after.md
+      - devices/ready-made.md
+      - devices/ready-made-list.md
+      - devices/without-hardware.md
+      - devices/raspberry-pi.md
+      - devices.md
     - Libraries:
+      - sdk/index.md
+      - sdk/arduino.md
+      - sdk/micropython.md
+      - sdk/python.md
+      - sdk/robot-code.md
+      - sdk/examples.md
+      - sdk/own-client.md
       - sdk/*
   - Cameras:
     - Cameras and recordings:
+      - cameras/overview.md
+      - cameras/choosing-and-placing.md
       - cameras.md
+      - cameras/no-picture.md
+      - cameras/recordings-window.md
       - all-cameras.md
-      - recording-light.md
       - evening-strip.md
+      - recording-light.md
+      - cameras/missing-films.md
       - log-marks.md
       - clips.md
       - blur.md
-      - cameras/*
+      - cameras/field-3d.md
+      - cameras/robot-follow.md
     - Streaming:
+      - streaming/index.md
       - live-stream.md
       - obs-and-streaming.md
-      - streaming/*
     - DogLog:
+      - doglog/overview.md
       - doglog.md
       - doglog-room.md
+      - doglog/sending.md
+      - doglog/studio.md
       - try-for-real.md
-      - doglog/*
   - Games:
+    - games/index.md
+    - games/first-game.md
+    - games/kickoff-day.md
+    - games/examples.md
+    - games/testing-rules.md
+    - games/editor.md
     - game-definition.md
-    - games/*
+    - games/keys.md
   - Reference:
     - API:
+      - api/index.md
+      - api/events.md
       - webhooks.md
-      - api/*
+      - api/sign-in.md
+      - api/command-line.md
+      - API reference: api/reference
     - For developers:
+      - develop/index.md
+      - develop/code-map.md
+      - develop/one-rule.md
       - architecture.md
+      - develop/releasing.md
+      - develop/credits.md
       - PLAN.md
-      - develop/*
       - Milestones: milestones
     - What is new: releases
   - Help:
-    - help/*
+    - help/index.md
+    - help/robot.md
+    - help/driver-station.md
+    - help/match.md
+    - help/network.md
+    - help/devices.md
+    - help/cameras.md
+    - help/phone.md
+    - help/updates.md
+    - help/glossary.md
+    - help/faq.md
+    - help/report-a-fault.md

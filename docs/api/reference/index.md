@@ -1,5 +1,5 @@
 ---
-title: API reference
+title: "API reference"
 description: "Every route of the Galaxia FMS API, with what to send and what comes back."
 ---
 

@@ -1,11 +1,11 @@
 ---
-title: Sign-in, accounts and invites
+title: "API: sign-in, accounts and invites"
 description: "Galaxia FMS API: signing an app in, accounts, invites and the record of who did what."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Sign-in, accounts and invites
+# API: sign-in, accounts and invites
 
 Signing an app in, accounts, invites and the record of who did what. The address, signing in and errors are on [The API](../index.md).
 

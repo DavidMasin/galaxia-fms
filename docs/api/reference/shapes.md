@@ -1,11 +1,11 @@
 ---
-title: Shapes
+title: "API: shapes"
 description: "The objects that the routes of the Galaxia FMS API send and take, field by field."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Shapes
+# API: shapes
 
 Objects that several routes send or take. `[]` in a field's name stands for each item of a list, and `*` for
 each name of an object.

@@ -1,11 +1,11 @@
 ---
-title: The robot and its batteries
+title: "API: the robot and its batteries"
 description: "Galaxia FMS API: the robot's values, recordings, code and batteries."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# The robot and its batteries
+# API: the robot and its batteries
 
 The robot's values, recordings, code and batteries. The address, signing in and errors are on [The API](../index.md).
 

@@ -1,11 +1,11 @@
 ---
-title: The server
+title: "API: the server"
 description: "Galaxia FMS API: the clock, health, this description as a file, who a request comes from, the field's name and the roles."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# The server
+# API: the server
 
 The clock, health, this description as a file, who a request comes from, the field's name and the roles. The address, signing in and errors are on [The API](../index.md).
 

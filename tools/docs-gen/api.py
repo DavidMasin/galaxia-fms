@@ -237,7 +237,7 @@ def operation(spec, method, path, shared, op):
 def page(title, description, body):
     if len(description) > 160:
         problems.append(f"the description of {title} is longer than 160 characters")
-    head = ["---", f"title: {title}", f'description: "{description}"', "---", "",
+    head = ["---", f'title: "{title}"', f'description: "{description}"', "---", "",
             "<!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->", "",
             f"# {title}", ""]
     return "\n".join(head + body).rstrip() + "\n"
@@ -269,7 +269,8 @@ def build(spec):
         index += [f"| `{method.upper()} {path}` | {text(summary, cell=True)} |" for method, path, summary in listing[name]]
         index.append("")
         intro = [about[0].upper() + about[1:] + ". The address, signing in and errors are on [The API](../index.md).", ""]
-        files[f"{name}.md"] = page(title, f"Galaxia FMS API: {about}.", intro + by_group[name])
+        # A guide can have the same name, and a search shows both.
+        files[f"{name}.md"] = page("API: " + (title if title.startswith("Galaxia") else title[0].lower() + title[1:]), f"Galaxia FMS API: {about}.", intro + by_group[name])
     files["index.md"] = page("API reference", "Every route of the Galaxia FMS API, with what to send and what comes back.", index)
 
     shapes = ["Objects that several routes send or take. `[]` in a field's name stands for each item of a list, and `*` for",
@@ -279,7 +280,7 @@ def build(spec):
         if schema.get("description"):
             shapes += [text(schema["description"]), ""]
         shapes += value(schema, "Always there")
-    files["shapes.md"] = page("Shapes", "The objects that the routes of the Galaxia FMS API send and take, field by field.", shapes)
+    files["shapes.md"] = page("API: shapes", "The objects that the routes of the Galaxia FMS API send and take, field by field.", shapes)
     return files
 
 

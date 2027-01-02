@@ -1,11 +1,11 @@
 ---
-title: Driver practice
+title: "API: driver practice"
 description: "Galaxia FMS API: practice runs, drills and what the field is used for."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Driver practice
+# API: driver practice
 
 Practice runs, drills and what the field is used for. The address, signing in and errors are on [The API](../index.md).
 

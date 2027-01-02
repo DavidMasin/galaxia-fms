@@ -1,11 +1,11 @@
 ---
-title: Events and the journal
+title: "API: events and the journal"
 description: "Galaxia FMS API: what happened on the field, asked for or streamed."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Events and the journal
+# API: events and the journal
 
 What happened on the field, asked for or streamed. The address, signing in and errors are on [The API](../index.md).
 

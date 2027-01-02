@@ -1,5 +1,7 @@
 # galaxia-device: Galaxia FMS devices in Python
 
+**The guide is on the documentation site: [Python](https://galaxia5987.github.io/galaxia-fms/sdk/python/).**
+
 For a Raspberry Pi with buttons and lights, a vision program that counts game pieces, or any script that should
 feed the field. Same ideas and names as the Arduino and MicroPython SDKs; the protocol is in
 [docs/devices.md](../../docs/devices.md) and the behaviour shared by all SDKs in [sdk/README.md](../README.md).

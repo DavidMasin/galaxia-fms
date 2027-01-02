@@ -1,5 +1,7 @@
 # Galaxia device SDKs
 
+**The guide is on the documentation site: [The libraries](https://galaxia5987.github.io/galaxia-fms/sdk/).**
+
 Libraries that connect a sensor, button, light or LED strip to Galaxia FMS with a few lines of code. They speak the
 MQTT protocol in [docs/devices.md](../docs/devices.md) and handle everything around it: reconnecting, the manifest,
 status, heartbeat, the field clock, scheduled outputs and LED strip patterns.

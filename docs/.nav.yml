@@ -117,6 +117,13 @@ nav:
       - devices/raspberry-pi.md
       - devices.md
     - Libraries:
+      - sdk/index.md
+      - sdk/arduino.md
+      - sdk/micropython.md
+      - sdk/python.md
+      - sdk/robot-code.md
+      - sdk/examples.md
+      - sdk/own-client.md
       - sdk/*
   - Cameras:
     - Cameras and recordings:

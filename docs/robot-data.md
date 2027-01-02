@@ -13,8 +13,9 @@ it was before.
 > **Tried in simulation only.** This has not run with a real robot yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 It works in normal mode and in FMS mode. It **only reads**: Galaxia has no way to write to the robot from here, so
-nothing on the page can enable or stop it. In normal mode the robot is stopped at its own Driver Station (Enter disables,
-the space bar is the emergency stop). In a match the field's stops work as always.
+nothing on the page can enable or stop it. In normal mode, and in FMS mode with the driver stations in control, the robot is
+stopped at its own Driver Station: Enter disables, the space bar is the E-stop. In a match in FMS mode use the field's stops
+([Stopping a robot](handbook.md#stopping-a-robot)).
 
 ## The first time
 

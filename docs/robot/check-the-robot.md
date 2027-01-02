@@ -14,7 +14,7 @@ first, and what to do about it. It takes about three seconds.
 
 > [!WARNING]
 > **"Nothing wrong was found" does not mean that the robot is safe to be near.** The check only reads. It cannot enable, disable or
-> stop the robot. Only the robot's own Driver Station and its main breaker do that in normal mode.
+> stop the robot. [Which stop works](index.md) depends on the mode; the main breaker always does.
 
 ## What you need
 

@@ -73,3 +73,5 @@ sharing** keeps the folder and its files.
 | A thing is missing | It has not sent anything yet. Open any page on it |
 | Saved, and the port still reaches the same | Press **Apply to switch** |
 | The shared folder asks for a password again and again | Windows kept an old one. Remove it in Windows' **Credential Manager** |
+
+Next: [Who may do what](../access.md), [Which computers can open which](../computers.md).

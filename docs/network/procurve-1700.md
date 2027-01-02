@@ -60,3 +60,5 @@ the switch has it, the change goes on by itself.
 
 For how the web page works inside, see `fieldctl/hp1700web.go` in
 [the repository](https://github.com/Galaxia5987/galaxia-fms/blob/main/fieldctl/hp1700web.go).
+
+Next: [Radios and their firmware](radios.md), [FMS mode and normal mode](modes.md).

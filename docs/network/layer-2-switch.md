@@ -103,9 +103,9 @@ In **Setup → Team list**, give each team a WPA key. Each robot's radio has to 
 
 ## Load a match and look
 
-1. In Galaxia, open **Match Play** and load a match with your team in a station.
+1. In Galaxia, open **Match play** and load a match with your team in a station.
 2. Plug its driver station computer into **that station's** port, and leave it on DHCP. It should get an address `10.TE.AM.x`.
-3. Switch the robot on. On **Match Play**, the boxes **Radio**, **DS** and **Robot** in the row of that station turn green. A radio can take two minutes to start.
+3. Switch the robot on. On **Match play**, the boxes **Radio**, **DS** and **Robot** in the row of that station turn green. A radio can take two minutes to start.
 
 ## Good to know
 
@@ -125,3 +125,5 @@ In **Setup → Team list**, give each team a WPA key. Each robot's radio has to 
 | The switch refuses commands, or Galaxia shows a switch error | Turn **Configure the Layer 3 switch for every match** off |
 
 More in [Help](../help/index.md).
+
+Next: [Accounts](../accounts.md), so that not everybody can change everything. Then [your first match](../running-matches.md).

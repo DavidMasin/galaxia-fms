@@ -1,5 +1,5 @@
 ---
-title: A new laptop to the robot
+title: A new computer to the robot
 description: Bring a programmer's laptop onto the robot's network with Galaxia Join, and decide who lets it in and for how long.
 ---
 
@@ -139,6 +139,8 @@ to stop that.
 
 The page offers no download: `galaxia-join.exe` and the four `galaxia-join-…` files for Mac and Linux have to lie beside `galaxia-field.exe`.
 The field computer's setup program puts them there.
+
+Next: [Programming on the field](programming.md), [Who may do what](access.md).
 
 ## For developers
 

@@ -124,4 +124,4 @@ In **Setup → Team list**, give each team a WPA key. Each robot's radio has to 
 | The access point does not answer at `10.0.100.2` | Its cable is in the **DS** port? The field network is untagged on its switch port? |
 | The switch refuses commands, or Galaxia shows a switch error | Turn **Configure the Layer 3 switch for every match** off |
 
-More in [Help](../help/index.md).
+More in [Help with the network](../help/network.md).

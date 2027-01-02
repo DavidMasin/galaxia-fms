@@ -127,5 +127,5 @@ already taken its new firmware goes on with it whatever you press: leave it plug
 Whether a robot is enabled by the FMS depends only on whether its Driver Station reaches the FMS. The VLANs have nothing to do with it, and
 this access point needs them: each team's Wi-Fi is in its station's VLAN, so a station port outside that VLAN would have no way to its robot.
 
-Next: [What the Field tab says is wrong](connections-and-health.md), [Stopping a robot](../handbook.md#stopping-a-robot),
+Next: [What the Field tab says is wrong](connections-and-health.md), [Stopping a robot](../run/stops.md),
 [A new computer to the robot](../joining.md).

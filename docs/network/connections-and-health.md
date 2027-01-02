@@ -25,7 +25,7 @@ stand apart, under **The field also waits for**.
 
 **Nothing is changed until you press a button.** A button that could cut robots off is refused during a match.
 
-More help: [Help](../help/index.md).
+More help: [The field and its network](../help/network.md).
 
 ## What is connected now
 

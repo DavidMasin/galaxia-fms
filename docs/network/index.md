@@ -128,4 +128,4 @@ Something behaves differently on yours? [Tell us](https://github.com/Galaxia5987
 - Choose equipment: [Switches](switches.md), [Radios](radios.md), [Wi-Fi for devices](wifi.md)
 - Change between the modes: [FMS mode and normal mode](modes.md)
 - Bring a laptop to the robot: [A new computer to the robot](../joining.md)
-- It does not work: [Connections and health](connections-and-health.md) and [Help](../help/index.md)
+- It does not work: [Connections and health](connections-and-health.md) and [The field and its network, in Help](../help/network.md)

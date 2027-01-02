@@ -64,7 +64,7 @@ own. Use the browser here, because you will want several tabs.
 ## 2. Choose a game
 
 1. In the menu choose **Setup → Settings**, then the tab **Game**.
-2. Under **Game** choose **Ball Count**. It is the smallest of the games that come with Galaxia: a ball is 2 points in autonomous and 1 point after it.
+2. Under **Game** choose **Ball Count**. It is the smallest of the games that come with Galaxia: a ball is 2 points in autonomous and 1 point in teleop.
 3. Press **Save All Settings**, at the bottom.
 
 ## 3. Put two teams on the field
@@ -95,7 +95,8 @@ Press once anywhere on the audience's screen. Browsers play no sound in a page t
 
 1. On **Match play**, press **Start match**. A short countdown runs on the audience's screen, then the 15 seconds of autonomous.
 2. On the scorer's page, press **+** three times during autonomous. Red has **6** points, on every screen at once.
-3. Press **+** again after autonomous. That ball is worth 1.
+3. Wait until the top of the scorer's page says **Teleop**, and press **+** once more. That ball is worth 1, so red has **7**. In the short
+    **Pause** before it, a ball gives no points.
 
 ![The scorer's page for red: three balls counted, each with an Undo button](../images/start/try-score.png)
 
@@ -107,7 +108,7 @@ The match is 2 minutes and 17 seconds long. To end it sooner, press **Abort matc
 2. On **Match play**, press **Commit and post**.
 3. Look at the audience's screen: it shows the winner.
 
-![The audience's screen after a match: red wins 6 to 0, with the points for autonomous, teleop and fouls](../images/start/try-result.png)
+![The audience's screen after a match: red wins 7 to 0, with the points for autonomous, teleop and fouls](../images/start/try-result.png)
 
 That was a whole match. To stop Galaxia, go to its terminal and press <kbd>Ctrl</kbd> + <kbd>C</kbd>.
 

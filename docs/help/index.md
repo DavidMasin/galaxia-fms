@@ -12,7 +12,8 @@ For whoever stands at the field now and something does not work. Find the line t
 >
 > 1. Press the **space bar**, and press **E-STOP** in Galaxia Driver Station. Do both: in each mode only one of them may work.
 > 2. Is a match running in FMS mode? Press the robot's wired E-stop button, if the field has one, and **Abort match** on Match play.
-> 3. Still moving? Pull the network cable out of its driver station computer. A robot that hears nothing stops by itself.
+> 3. Still moving? Pull the network cable out of its driver station computer. A robot that hears nothing stops by itself. The robot's
+>    main breaker always works, if you can reach it safely.
 >
 > Every stop, and what it does in each mode, is in [Stopping a robot](../handbook.md#stopping-a-robot).
 
@@ -79,4 +80,4 @@ One fault often hides others. Put the first one right, wait half a minute, and l
 ## Not in the list?
 
 Type the words from your screen into the search at the top of this site. If nothing fits, [tell us](report-a-fault.md).
-A word you do not know is in the [glossary](glossary.md).
+A word you do not know is in the [glossary](glossary.md), and what people often ask is in [questions and answers](faq.md).

@@ -76,7 +76,8 @@ until a person clears it. **Match play** shows **Device faults: their stops are 
 **The stop panel of Galaxia Driver Station** is such a device too. In FMS mode its fault has to be cleared once the program is back.
 
 > [!WARNING]
-> A wireless stop is an extra stop. Never let it be the only one.
+> A wireless stop is an extra stop. Never let it be the only one. The field's stops reach a robot only in FMS mode with the FMS in control. In Normal mode, and while the driver stations are in control, use the
+> Driver Station's space bar or the robot's main breaker.
 
 ## Still wrong?
 

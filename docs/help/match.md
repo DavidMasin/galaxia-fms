@@ -44,7 +44,7 @@ in **Setup → Settings**, under **Pre-Match Check**.
 | It says | Do this |
 |---|---|
 | **Driver station: not connected** | [The Driver Station does not connect](driver-station.md#the-driver-station-does-not-connect-to-the-fms) |
-| **Driver station: team ... belongs in ...** | The cable is in another station's port. Move it |
+| **Driver station: team ... belongs in ...** | The cable is in another station's port. Move it. Galaxia sees this only with a Cisco switch (Layer 3) |
 | **Robot radio: not linked**, **Robot: not linked** | [The robot does not connect](robot.md#the-robot-does-not-connect) |
 | **Battery: ... V, needs ... V** | Charge it or change it. The limit is 12 V until you change it. 0 leaves the battery out |
 | **Battery: no reading ...** | The robot is not linked, or nothing tells its voltage |

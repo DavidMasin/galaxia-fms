@@ -25,7 +25,7 @@ that each one enables its own robot. Nothing is broken.
 5. Close the Driver Station and open it again.
 
 If **Match play** says that a team **belongs in** another station, the cable is in the wrong port. Move the cable, or put the team at that
-station.
+station. Galaxia says this only on a field with a Cisco switch (Layer 3). On other fields follow the cable with your eyes.
 
 If no driver station connects, look at the field computer: Galaxia FMS has to run there, at the address `10.0.100.5`. See
 [the field and its network](network.md).
@@ -38,7 +38,7 @@ Galaxia Driver Station goes through these in order. Lines below the first proble
 |---|---|---|
 | **Station** | Choose the station this computer plays at | Choose it below the list, or press **This is ...** if it is offered. Until then the stops act for Red 1 |
 | **Network cable** | No network cable has a link on this computer | Plug it in. The small light beside the plug comes on. If not, try another cable, and look whether the switch has power |
-| **This computer's address** | The network gave this computer no address | In FMS mode: load a match with a team at this station. In Normal mode: the computer needs a fixed address in `10.0.100.x` with a last number nobody else has |
+| **This computer's address** | The network gave this computer no address | In FMS mode: load a match with a team at this station. In Normal mode: the computer needs a fixed address in `10.0.100.x`, with a last number nobody else has, to reach the field. To reach the robot it needs a second one, `10.TE.AM.x`: the button in the last row of this table adds it |
 | | ... is an address of another network, not the field's | The cable goes to a wall socket or a home router. Put it into the field's switch |
 | | This computer is on the field's own network | Put the cable into the port of your station |
 | | Galaxia has no team at ... | Load a match with a team at this station, or choose the right station |

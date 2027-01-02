@@ -49,4 +49,7 @@ when you practise. At an event it shows only which match is on the field and the
 - **It shows only which match is on the field.** The field is set to **Event**. Choose **Programming** or **Driver practice** at the bottom of
   Galaxia FMS's first page.
 
-All other screens are in [Every screen and its address](run/displays.md).
+## Next
+
+- [Every screen and its address](run/displays.md): the other screens, and how to put one on a TV.
+- [The robot page](robot-data.md): the same values with their limits and recordings.

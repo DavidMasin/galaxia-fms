@@ -100,6 +100,11 @@ Apple refuses a build with something that it has not allowed yet, so both are of
 Then it takes a new build. An app without a part, or a field that is not set up for it, changes nothing for the other. The build
 of the extension is tried on a Mac by `.github/workflows/test.yml`; whether iOS starts it is only seen on an iPhone, with Apple's yes.
 
+## Next
+
+- [The phone app](app.md): put it on a phone and connect it to the field.
+- [Before the start](run/before-the-start.md): what holds up a match.
+
 ## For programs
 
 `GET /api/v1/notices`, `POST /api/v1/notices/seen` and `GET /api/v1/notices/ws` are in [openapi.yaml](openapi.yaml), and so is `/api/v1/notices/phone`, with

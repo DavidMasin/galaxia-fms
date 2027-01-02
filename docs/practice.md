@@ -73,14 +73,16 @@ not want that.
 |---|---|
 | See practice and the runs | View |
 | See drivers' names, notes and progress | View, signed in |
-| Set up, start, correct or delete, make and change drills | Run matches |
-| Stop | Run matches or stop robots |
-| Mark a moment | Run matches or score |
+| Set up, start, correct or delete, make and change drills | Run driver practice, or run matches |
+| Stop | One of these two, or stop robots |
+| Mark a moment | One of these two, or score |
+
+So a mentor, a programmer, a driver, a field operator and an admin may all run practice.
 
 ## In the other programs
 
 - **Galaxia Field** shows practice on the **Field** tab. Start and stop are there on the field computer; other computers get a link to the
-  page, which asks who may run matches.
+  page, which asks for an account that may run practice.
 - **Galaxia Driver Station** has **Open practice** while Galaxia runs. The practice timer works without Galaxia.
 
 ## What the field is used for
@@ -95,6 +97,11 @@ and any other as programming.
 - **"This is only a clock."** The field is in Normal mode, or the driver stations are in control. Hold **FMS mode** in Galaxia Field if
   the field shall hold the robot.
 - **The robot does not stop with Stop.** Then it was only a clock. Use the Driver Station, and read [Stopping a robot](run/stops.md).
+
+## Next
+
+- [Drills and each driver's progress](run/drills.md): something to practise with a result.
+- [The robot page](robot-data.md): what the robot did in each run.
 
 ## For programs
 

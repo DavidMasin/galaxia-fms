@@ -110,8 +110,8 @@ The first time it opens, it asks seven things. **Setup guide** on the **Setup** 
 
 Then two things at the field radio and the robot:
 
-- **The radio's firmware.** Put both files from Vivid-Hosting in the `firmware` folder beside the program. The guide says **ready** for
-  each mode when it has found them.
+- **The radio's firmware.** Put both files from Vivid-Hosting in the folder `C:\ProgramData\Galaxia\firmware` of the field
+  computer. The guide says **ready** for each mode when it has found them.
 - **The robot's radio.** The **Radio** tab gives it the team number and the key, under **Program a robot radio**. Follow the steps
   there. Do it once: the robot then links in every mode.
 
@@ -490,7 +490,7 @@ what to do first, and have a button where they can do it themselves.
 | **Driver stations are in control** on Match play | The field is in the other FMS mode. Hold **FMS mode** in Galaxia Field |
 | Changing to Normal mode stops at **Radio as an access point** | No key is saved for the robot. **Radio** tab, enter or make the 6 GHz key, **Save**, then change again |
 | A mode change fails | The line that failed says why. Press **Put it back to ...** to return to the mode before |
-| Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 5](#choose-which-computers-reach-the-robot)) |
+| Everything is green, but one computer does not reach the robot | Is the robot's own list on? **Network** tab, **Who can reach the robot**, press **Allow** for it (see [part 6](#choose-which-computers-reach-the-robot)) |
 | **Stops are not linked** in Galaxia Driver Station | Galaxia FMS does not run, or the cable is out. Start no match until it is linked. Until then use the space bar; in a match in FMS mode, a wired button or **Abort match** |
 | A robot does not come back after the space bar | It has to be restarted: switch it off and on |
 | A tablet shows nothing new | Is it on the field's Wi-Fi? Then load the page again |
@@ -505,7 +505,7 @@ Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia
 
 ## More to read
 
-These open on GitHub, so they need internet.
+In Galaxia FMS these links open Galaxia's website, so they need internet.
 
 [The first evening on the real field](first-try.md) ·
 [Field modes and the two programs](field-modes.md) ·

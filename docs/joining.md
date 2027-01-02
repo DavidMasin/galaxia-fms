@@ -1,7 +1,15 @@
+---
+title: A new computer to the robot
+description: Bring a programmer's laptop onto the robot's network with Galaxia Join, and decide who lets it in and for how long.
+---
+
 # A new computer to the robot
 
 For a programmer's laptop that comes to the field: from arriving to putting code on the robot. Once for each computer, in
 **normal mode**. It needs one yes from somebody who may give it.
+
+> [!NOTE]
+> Tried on test computers with Windows, macOS and Linux. Not tried with a real robot on a real field yet.
 
 ## The laptop, once
 
@@ -96,7 +104,7 @@ on Who can reach what. **Show the code to scan** on the Access tab is for one la
 
 - **It can put code on the robot, open its pages, and drive it.** On the robot's network one cannot be had without the other.
 - An address on the robot's network, `10.TE.AM.220` to `10.TE.AM.249`, beside the one it has. The field gives each computer its own.
-- A line on [the robot's own list](field-modes.md#who-can-reach-the-robot), if the robot has the program for it. The line is added in normal mode, outside
+- A line on [the robot's own list](network/reach-the-robot.md#who-can-reach-the-robot), if the robot has the program for it. The line is added in normal mode, outside
   a match, and goes when the computer is taken off or its time ends. The list itself is only switched on or off by you.
 - **Nothing in Galaxia, and not the field's mode.** In FMS mode it has no address on a team's network.
 
@@ -131,6 +139,8 @@ to stop that.
 
 The page offers no download: `galaxia-join.exe` and the four `galaxia-join-…` files for Mac and Linux have to lie beside `galaxia-field.exe`.
 The field computer's setup program puts them there.
+
+Next: [Programming on the field](programming.md), [Who may do what](access.md).
 
 ## For developers
 

@@ -29,9 +29,9 @@ If the page still says **The app is not on this computer yet**, look at the file
 1. Join the field's Wi-Fi.
 1. Scan the code on the field computer's screen with the phone's camera. The page that opens has the button and the steps.
 1. Android asks more than usual, because the app comes from no store:
-   - the browser says that the file might be harmful: keep it;
-   - Android wants permission for this browser to install unknown apps: allow it, and take it away again afterwards;
-   - Google Play Protect may say that it does not know the app, or offer to scan it, which needs internet.
+    - the browser says that the file might be harmful: keep it;
+    - Android wants permission for this browser to install unknown apps: allow it, and take it away again afterwards;
+    - Google Play Protect may say that it does not know the app, or offer to scan it, which needs internet.
 1. Open the app and scan the invitation, which is a second code. From here on everything is as in
    [Connect to a field](app/connect.md).
 

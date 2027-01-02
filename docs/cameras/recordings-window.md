@@ -13,7 +13,7 @@ without leaving the driver station.
 > cameras and the FIRST Driver Station. Tell us how it went:
 > [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
 
-**You need** the camera program on this computer ([the first picture](index.md#the-first-picture)) and Galaxia Driver Station
+**You need** the camera program on this computer ([the first picture](overview.md#the-first-picture)) and Galaxia Driver Station
 ([installing](../installing.md)).
 
 > [!WARNING]

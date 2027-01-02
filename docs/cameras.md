@@ -1,5 +1,5 @@
 ---
-title: The field cameras: which page is for what
+title: "The field cameras: which page is for what"
 description: Which camera page is for what, the first setup by hand, what the warnings mean, what is recorded, and the replay with the robot's values.
 ---
 
@@ -7,7 +7,7 @@ description: Which camera page is for what, the first setup by hand, what the wa
 
 Several programs work with the field cameras, and each has a page. This guide is for whoever looks after the cameras: which page is
 for what, how to set them up by hand, what the warnings mean, and what is recorded. New here? Begin with
-[the first picture](cameras/index.md#the-first-picture).
+[the first picture](cameras/overview.md#the-first-picture).
 
 > [!NOTE]
 > An early version showed three real USB cameras on a real field in December 2026. The setup, the recordings, the replay and *Aim the
@@ -17,7 +17,7 @@ for what, how to set them up by hand, what the warnings mean, and what is record
 The bar at the top of the pages goes from one to the
 other. A green dot means that the program runs; click one without a dot to see how to start it.
 
-![The cameras page: two simulated cameras that look at a pretend field, the recording light, and the bar at the top](images/cameras-page.jpg)
+![The cameras page: six simulated cameras, some of them looking at a pretend field, the recording light, and the bar at the top](images/cameras-page.jpg)
 
 ## What runs where
 

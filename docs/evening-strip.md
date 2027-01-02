@@ -1,6 +1,6 @@
 ---
 title: Moving between an evening's recordings
-description: The strip above the films: go from one recording of the evening to the next, and see where the trouble was.
+description: "The strip above the films: go from one recording of the evening to the next, and see where the trouble was."
 ---
 
 # Moving between an evening's recordings

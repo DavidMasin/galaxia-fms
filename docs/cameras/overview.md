@@ -14,7 +14,7 @@ what you get, and the shortest way to the first picture.
 > run with simulated cameras only. Tell us how it went:
 > [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
 
-![The cameras page with two simulated cameras that look at a pretend field, and the red recording light](../images/cameras-page.jpg)
+![The cameras page with six simulated cameras, some of them looking at a pretend field, and the red recording light](../images/cameras-page.jpg)
 
 ## What you get
 
@@ -54,7 +54,7 @@ These steps need a real camera. To look around without one, go to [Try it withou
 3. **Is the camera plugged into this computer?** Open <http://localhost:8793>, the camera setup page. Tick the camera that looks at
    the field and press **Use this camera**. The box at the top then says **Everything works**.
 
-   ![The camera setup page before the first use: two cameras with their pictures, both ticked, and the button Use these 2 cameras](../images/cameras/setup-choose.jpg)
+    ![The camera setup page before the first use: two cameras with their pictures, both ticked, and the button Use these 2 cameras](../images/cameras/setup-choose.jpg)
 
 4. **Is it plugged into another computer?** Run the same setup program there and choose **Field computer** or **Another computer with
    cameras**. It shows a code. On the driver station computer the cameras page asks about it: compare the code and press

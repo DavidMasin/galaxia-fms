@@ -68,14 +68,14 @@ Aim at the field, not at the spectators, and say at the entrance that it is film
   cameras**. Give the name and password that are set in the camera. If none is found, type its address. Its password is kept on that
   computer.
 - **A Raspberry Pi:**
-  1. Write **Raspberry Pi OS Lite (64-bit)** on an SD card with Raspberry Pi Imager, and put the card in the computer again.
-  2. On the camera setup page of a Windows computer, open **Add a Raspberry Pi with a camera**, choose a name, and press **Make the card**.
-     Leave the Wi-Fi empty if the Pi gets a cable.
-  3. Put the card in the Pi, plug in the camera and the network, and turn it on. After about ten minutes the cameras page asks
-     whether to let it in. A Pi has no screen to compare the code with, so do this when you have just turned one on.
+    1. Write **Raspberry Pi OS Lite (64-bit)** on an SD card with Raspberry Pi Imager, and put the card in the computer again.
+    2. On the camera setup page of a Windows computer, open **Add a Raspberry Pi with a camera**, choose a name, and press **Make the card**.
+       Leave the Wi-Fi empty if the Pi gets a cable.
+    3. Put the card in the Pi, plug in the camera and the network, and turn it on. After about ten minutes the cameras page asks
+       whether to let it in. A Pi has no screen to compare the code with, so do this when you have just turned one on.
 
-  Tick **Protect the card** if somebody will pull the Pi's plug without turning it off first. More is in the
-  [Raspberry Pi part of the cameras guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#each-computer).
+    Tick **Protect the card** if somebody will pull the Pi's plug without turning it off first. More is in the
+    [Raspberry Pi part of the cameras guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#each-computer).
 
 ## Measure their places
 

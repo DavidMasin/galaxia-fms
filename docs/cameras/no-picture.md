@@ -30,7 +30,7 @@ For somebody at the field whose camera shows nothing, or something old. Find the
 |---------|-----------|
 | The browser cannot reach `localhost:8791` | These pages open only on the computer itself. Are you at the driver station computer? Then start **Galaxia Camera Setup** from the Start menu, or `start-receiver.bat` |
 | **The camera program on this computer has stopped** | It starts again within half a minute. If not, run `start-receiver.bat` |
-| **Waiting for the first camera** | No camera was added yet: [the first picture](index.md#the-first-picture) |
+| **Waiting for the first camera** | No camera was added yet: [the first picture](overview.md#the-first-picture) |
 | **The camera program does not answer. It may be starting.** (setup page) | Wait a little. Then start **Galaxia Camera Setup** again |
 
 ## The camera itself

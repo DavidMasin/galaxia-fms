@@ -1,0 +1,5 @@
+# The reports in the order of their numbers, then the others.
+nav:
+  - index.md
+  - "0*.md"
+  - "*"

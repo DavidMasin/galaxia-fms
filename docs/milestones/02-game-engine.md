@@ -1,3 +1,10 @@
+---
+title: "Milestone 2: game engine"
+description: "Report of milestone 2: games become files, and an engine reads them."
+search:
+  boost: 0.5
+---
+
 # Milestone 2: game engine
 
 Finished 2026-11-12.

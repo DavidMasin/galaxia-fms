@@ -1,3 +1,10 @@
+---
+title: "Milestone 1: plan and fork setup"
+description: "Report of milestone 1: the plan was approved and Galaxia FMS began as a fork of Cheesy Arena."
+search:
+  boost: 0.5
+---
+
 # Milestone 1: plan and fork setup
 
 Finished 2026-11-12.
@@ -7,7 +14,7 @@ Finished 2026-11-12.
 - The plan was written, reviewed and approved: [docs/PLAN.md](../PLAN.md).
 - `main` was reset to Team254's `main` (`248d9de`). The previous `main` is kept on the branch
   `legacy/community-2026`.
-- The repository was renamed to `DavidMasin/galaxia-fms` and the Go module to
+- The repository was renamed to `galaxia-fms` and the Go module to
   `github.com/DavidMasin/galaxia-fms`. The binary is now `galaxia-fms`.
 - `NOTICE.md` describes the relationship to Cheesy Arena. `LICENSE` is unchanged.
 - The one behaviour carried over from the old `main`: a **radio only** network setting. With network security
@@ -33,11 +40,10 @@ point.
 
 ## What is not done
 
-**CI has not run.** The workflow is in place, but GitHub refuses to start any job on this account:
-"The job was not started because your account is locked due to a billing issue." This needs fixing in GitHub's
-billing settings. Until then nothing is verified on Linux.
+**CI has not run.** The workflow is in place, but GitHub does not start its jobs yet. Until then nothing is verified on
+Linux.
 
-Update: David cleared the lock on 2026-11-13, and CI has run on every push since.
+Update: since 2026-11-13, CI runs on every push.
 
 **Local test results on the development laptop are partial.** Windows Smart App Control blocks some compiled
 test binaries. On unmodified upstream code:

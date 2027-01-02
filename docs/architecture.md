@@ -1,8 +1,22 @@
+---
+title: "Architecture: how a match runs"
+description: "For developers: the state the arena keeps, how a score is made from a game file, and the messages that browsers receive."
+search:
+  boost: 0.5
+---
+
 # Architecture: how a match runs on a game definition
 
 This is the developer's map of the code that plays a match. It describes the state the arena keeps, how scoring
 flows through it, and the exact messages browsers receive. The user-facing description of a game file is
 [game-definition.md](game-definition.md); the overall plan is [PLAN.md](PLAN.md).
+
+> [!NOTE]
+> **Read this first.** This is a reference for people who change the code, and it is long. Nobody needs it to run a
+> field: for that, read the [handbook](handbook.md). To find your way, start with [the map of the code](develop/code-map.md),
+> then read these three parts: [the match state machine](#match-state-machine-m3b), [the live score](#live-score-m3b) and
+> [the arena's lock](#the-arenas-lock). Look up the rest when you need it. Marks such as **(M3b)** and **(M5)** name the
+> [milestone](milestones/index.md) in which a part was built.
 
 Status: sections marked **(M3b)** describe the arena running on the game engine. The Go core (`field`, `model`,
 `tournament`, `playoff`, `partner`, `plc`) and the `web` package with its operator pages are built to them, and

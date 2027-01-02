@@ -95,9 +95,13 @@ nav:
       - api/command-line.md
       - API reference: api/reference
     - For developers:
+      - develop/index.md
+      - develop/code-map.md
+      - develop/one-rule.md
       - architecture.md
+      - develop/releasing.md
+      - develop/credits.md
       - PLAN.md
-      - develop/*
       - Milestones: milestones
     - What is new: releases
   - Help:

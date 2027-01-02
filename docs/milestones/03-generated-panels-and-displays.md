@@ -1,7 +1,14 @@
+---
+title: "Milestone 3: panels and displays"
+description: "Report of milestone 3: matches, panels and displays run from the selected game file."
+search:
+  boost: 0.5
+---
+
 # Milestone 3: matches, panels and displays run from the game
 
 Finished 2026-11-13. Generic alliances and stations, first planned as the end of this milestone, moved to after
-the device work (see [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md)).
+the device work.
 
 ## What works
 
@@ -62,7 +69,7 @@ go build
     edit that changed the winner);
   - switching the active game to `ball-count` while the old result stayed on its own game.
 
-  These ran on a second copy of the server, on its own port and database, so David's running copy was not
+  These ran on a second copy of the server, on its own port and database, so the running copy was not
   touched.
 
 ## Known limits

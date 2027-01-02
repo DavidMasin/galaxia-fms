@@ -1,3 +1,10 @@
+---
+title: "Milestone 9, first part: countdown"
+description: "Report of the first part of milestone 9: the countdown that starts a match."
+search:
+  boost: 0.5
+---
+
 # Milestone 9, first part: the countdown on the field
 
 Finished 2026-11-22. How it works is in [docs/architecture.md](../architecture.md#the-countdown-m9); the game file's

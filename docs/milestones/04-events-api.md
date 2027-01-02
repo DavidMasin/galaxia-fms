@@ -1,6 +1,13 @@
+---
+title: "Milestone 4: events, API, logins"
+description: "Report of milestone 4: the read API, the event stream, logins with roles, and webhooks."
+search:
+  boost: 0.5
+---
+
 # Milestone 4: events, API, logins and webhooks
 
-Finished 2026-11-21. It came after milestones 5 and 6, at David's request (see [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md)).
+Finished 2026-11-21. It came after milestones 5 and 6, at the owner's request.
 
 ## What works
 

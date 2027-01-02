@@ -1,3 +1,10 @@
+---
+title: "Milestone 5: field devices"
+description: "Report of milestone 5: sensors, buttons and lights join the field from the browser."
+search:
+  boost: 0.5
+---
+
 # Milestone 5: field devices, bindings and lighting
 
 Finished 2026-11-13. The protocol is in [docs/devices.md](../devices.md) and the code's structure in

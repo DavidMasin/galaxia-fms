@@ -1,3 +1,10 @@
+---
+title: "Exercise: the 2025 game"
+description: "Report of an exercise: the 2025 FRC game made to run from its game manual alone."
+search:
+  boost: 0.5
+---
+
 # A kickoff exercise: the 2025 game from its manual alone
 
 Done 2026-11-22. The task was to make Galaxia FMS run a game it had never seen, given only that game's manual, the

@@ -1,0 +1,9 @@
+# The list of releases, newest first by version number (1.10 comes before 1.9). A new release's notes are taken in by
+# themselves; give it a line in index.md too.
+title: What is new
+sort:
+  direction: desc
+  type: natural
+nav:
+  - index.md
+  - "v*.md"

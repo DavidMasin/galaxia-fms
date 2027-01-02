@@ -5,8 +5,10 @@ The site at https://galaxia5987.github.io/galaxia-fms/ is built from the guides 
 same on GitHub, and the handbook still opens inside the FMS without internet.
 
 ```
-tools/docs-site/build.sh          # build into site/ and check every link and picture
+tools/docs-site/build.sh          # build into site/ and check every link, picture and page
 tools/docs-site/build.sh serve    # show it at http://localhost:8000 and rebuild on every change
+tools/docs-site/build.sh offline  # build a copy that opens without a server: open site/index.html
+tools/docs-site/build.sh outside  # ask every address outside the site whether it still answers
 ```
 
 It needs Python 3.10 or newer and makes its own environment in `.docs-venv/` the first time.
@@ -20,6 +22,23 @@ It needs Python 3.10 or newer and makes its own environment in `.docs-venv/` the
 | `docs/assets/site/` | Logo, font and colours of the site |
 | `tools/docs-site/overrides/` | Changes to the theme's own pages |
 | `tools/docs-site/requirements.txt` | The exact versions the site is built with |
+
+| `tools/docs-site/check.py` | What the build checks beyond links: front matter, pictures, notes, links into the repository, and what is not for a public site. `check.py <file or folder>` checks only that |
+| `tools/docs-site/not-public.txt` | What must not stand on the site: e-mail addresses, MAC addresses, keys and so on |
+| `tools/docs-site/hooks.py` | The title and description of the handbook and the release notes, which can have no front matter |
+
+## How it is published
+
+`.github/workflows/docs.yml` builds and checks the site for every pull request that changes it, and keeps it with the
+run as `docs-site`: unpack it and open `index.html`. When the change is on `main`, it is published on GitHub Pages. An
+admin of the repository turns that on once: **Settings → Pages → Source: GitHub Actions**, then **Actions →
+Documentation site → Run workflow**. Once a week the workflow also asks every link that leaves the site.
+
+Search engines find the pages through `sitemap.xml`. There is no `robots.txt`: they read it only at the top of
+`galaxia5987.github.io`, which is not ours to write from this repository, and without one everything may be read.
+
+Names that must not be on the site, such as a real Wi-Fi name, do not go into `not-public.txt`, which is public. Put them
+into a file of your own in the same form and run `DOCS_PRIVATE_WORDS=<that file> tools/docs-site/build.sh`.
 
 ## Writing a page
 

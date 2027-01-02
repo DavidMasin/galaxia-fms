@@ -1,0 +1,99 @@
+# The documentation site, https://galaxia5987.github.io/galaxia-fms/ (tools/docs-site/README.md).
+# A pull request that changes it builds and checks it, and keeps the built site with the run ("docs-site"): unpack it
+# and open index.html. A push to main publishes it on GitHub Pages, which has to be turned on once in the repository:
+# Settings, Pages, Source: GitHub Actions. Once a week every link that leaves the site is asked whether it still answers.
+name: Documentation site
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - docs/**
+      - mkdocs.yml
+      - tools/docs-site/**
+      - .github/workflows/docs.yml
+  pull_request:
+    paths: *paths
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Build the site
+        run: tools/docs-site/build.sh
+      - name: Test the check
+        run: .docs-venv/bin/python tools/docs-site/check_test.py
+      - name: Keep the site for publishing
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - name: Build a copy that opens without a server
+        if: github.event_name == 'pull_request'
+        run: tools/docs-site/build.sh offline
+      - name: Keep the copy
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v7
+        with:
+          name: docs-site
+          path: site
+          retention-days: 14
+
+  publish:
+    name: Publish on GitHub Pages
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'Galaxia5987/galaxia-fms'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Is GitHub Pages turned on?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if source="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .build_type 2>error.txt)"; then
+            if [ "$source" = workflow ]; then exit 0; fi
+            what="GitHub Pages is on, but its source is a branch."
+          elif grep -q "HTTP 404" error.txt; then
+            what="GitHub Pages is not turned on for this repository, so the site was built but not published."
+          else
+            cat error.txt; exit 1
+          fi
+          echo "::error title=The site is not published::$what An admin of the repository opens Settings, Pages," \
+            "chooses GitHub Actions under Source, and then starts this workflow again (Actions, Documentation site," \
+            "Run workflow)."
+          exit 1
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  outside-links:
+    name: Links that leave the site
+    if: github.event_name == 'schedule' && github.repository == 'Galaxia5987/galaxia-fms'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Ask every address
+        run: tools/docs-site/build.sh outside

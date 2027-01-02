@@ -31,7 +31,7 @@ people who want to build and program a field device themselves. To have one with
 > **The light strip needs its own 5 V supply**: 60 lights at full white take up to 4 A. Put a fuse that fits the wire at the supply, join
 > all the grounds, and do not connect USB while the board gets its 5 V from that supply.
 > The picture shows no fuse, and names the level shifter only in its small print. Wire both: **Lights** in
-> [Build your field's electronics](../electronics/index.md) has them in its drawing.
+> [Build your field's electronics](../electronics/lights.md) has them in its drawing.
 
 The pictures show an ESP32. The pins of a Pico W are in the folder of each example.
 

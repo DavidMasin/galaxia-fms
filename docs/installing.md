@@ -82,7 +82,7 @@ Next: [the order of setting up a field](setup/index.md#3-set-up-galaxia-field).
 ### What starts with Windows
 
 - **Field computer:** Galaxia Field starts when you sign in to Windows, without the administrator question. Galaxia FMS starts too
-  once the field is found in FMS mode.
+  once the field is found in [FMS mode](help/glossary.md#fms-mode).
 - **Driver station computer:** Galaxia Driver Station starts when you sign in. It is installed for one Windows user: another user of
   that computer runs the setup program once more.
 

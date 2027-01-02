@@ -29,7 +29,7 @@ around a match.
 
     > [!WARNING]
     > The stop panel closes too, for about half a minute. Until it is back, only the Driver Station's own keys stop the robot. In a match in
-    > FMS mode the Driver Station ignores its space bar, so never update during one.
+    > [FMS mode](../help/glossary.md#fms-mode) the Driver Station ignores its space bar, so never update during one.
 
 4. Press **Update to ...** and say yes to the question.
 

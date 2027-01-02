@@ -19,7 +19,7 @@ you should have before you go on, and links to the page with the details.
 
 - [ ] Two Windows computers. The **field computer** runs the field and the matches. The **driver station computer** is the one a robot
   is driven from.
-- [ ] A network switch that can be managed, a field radio from Vivid-Hosting, and a Wi-Fi access point for phones and field
+- [ ] A [managed switch](../help/glossary.md#managed-switch), a [field radio](../help/glossary.md#field-radio) from Vivid-Hosting, and a Wi-Fi [access point](../help/glossary.md#access-point) for phones and field
   devices. Which ones, and which cable goes where: [The field's network](../network/index.md).
 - [ ] The robot, with its radio.
 
@@ -64,8 +64,8 @@ The radio's firmware comes from Vivid-Hosting, not with Galaxia. Put its files (
 - [ ] No robot is enabled.
 - [ ] In **Setup**, **Switch ports**, each number is the port its cable is really in. A mode change sets the ports from that list, and a
   wrong number can cut off a driver station.
-- [ ] On the **Field** tab, **What changes?** under **FMS mode** shows what you expect. It only shows, and changes nothing.
-- [ ] Hold the button of **FMS mode** for a second, and wait. The radio may get new firmware, which can take some minutes. Do not unplug
+- [ ] On the **Field** tab, **What changes?** under [**FMS mode**](../help/glossary.md#fms-mode) shows what you expect. It only shows, and changes nothing.
+- [ ] Hold the button of **FMS mode** for a second, and wait. The radio may get new [firmware](../help/glossary.md#firmware), which can take some minutes. Do not unplug
   anything.
 
 **You should have:** the words "FMS mode is ready", and Galaxia FMS open. Every other computer, tablet and phone of the field opens it

@@ -17,10 +17,10 @@ real field, robot, laptops and phone: 28 steps in a safe order, each with what y
 > [!WARNING]
 > Know the stops before the robot is on. The robot's main breaker stays within reach in both modes.
 >
-> - **Normal mode:** the space bar of the Driver Station is the stop. Galaxia stops nothing in it.
-> - **A match in FMS mode:** the Driver Station ignores its space bar and Enter
+> - **[Normal mode](help/glossary.md#normal-mode):** the space bar of the Driver Station is the stop. Galaxia stops nothing in it.
+> - **A match in [FMS mode](help/glossary.md#fms-mode):** the Driver Station ignores its space bar and Enter
 >   ([WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)). The stops are
->   **Abort match**, **E-STOP** in Galaxia Driver Station, and pulling the driver station computer's network cable.
+>   [**Abort match**](help/glossary.md#abort-match), [**E-STOP**](help/glossary.md#e-stop) in Galaxia Driver Station, and pulling the driver station computer's network cable.
 
 ## What you need
 

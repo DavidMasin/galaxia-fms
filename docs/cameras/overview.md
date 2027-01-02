@@ -34,10 +34,11 @@ It costs cameras and a computer, and no internet: the films stay on your driver 
 
 - The **driver station computer**, with Windows. It gets, shows and records the pictures of all cameras.
 - A **USB camera**. It can be plugged into the driver station computer, or into any other computer of the field. What else can be
-  a camera is in [Choose and place the cameras](choosing-and-placing.md).
+    a camera is in [Choose and place the cameras](choosing-and-placing.md).
 - All these computers on the field's network, with addresses that begin with `10.0.100`. The setup program knows the driver
-  station computer by `10.0.100.20` and the field computer by `10.0.100.5`
-  ([the field's network](../field-network.md)).
+    station computer by `10.0.100.20` and the field computer by `10.0.100.5`
+    ([the field's network](../field-network.md)). For matches in FMS mode read
+    [Cameras and FMS mode](choosing-and-placing.md#cameras-and-fms-mode) first.
 - `galaxia-cameras-setup.exe` from the [newest release](https://github.com/Galaxia5987/galaxia-fms/releases/latest).
 
 > [!IMPORTANT]
@@ -48,17 +49,17 @@ It costs cameras and a computer, and no internet: the films stay on your driver 
 These steps need a real camera. To look around without one, go to [Try it without a camera](#try-it-without-a-camera).
 
 1. **Driver station computer:** run `galaxia-cameras-setup.exe`. **Driver station computer** is chosen; press **Install**. If people
-   sign in to your FMS, give it a token first ([why, and how](../installing.md#the-cameras)).
+    sign in to your FMS, give it a token first ([why, and how](../installing.md#the-cameras)).
 2. Windows asks whether other computers' cameras may come in. Press **Yes**. The setup program then says **The camera program runs
-   and starts with Windows**.
+    and starts with Windows**.
 3. **Is the camera plugged into this computer?** Open <http://localhost:8793>, the camera setup page. Tick the camera that looks at
-   the field and press **Use this camera**. The box at the top then says **Everything works**.
+    the field and press **Use this camera**. The box at the top then says **Everything works**.
 
     ![The camera setup page before the first use: two cameras with their pictures, both ticked, and the button Use these 2 cameras](../images/cameras/setup-choose.jpg)
 
 4. **Is it plugged into another computer?** Run the same setup program there and choose **Field computer** or **Another computer with
-   cameras**. It shows a code. On the driver station computer the cameras page asks about it: compare the code and press
-   **Let it in**.
+    cameras**. It shows a code. On the driver station computer the cameras page asks about it: compare the code and press
+    **Let it in**.
 5. Open <http://localhost:8791> on the driver station computer, or press **Galaxia Cameras** in the Start menu. The camera is there, with a green dot before its name.
 
 From now on the cameras start when somebody signs in to Windows.
@@ -94,4 +95,8 @@ with it go the pictures and the films, unless you give it a folder with `-folder
 
 1. [Choose and place the cameras](choosing-and-placing.md), and aim them
 2. [The Recordings window](recordings-window.md) in Galaxia Driver Station
-3. [The recording light](../recording-light.md), so that you notice when something is wrong
+3. [The recording light](../recording-light.md), so that you notice when something is wrong, and
+    [Enables that left no film](missing-films.md)
+4. [Moving between an evening's recordings](../evening-strip.md), and [marks and code in the robot's log](../log-marks.md)
+
+An experiment for mentors: [the robot that follows a person](robot-follow.md).

@@ -51,3 +51,5 @@ It also tells when the camera program itself is gone, which nothing on that comp
 
 Press it and do what it says. More: [If there is no picture](cameras/no-picture.md), and
 [Enables that left no film](cameras/missing-films.md).
+
+Next: [the Recordings window](cameras/recordings-window.md), where the films are.

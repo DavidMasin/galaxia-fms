@@ -25,7 +25,7 @@ without leaving the driver station.
 
 1. In Galaxia Driver Station press **Recordings**, at the top right.
 2. The window opens where the dashboard and the code editor are. It never covers the strip, the stop buttons or the Driver
-   Station.
+    Station.
 
 Without that program, open <http://localhost:8791/recordings/library> in a browser on the driver station computer. It is the same page.
 
@@ -38,7 +38,7 @@ The newest evening is at the top. An evening goes on until 5 in the morning.
 - **Search** takes a driver's name, a team, a part of the code's version or branch, a camera, a day or a time such as `19:4`.
 - **Enables, Practice, Matches, By hand, Clips** show one kind. **★ Kept** and **With alerts** leave out the others.
 - Each card says how long the film is and how many cameras it has. When the robot tells them, also the lowest battery, the code that
-  ran and the number of alerts.
+    ran and the number of alerts.
 - **Go on at ...** comes back to the recording and the second where you were.
 
 **Recording now** is not ready to be opened yet: it can be played when it has ended.

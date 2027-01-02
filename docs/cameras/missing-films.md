@@ -15,10 +15,10 @@ reason means, and how to get the next one.
 ## What happens by itself
 
 1. The camera program asks the FMS about twice a second whether the robot is enabled, and films from 3 seconds before until 5
-   seconds after.
+    seconds after.
 2. Some seconds after each enable it compares its recordings with what the FMS saw.
 3. Is one missing, it is saved from **the last minute, which the cameras keep in memory**. So a very short enable, or one while the
-   network was gone for a moment, still gets its film.
+    network was gone for a moment, still gets its film.
 4. Is that minute over too, there is an entry without a film. It has what the robot told, and says why there is no film.
 
 This goes back 15 minutes. What is older is only listed. What you deleted does not come back.
@@ -49,10 +49,10 @@ Look at *Recordings* and at the [recording light](../recording-light.md). Then, 
 
 1. **Is it turned on?** *Recordings*, **Change**: **Record every time the robot is enabled, also without a match or practice**.
 2. **Does the FMS know the robot?** It is the FMS that says when the robot is enabled. Its page Run → Robot has to show the robot as
-   connected ([the robot's data](../robot-data.md)).
+    connected ([the robot's data](../robot-data.md)).
 3. **Do people sign in to your FMS?** Then the camera program needs an API token of the role **Team**. Without it the page says **The robot is not recorded when it is enabled**.
-   Make the token in the FMS under Setup → Accounts, run `galaxia-cameras-setup.exe` again on the driver station computer, and give it
-   there ([the steps](../installing.md#the-cameras)).
+    Make the token in the FMS under Setup → Accounts, run `galaxia-cameras-setup.exe` again on the driver station computer, and give it
+    there ([the steps](../installing.md#the-cameras)).
 4. **Is the FMS older than 1.3.0?** It does not know the robot yet: [update it](../installing.md#updating).
 
 ## Before something that you must not miss

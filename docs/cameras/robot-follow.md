@@ -24,12 +24,12 @@ From the surest to the least sure:
 
 1. **The robot's main breaker.** Somebody stands where they can reach it.
 2. **The FIRST Driver Station.** Enter disables, and the space bar is the emergency stop. The program drives only while the robot is
-   enabled in teleop.
+    enabled in teleop.
 3. **Letting go of L1** on the driver's controller. The robot moves only while L1 is held, and pressing it again does not go on with the
-   drive. **This is the stop to use**, and the one to practise first.
+    drive. **This is the stop to use**, and the one to practise first.
 4. **Moving a stick** of the controller takes over.
 5. **Stop the robot** on the cameras page, a raised hand, or saying "Stop". They go through cameras, programs and the network, and any
-   of them can fail. Never count on them. If the page says **Stop did not arrive**, let go of L1.
+    of them can fail. Never count on them. If the page says **Stop did not arrive**, let go of L1.
 
 The program itself stops the robot when it loses the person, the robot, a camera or the connection. It keeps the robot inside the area that you mark and slows
 down near people. Take these as a help, not as a promise.
@@ -49,7 +49,7 @@ It drives at up to 0.8 m/s. It can also listen to a few words, such as "Robot, f
 - Cameras whose [places are measured](choosing-and-placing.md#measure-their-places). When one was moved, do not drive before they are measured again.
 - Python 3.12 or newer on the driver station computer, and about 400 MB from the internet, once.
 - A robot that can drive sideways, such as one with swerve, with a program for WPILib 2027 in Kotlin. One file goes into it. It was written for
-  one team's drive code, so a programmer has to fit it to yours.
+    one team's drive code, so a programmer has to fit it to yours.
 
 ## Look first, without driving
 

@@ -53,9 +53,9 @@ A note that is added or changed later makes Galaxia send the log again.
 ## For programs
 
 - `POST /recordings/mark` with `{"ago": 0.2, "text": ""}` marks everything that is being recorded; `ago` is how many seconds ago the
-  press was. `409` when nothing is recorded. `GET` says `{"recording": true}` while there is something to mark.
+    press was. `409` when nothing is recorded. `GET` says `{"recording": true}` while there is something to mark.
 - `POST /recordings/{id}/marks` with `{"at": 12.5, "text": "it shook"}` adds a mark to a finished recording, or changes the note of
-  the mark that was made there. With `"remove": true` it is taken away.
+    the mark that was made there. With `"remove": true` it is taken away.
 
 Both answer on that computer only, and want `Content-Type: application/json`.
 
@@ -63,4 +63,4 @@ Both answer on that computer only, and want `Content-Type: application/json`.
 
 - **No button "Mark this moment":** nothing is being recorded. Look at the [recording light](recording-light.md).
 - **The mark is not in DogLog Studio:** has that recording been sent? The [DogLog page](doglog.md) says it. Studio on your computer may
-  show a copy from before a later note.
+    show a copy from before a later note.

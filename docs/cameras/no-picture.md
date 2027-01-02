@@ -10,9 +10,9 @@ For somebody at the field whose camera shows nothing, or something old. Find the
 **Start here:**
 
 1. On the driver station computer open the cameras page, <http://localhost:8791>. A camera without a picture says why, often with a
-   button that helps.
+    button that helps.
 2. On the computer that the camera is plugged into, open the camera setup page, <http://localhost:8793>. The box at its top says
-   the one thing to do next, until it says **Everything works**.
+    the one thing to do next, until it says **Everything works**.
 3. Still nothing? Run `check.bat` on that computer. It goes through everything and changes nothing. Lines with `PROBLEM` say what to do.
 
 `check.bat` and `start-receiver.bat` are in `%LOCALAPPDATA%\Programs\Galaxia cameras` if you used the setup program, and otherwise in your
@@ -68,7 +68,7 @@ For somebody at the field whose camera shows nothing, or something old. Find the
 | **Let this computer in**, or **Waits to be let in** | On the driver station computer, on the cameras page: compare the code and press **Let it in** |
 | **Connect this computer to the field's network** | It has no address that begins with `10.0.100`: the field's switch or Wi-Fi |
 | **Looking for the driver station PC** | Turn that one on. If it runs, look at its camera setup page: it may ask to let the cameras in |
-| **The driver station PC does not answer** | Is it on, and on the field's network? It goes on by itself when it answers |
+| **The driver station PC does not answer** | Is it on, and on the field's network? It goes on by itself when it answers. In FMS mode that is [expected](choosing-and-placing.md#cameras-and-fms-mode) |
 | **Let the other computers' cameras in** (on the driver station computer) | Press **Let them in**, and answer Windows' question with **Yes** |
 | **The computer ... is not heard from** | That computer is off, asleep or not on the network. Turn off sleep in Windows' power settings |
 | **A camera on another computer is also called ...** | Press **Rename** at one of them, on its computer |

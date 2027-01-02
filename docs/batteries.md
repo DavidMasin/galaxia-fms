@@ -45,13 +45,13 @@ and nobody answered, what was driven between them is listed under **Recordings w
   it off the charger, and it counts as full.
 - **Change the battery**, soon or now:
 
-  | | Soon | Now |
-  |---|---|---|
-  | Robot disabled for half a minute | below 12.2 V | below 11.9 V |
-  | In the last minute of driving | below 9.5 V for 5 seconds | below 8 V for 2 seconds |
-  | In this recording | | below 6.8 V once, near where a robot cuts its motors |
+    | | Soon | Now |
+    |---|---|---|
+    | Robot disabled for half a minute | below 12.2 V | below 11.9 V |
+    | In the last minute of driving | below 9.5 V for 5 seconds | below 8 V for 2 seconds |
+    | In this recording | | below 6.8 V once, near where a robot cuts its motors |
 
-  It stays until the battery is changed, or until you press **Leave it in**.
+    It stays until the battery is changed, or until you press **Leave it in**.
 - **How tired it is**, from the last five recordings that began with a full battery (12.2 V or more) and in which the robot was driven
   for at least 20 seconds. Galaxia compares how far the voltage goes down under load with the best battery this robot had: from 35% more it
   says **Tired**, from 70% more **Test or retire**. Before three such recordings it says **Not known yet**.

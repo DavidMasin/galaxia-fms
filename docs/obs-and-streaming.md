@@ -56,7 +56,7 @@ Make three scenes, for example:
 
 | Scene | What is in it |
 |-------|---------------|
-| `Pre-match` | Camera, and the match overlay (it shows the intro screen when Match Play's audience display buttons are set to it) |
+| `Pre-match` | Camera, and the match overlay (it shows the intro screen when Match play's audience display buttons are set to it) |
 | `Match` | Camera, and the match overlay on top |
 | `Results` | The match overlay on its own: the final score screen fills it |
 
@@ -105,7 +105,7 @@ seconds); **Connect now** tries at once.
 | The match ends or is aborted | Keep recording for the seconds set, then stop |
 | The next match starts before that | Stop the last recording there, and start a new one for this match |
 | The start is called off | Stop the recording, and go back to the pre-match scene |
-| Match Play shows the final score | Switch to the results scene |
+| Match play shows the final score | Switch to the results scene |
 
 File names use the match's short name (`Q12`, `P3`, `F1`), and `Test match` for the test match; for example
 `Galaxia Scrimmage Q12 2026-12-02 18-30-05.mkv`. The date and time come from OBS, so a replayed match never

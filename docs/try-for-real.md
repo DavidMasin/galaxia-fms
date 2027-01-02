@@ -74,3 +74,9 @@ You need an account at Cloudflare with R2 turned on, and to be admin of your Dog
 ## Go back
 
 Turn off **Send recordings to DogLog** on the DogLog page: nothing more is sent, and what is in the bucket stays. To stop filming every enable: cameras page, **Recordings**, **Change**. The camera program's older folder still works with the films that are there.
+
+## Where to go next
+
+- [What is sent, and how to mend it](doglog/sending.md), when a run is missing in DogLog.
+- [What the cameras' warnings mean](cameras.md#what-the-warnings-mean), when a film is missing.
+- Tell us what differed: [the issues on GitHub](https://github.com/Galaxia5987/galaxia-fms/issues).

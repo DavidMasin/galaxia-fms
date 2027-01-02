@@ -292,3 +292,9 @@ therefore written into the profile, which is then loaded again.
 - **Going live or ending the stream by itself**, for example with the first match. A person does both.
 - **Replays from another camera** than the one that was on air.
 - **Streaming to two places at once.** OBS does one.
+
+## Where to go next
+
+- [Streaming](streaming/index.md): what to have ready before the first stream, and what it costs the recordings.
+- [Blur in the recordings](blur.md): cover a part of a camera's picture, also on the stream.
+- [Clips to share](clips.md): send a piece of a recording instead of a whole stream.

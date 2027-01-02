@@ -14,7 +14,7 @@ For everybody who meets a word they do not know. Each word has one meaning on th
 
 ### Abort match
 
-A button on **Match play** that stops every robot on the field at once. It never asks first.
+A button on **Match play** that stops every robot on the field at once, in FMS mode. It never asks first. In [Normal mode](#normal-mode), and while the driver stations are in control, it stops none: press the space bar at the Driver Station.
 
 ### Access point
 

@@ -86,6 +86,9 @@ galaxia-camera demo -cameras 3
 From the source code it is `go run ./cmd/galaxia-camera demo -cameras 3`, and ffmpeg has to be installed. Press **Record** to make a film. Ctrl+C ends it, and
 with it go the pictures and the films, unless you give it a folder with `-folder`.
 
+Without an FMS, **Recordings** says in red that the robot is not recorded when it is enabled, because the FMS does not answer. That is
+expected here; **Record** works without it.
+
 ## If it does not work
 
 [If there is no picture](no-picture.md) has every message and what to do. `check.bat` goes through everything on one computer; it is in

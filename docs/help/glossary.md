@@ -198,7 +198,7 @@ The small computer chip with Wi-Fi in most of Galaxia's field devices. Only the 
 
 ### E-stop
 
-Emergency stop. A button that disables one robot until the match is over. Which one works depends on the mode: see [Stopping a robot](../handbook.md#stopping-a-robot).
+Emergency stop. A button that disables one robot until the match is over. Which one works depends on the mode: see [Stopping a robot](../run/stops.md).
 
 ### Event
 

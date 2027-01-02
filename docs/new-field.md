@@ -15,7 +15,7 @@ first account, a phone, a device, something that happens by itself, and a match 
 ## What you need
 
 - Galaxia [installed on the field computer](installing.md), and Galaxia FMS open on it. To try the steps at home, start the FMS [without a
-  field](start/index.md).
+  field](start/try-it.md).
 - Half an hour. A phone with [the Galaxia app](app.md) and a board for the first device if you have them: both steps can be left out, or
   done with a simulated device.
 

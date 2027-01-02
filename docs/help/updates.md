@@ -52,4 +52,4 @@ If Galaxia does not open at all, choose **Galaxia - go back to the version befor
 
 ## Still wrong?
 
-- [Installing and updating, the whole guide](../installing.md) · [Tell us](report-a-fault.md)
+- [Updating and going back](../setup/updating.md) · [Installing](../installing.md) · [Tell us](report-a-fault.md)

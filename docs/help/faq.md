@@ -32,7 +32,7 @@ Passing on a changed version needs Team 254's permission; a fork on GitHub for a
 | The game | Written into the program for each season | A [file](../game-definition.md) that you can write and change |
 | Field electronics | A PLC as on FIRST's fields | The PLC, and [small devices](../devices.md) over Wi-Fi, cable or USB |
 | Practice | Matches | Also [driver practice](../practice.md), drills, and [work on robot code](../programming.md) without a match |
-| Setting the field up | By hand | [Galaxia Field](../field-modes.md) sets the radio and the switch |
+| Setting the field up | By hand | [Galaxia Field](../network/modes.md) sets the radio and the switch |
 | Cameras, robot data, phone app | Not part of it | [Cameras](../cameras.md), the [Robot page](../robot-data.md), the [app](../app.md) |
 
 Cheesy Arena has run many real events. Galaxia has not. For an off-season event with many teams, think about that first.
@@ -60,7 +60,7 @@ For a new season somebody has to write the file. See [Game definition](../game-d
 
 ## Can I run it on one laptop?
 
-Yes, to try it. Galaxia FMS, Galaxia Field and Galaxia Driver Station run on one computer with a [pretend field](../field-modes.md#trying-it-without-the-field),
+Yes, to try it. Galaxia FMS, Galaxia Field and Galaxia Driver Station run on one computer with a [pretend field](../network/try-without-a-field.md),
 without a switch, radio or robot. On a real field use two: one runs the field, the other drives.
 
 ## Does it run on a Mac or on Linux?
@@ -93,7 +93,7 @@ No. It can watch the traffic and show who is over the limit. It cannot hold anyb
 No. A stop that goes through the network, a phone or the FMS is an extra stop. Somebody sits at each Driver Station, and the robot's main breaker stays in reach. In a
 match in FMS mode the Driver Station ignores its space bar, says
 [WPILib's guide](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html). Nobody has tried that with Galaxia. So a real match needs stops that were tried
-that day. See [Stopping a robot](../handbook.md#stopping-a-robot).
+that day. See [Stopping a robot](../run/stops.md).
 
 ## Where do I get the phone app?
 

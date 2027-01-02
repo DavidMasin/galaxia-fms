@@ -9,7 +9,7 @@ This is the way from nothing to a field that is ready, for a mentor or student w
 you should have before you go on, and links to the page with the details.
 
 > [!TIP]
-> **Nothing bought yet?** Try Galaxia first, on one computer and without a field: [Start here](../start/index.md).
+> **Nothing bought yet?** Try Galaxia first, on one computer and without a field: [Try it on one computer](../start/try-it.md).
 
 > [!NOTE]
 > Most of Galaxia has been tried with simulated fields, robots and devices, and only parts of it on a real field. So go in this order, and
@@ -55,7 +55,7 @@ other ones: follow that page.
 
 The radio's firmware comes from Vivid-Hosting, not with Galaxia. Put its files (`.img.enc`) into the folder `firmware` in
 `C:\ProgramData\Galaxia`, or choose them on the **Radio** tab. The modes, the radio and the switch are explained in
-[Field modes](../field-modes.md).
+[FMS mode and normal mode](../network/modes.md).
 
 **You should have:** on the **Field** tab, no problem left in the list at the top, apart from those that only go away in step 4.
 
@@ -98,7 +98,7 @@ Until there is an account, everybody on the field's network can control the fiel
 > [!WARNING]
 > Galaxia's stops go through the network, so they are an extra stop. Keep the robot's main breaker within reach. In normal mode the
 > Driver Station's space bar stops the robot, and the field's stops do nothing to it: they reach a robot only in FMS mode with the FMS in
-> control. In a match in FMS mode do not count on it:
+> control ([Stopping a robot](../run/stops.md)). In a match in FMS mode do not count on it:
 > [WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)
 > says the Driver Station ignores it, and that is untried with Galaxia.
 
@@ -114,7 +114,7 @@ Until there is an account, everybody on the field's network can control the fiel
 | Where | Look here |
 |---|---|
 | A setup program does not go on | [Installing: if it does not work](../installing.md#if-it-does-not-work) |
-| Galaxia Field names a problem | Press the button beside it, or read [Field modes](../field-modes.md) |
+| Galaxia Field names a problem | Press the button beside it, or read [When a change fails](../network/modes.md#when-a-change-fails) |
 | The FMS says the computer does not have the address 10.0.100.5 | The cable to the switch is out, the switch is off, or Galaxia Field has not switched to a mode yet. It gives the computer that address |
 | A step of the guide does not get done | [Setting up a new field](../new-field.md#if-it-does-not-work) |
 | A computer has Linux or is a Mac | [What runs there](linux-and-mac.md) |

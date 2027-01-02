@@ -91,4 +91,4 @@ in**. The stops work without it.
 
 ## Still wrong?
 
-- [Everything Galaxia Driver Station does](../field-modes.md#the-driver-station-app) · [The robot](robot.md) · [Tell us](report-a-fault.md)
+- [Everything Galaxia Driver Station does](../network/driver-station-app.md) · [The robot](robot.md) · [Tell us](report-a-fault.md)

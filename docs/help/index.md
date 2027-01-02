@@ -15,7 +15,7 @@ For whoever stands at the field now and something does not work. Find the line t
 > 3. Still moving? Pull the network cable out of its driver station computer. A robot that hears nothing stops by itself. The robot's
 >    main breaker always works, if you can reach it safely.
 >
-> Every stop, and what it does in each mode, is in [Stopping a robot](../handbook.md#stopping-a-robot).
+> Every stop, and what it does in each mode, is in [Stopping a robot](../run/stops.md).
 
 ## First look at what the programs say
 

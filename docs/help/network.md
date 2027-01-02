@@ -36,7 +36,7 @@ Put the problem with **Start here** right first. **One fault hides others**, so 
 | **The field radio is off or unplugged** | Check its power and its cable |
 | **The field radio is starting** | Wait a minute or two |
 | **The field radio does not answer** | Wait two minutes. Check power and cable. Then switch it off, wait ten seconds, and switch it on. If the text says that its port is turned off in the switch, turn the port on in the **Network** tab and press **Apply to switch** |
-| **The field radio is in none of the field's modes** | Hold the mode you want. The change puts the right [firmware](../field-modes.md#radio-firmware-files) on it |
+| **The field radio is in none of the field's modes** | Hold the mode you want. The change puts the right [firmware](../network/radios.md#the-two-firmware-files) on it |
 
 What it says about your robot and its key is on [the robot's page](robot.md#the-robot-does-not-connect).
 
@@ -62,7 +62,7 @@ What it says about your robot and its key is on [the robot's page](robot.md#the-
 - **A match is running in Galaxia**: wait for its end, or abort it on **Match play**.
 - **No firmware for ...**: put the file from Vivid-Hosting into the folder `C:\ProgramData\Galaxia\firmware` of an installed Galaxia, or
   choose it on the **Radio** tab. A Galaxia that was unpacked from a zip has the `firmware` folder beside the program. See
-  [radio firmware files](../field-modes.md#radio-firmware-files).
+  [radio firmware files](../network/radios.md#the-two-firmware-files).
 - **A mode change is already under way**: wait.
 
 **A list opens in place of the change.** Each line that is not green says what is missing, some with a button. Put them right and press **Check again**.
@@ -74,7 +74,7 @@ What it says about your robot and its key is on [the robot's page](robot.md#the-
 |---|---|
 | This computer's address | Galaxia Field needs to run as administrator. Close it and start it from its own icon |
 | The switch | It does not answer, or a port that the field needs is in a VLAN of something else. The text names the port |
-| Radio firmware | The wrong file, or a file whose checksum is not known. See [radio firmware files](../field-modes.md#radio-firmware-files) |
+| Radio firmware | The wrong file, or a file whose checksum is not known. See [radio firmware files](../network/radios.md#the-two-firmware-files) |
 | **Radio as an access point** | The robot's key is not saved. **Radio** tab: enter or make the 6 GHz key, **Save**, and change again |
 
 Then press **Put it back to ...** to return to the mode before, or hold the mode once more: steps that are already right are skipped.
@@ -111,4 +111,4 @@ If a computer has Galaxia Guard, it lets in only the ones that were chosen. See 
 
 ## Still wrong?
 
-- [Field modes and the two programs](../field-modes.md) · [The field network](../field-network.md) · [Tell us](report-a-fault.md)
+- [FMS mode and normal mode](../network/modes.md) · [The field network](../field-network.md) · [Tell us](report-a-fault.md)

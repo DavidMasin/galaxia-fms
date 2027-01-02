@@ -15,7 +15,7 @@ real field, robot, laptops and phone: 28 steps in a safe order, each with what y
 **The page only tells you what to do.** It switches, starts and stops nothing.
 
 > [!WARNING]
-> Know the stops before the robot is on. The robot's main breaker stays within reach in both modes.
+> [Know the stops](run/stops.md) before the robot is on. The robot's main breaker stays within reach in both modes.
 >
 > - **[Normal mode](help/glossary.md#normal-mode):** the space bar of the Driver Station is the stop. The field's stops do nothing to
 >   the robot. The same holds for FMS mode with the driver stations in control.

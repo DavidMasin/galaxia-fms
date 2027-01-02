@@ -7,7 +7,7 @@ description: Which Galaxia setup program goes on which computer, what Windows as
 
 This page puts Galaxia on the computers of a field: which file goes on which computer, what Windows asks, and what you
 should see. It is for whoever sets the field up. To try Galaxia on one computer without a field, see
-[Start here](start/index.md).
+[Try it on one computer](start/try-it.md).
 
 > [!NOTE]
 > Installing, updating and going back are tested on Windows by programs that press the buttons, for each change of the

@@ -48,3 +48,16 @@ In a match do **not** count on the space bar. A robot at rest: main breaker. Nob
 ## Close
 
 Last match committed. Robots off. [Logs](match-logs.md) to the teams. **Setup → Settings → Save Copy of Database**. Programs, computers, then switch and radio.
+
+<style>
+/* Keeps this page on one printed sheet. */
+@media print {
+  @page { margin: 10mm 14mm; }
+  .md-typeset h1 { margin: 0 0 .3em; font-size: 18pt; }
+  .md-typeset h2 { margin: .7em 0 .25em; font-size: 13pt; }
+  .md-typeset p, .md-typeset ol { margin: .3em 0; }
+  .md-typeset ol li { margin-bottom: .1em; }
+  .md-typeset .md-typeset__table { margin: 0 0 .3em; }
+  .md-typeset table:not([class]) :is(th, td) { padding: .35em .8em; }
+}
+</style>

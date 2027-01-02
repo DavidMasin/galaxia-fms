@@ -1,8 +1,16 @@
+---
+title: Game definition reference
+description: Everything a Galaxia game.yaml can say - alliances, phases, elements, points, fouls, rankings and expressions.
+---
+
 # Game definition reference
 
 A game is one YAML file, `games/<id>/game.yaml`. It describes the alliances, the phases of a match, what can be
 scored, the fouls, the rules that turn raw scoring into points and ranking points, and how teams are ranked.
 Nothing about a game lives in Go code.
+
+This is the page to look things up in. To learn it, start with [Write your first game](games/first-game.md). For a quick look at
+one key, use the table of [every key](games/keys.md).
 
 Four examples ship with Galaxia FMS:
 
@@ -61,6 +69,8 @@ alliances:
     - { id: blue, name: Blue, short: B, color: "#1565c0", ds: blue }
 ```
 
+- A file may describe one to four alliances, but only a game with **exactly two alliances of at most three robots** can be
+  chosen for the field for now. Others can be checked, tested and played on Setup → Games, Test match.
 - `short` is one capital letter. Station ids are built from it: `R1`, `R2`, `B1`.
 - `ds` is the colour the driver station and robot are told, `red` or `blue`. The driver station protocol has
   no other colours. If you leave it out, alliances alternate red, blue, red, blue.
@@ -75,7 +85,7 @@ params:
   overdrive: { type: bool, default: true }
 ```
 
-`type` is `int`, `number` or `bool`; it is inferred from `default` if omitted. Read them as
+The settings page refuses a value below `min` or above `max`, and a decimal for an `int`. `type` is `int`, `number` or `bool`; it is inferred from `default` if omitted. Read them as
 `params.bonus_threshold`.
 
 ### match
@@ -118,8 +128,14 @@ match:
 - Any number of phases in any order. A `disabled` phase is a pause.
 - A cue fires at `at: start`, `at: end`, `remaining: <seconds>` or `elapsed: <seconds>`. It can play a `sound`.
   Give it an `id` to let triggers and device outputs react to it.
+- The sounds for a match that come with Galaxia are `match_start`, `phase_end`, `match_end`, `resume`, `warning` and `shift_change`. A
+  name is that of a `.wav` file in `static/audio`. It is not checked: a name without a file plays nothing.
 - `score_grace` is how many seconds after a phase ends an input is still credited to that phase. It covers a
-  ball that was in the air at the buzzer.
+  ball that was in the air at the buzzer. A pause after the phase does not end it early.
+  - What a **sensor** reports in that time always counts for the phase that ended, if the element accepts it.
+  - What a **person** enters counts for the phase that ended only if the element does not accept the phase that runs now.
+    So give a counter `phases: [auto, teleop]`: a ball entered in the pause between them is then an autonomous ball. Without
+    `phases` it belongs to the pause, and earns nothing there if `points` does not list the pause.
 - `ds_game_data` is an expression giving the game-specific string sent to each driver station. It can read
   `station.id`, `station.alliance`, `station.position` and `station.team`.
 - Phase ids `total`, `expr`, `post`, `idle` and `countdown` are reserved.
@@ -178,9 +194,11 @@ Other keys:
 
 - `edit`: who may change the element while the match is running: `device`, `scorer`, `referee`. Default: all.
   A scorer can always edit every element after the match.
-- `phases`: the phases in which live changes are accepted. Default: all.
+- `phases`: the phases in which live changes are accepted. Default: all, pauses too. See `score_grace` [above](#match).
 - `initial`: starting value for a boolean, enum or number. An enum otherwise starts at its first option.
-- `min`, `max`: limits for a counter's total, a number, or a timer (`max` only).
+- `max`: the highest total of a counter, seconds of a timer, or value of a number. A counter and a number refuse what goes
+  above it; a timer stays at it.
+- `min`: the lowest value of a number. A counter never goes below 0, whatever its `min` is.
 - `step`, `unit`: hints for number inputs.
 - `cycle: true`: a change to this element marks the end of a scoring cycle in practice statistics.
 - `ui`: `group`, `widget` (`stepper`, `toggle`, `buttons`, `select`, `timer`, `slider`, `input`), `order`,
@@ -483,6 +501,9 @@ cases:
         rp_total: 3
         stats: { match_points: 44 }
 ```
+
+Parameters are numbers here: write `1` and `0` for a `bool`. [Test a rule](games/testing-rules.md) says which examples to
+write and how to read a failed one.
 
 Only what you list under `expect` is checked. The `state` form is the same one `game score` reads: its file
 has `state:`, and optionally `params:` and `playoff:`, at the top level.

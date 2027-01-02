@@ -84,8 +84,14 @@ nav:
       - try-for-real.md
       - doglog/*
   - Games:
+    - games/index.md
+    - games/first-game.md
+    - games/kickoff-day.md
+    - games/examples.md
+    - games/testing-rules.md
+    - games/editor.md
     - game-definition.md
-    - games/*
+    - games/keys.md
   - Reference:
     - API:
       - api/index.md

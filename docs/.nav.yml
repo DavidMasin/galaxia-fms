@@ -8,11 +8,13 @@ nav:
     - start/*
   - Set up:
     - Install:
+      - setup/index.md
       - installing.md
+      - setup/updating.md
       - new-field.md
       - first-try.md
       - backup.md
-      - setup/*
+      - setup/linux-and-mac.md
     - Network and computers:
       - field-network.md
       - field-modes.md
@@ -89,4 +91,15 @@ nav:
       - Milestones: milestones
     - What is new: releases
   - Help:
-    - help/*
+    - help/index.md
+    - help/robot.md
+    - help/driver-station.md
+    - help/match.md
+    - help/network.md
+    - help/devices.md
+    - help/cameras.md
+    - help/phone.md
+    - help/updates.md
+    - help/glossary.md
+    - help/faq.md
+    - help/report-a-fault.md

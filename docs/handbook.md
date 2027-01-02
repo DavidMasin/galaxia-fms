@@ -202,7 +202,7 @@ About a quarter of an hour before the first match:
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
    some minutes.
 5. Look at **Connections** again when a robot is on.
-6. **Try the stops.** For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press
+6. **Try the stops, with the robot on blocks** so that its wheels turn in the air. For each driver station: put its team in a test match (see [below](#a-quick-match-without-the-queue)), start it, and press
    **E-STOP** in Galaxia Driver Station. The robot must stop. Do the same with every wired button and with **Abort match**, each in a
    new test match. Then press the space bar in one more: if the robot does not stop, the Driver Station ignores it in a match, as
    WPILib's guide says, and nobody may count on it there. After a space bar stop, the robot has to be restarted.
@@ -317,7 +317,8 @@ Open **Match play**.
 3. Press **Commit and post**. The result shows on the displays, and the next match comes onto the field. If somebody is not done, it
    names them and asks first. In practice and test matches only tablets that are open count.
 4. Or press **Commit, same teams again**. It posts the result and puts the same teams back, with the empty stations bypassed. The next
-   press is **Start match**.
+   press is **Start match**, once every team is connected. A team that you bypassed by hand is not bypassed again: it has to be there, or
+   press its **Bypass**.
 5. **Edit results**, if a number is wrong. After posting, press **Correct** beside the shown match result.
 6. **Discard results**, if the match does not count. It is then played again.
 

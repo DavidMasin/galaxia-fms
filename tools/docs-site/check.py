@@ -122,7 +122,7 @@ def check_front_matter(name, text):
 def check_lists(text):
     """What belongs to a point of a list needs four spaces a level on the site; with two or three, which is enough on
     GitHub, the site shows it flat, outside its point."""
-    fence, in_list, after_blank, more = None, False, False, False  # more: in a later paragraph of a point
+    fence, in_list, after_blank, block = None, False, False, 0  # block: how far the text since the last empty line is indented
     for number, line in enumerate(text.split("\n"), 1):
         mark = FENCE.match(line)
         if fence:
@@ -130,17 +130,19 @@ def check_lists(text):
                 fence = None
             continue
         if not line.strip():
-            after_blank, more = True, False
+            after_blank, block = True, 0
             continue
         indent = len(line) - len(line.lstrip(" "))
         point = re.match(r" *(?:[-*+]|\d+[.)]) ", line)
-        if point and more:
+        if after_blank and in_list:
+            block = indent
+        if point and indent < block and block >= 4:
             yield number, "put an empty line before this point of the list, or the site joins it to the text above"
         if not indent:
+            block = 0
             in_list = bool(point) or in_list and not after_blank and not line.startswith(("#", "|", "```", "<"))
         elif in_list and indent % 4 > 1 and (point or after_blank or mark):
             yield number, "indent what belongs to a point of a list by four spaces a level, or the site shows it outside"
-        more = not point and (more or in_list and after_blank and indent >= 4)
         if mark:
             fence = mark[1]
         after_blank = False
@@ -188,6 +190,8 @@ def files_to_check(only):
             if not path.exists():
                 sys.exit(f"{path}: no such file or folder")
         files = [f for f in files if any(f == w or w in f.parents for w in wanted)]
+        if not files:
+            sys.exit("Nothing was checked: give files or folders of docs/.")
     return sorted(files)
 
 

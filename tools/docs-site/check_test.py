@@ -45,9 +45,10 @@ See https://github.com/Galaxia5987/galaxia-fms/blob/main/README.md#status.
         self.assertEqual(2, len(problems(START + "> [!NOTE]\n> No.", "docs/handbook.md")))
 
     def test_lists(self):
-        for good in ("- a\n    - b\n", "- a\n  goes on\n- b\n", "1. a\n\n    ```\n  x\n    ```\n", "- a\n\nText\n\n  more"):
+        for good in ("- a\n    - b\n", "- a\n  goes on\n- b\n", "- a\n    - b\n- c\n", "1. a\n\n    ```\n  x\n    ```\n", "- a\n\nText\n\n  more"):
             self.assertEqual([], list(check.check_lists(good)), good)
-        for bad in "- a\n  - b\n", "1. a\n   - b\n", "1. a\n\n   More.\n", "- a\n  ```\n  x\n  ```\n", "1. a\n\n    More.\n2. b\n":
+        for bad in "- a\n  - b\n", "1. a\n   - b\n", "1. a\n\n   More.\n", "- a\n  ```\n  x\n  ```\n", "1. a\n\n    More.\n2. b\n", \
+                "1. a\n\n    - b\n    - c\n2. d\n3. e\n":
             self.assertEqual(1, len(list(check.check_lists(bad))), bad)
 
     def test_address_on_site(self):

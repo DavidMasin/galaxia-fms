@@ -63,7 +63,13 @@ if the FMS does not want the device, and with `TimeoutError` if it does not answ
 
 ## Pins of a Raspberry Pi
 
-Numbers are BCM numbers, as on most pin charts. All of these go between the pin and ground.
+Numbers are BCM numbers, as on most pin charts. The button and the counter go between the pin and ground. The lamp's pin
+goes to **IN** of a relay board, whose **GND** goes to the Pi's ground.
+
+> [!WARNING]
+> Connect the relay board's **VCC** to **3.3 V**, not to 5 V: on 5 V its inputs can put 5 V on the pin and destroy the Pi. If the
+> relays then do not click, take the **JD-VCC** jumper off and give only **JD-VCC** 5 V. The
+> [stack light](examples.md#for-a-board) is wired like this.
 
 ```python
 from galaxia import Device, gpio

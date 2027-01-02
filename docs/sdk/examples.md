@@ -22,10 +22,16 @@ people who want to build and program a field device themselves. To have one with
 > [!WARNING]
 > **The stop box is an extra stop.** It goes through Wi-Fi and the FMS. The Driver Station's own stop and the robot's main breaker stay
 > within reach.
+>
+> **In two modes it stops no robot:** in **Normal mode** and in
+> [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
+> There only the Driver Station's own stop and the main breaker stop a robot.
 
 > [!WARNING]
 > **The light strip needs its own 5 V supply**: 60 lights at full white take up to 4 A. Put a fuse that fits the wire at the supply, join
 > all the grounds, and do not connect USB while the board gets its 5 V from that supply.
+> The picture shows no fuse, and names the level shifter only in its small print. Wire both: **Lights** in
+> [Build your field's electronics](../electronics/index.md) has them in its drawing.
 
 The pictures show an ESP32. The pins of a Pico W are in the folder of each example.
 
@@ -45,7 +51,7 @@ The pictures show an ESP32. The pins of a Pico W are in the folder of each examp
 
     ![Wiring of the arcade button on an ESP32: every wire is listed in the README of the example](../images/sdk/wiring-arcade-button.svg)
 
-    A big button that starts the match.
+    A big button that starts the match. Robots can move at once: put it only where the person who presses it sees the whole field.
 
     Boards: ESP32, Pico W. Channel: digital.
 
@@ -85,7 +91,7 @@ The pictures show an ESP32. The pins of a Pico W are in the folder of each examp
 
     ![Wiring of the stop box on an ESP32: every wire is listed in the README of the example](../images/sdk/wiring-estop-box.svg)
 
-    An extra stop button for one driver station, without a cable.
+    An extra stop button for one driver station, without a cable. It stops no robot in two modes: see the warning above.
 
     Boards: ESP32, Pico W. Channel: safety stop.
 

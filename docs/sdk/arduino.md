@@ -83,6 +83,11 @@ what the counter is for on **Setup → Field electronics**.
 This one has a button, a lamp on a relay board, a light strip and a gate motor. Until the FMS is there, the strip blinks amber.
 
 > [!WARNING]
+> Connect the relay board's **VCC** to **3.3 V**, not to 5 V: on 5 V its inputs can put 5 V on the pin and destroy the board. If the
+> relays then do not click, take the **JD-VCC** jumper off and give only **JD-VCC** 5 V (**VIN** on the ESP32). The
+> [stack light](examples.md#for-a-board) is wired like this.
+
+> [!WARNING]
 > A motor needs its own driver and supply, never a pin of the board. Keep hands away from a part that the field can move, and
 > have a switch that cuts its power.
 

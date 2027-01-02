@@ -61,7 +61,7 @@ Without the strip you need only the board, the beams and a USB charger. The stri
 3. Load the board with **Goal counter**: [Load an ESP32 DevKit](boards.md#load-an-esp32-devkit).
 4. Look at the number on the page. It must stand still while nothing passes. Then tighten the screws.
 5. Drop **20 pieces** through, one after another, as fast as in a match. The number must go up by 20. Do this before every event.
-6. Approve it and give it its job: [Add your first sensor](../tutorial-first-sensor.md#4-approve-it).
+6. Approve it and give it its job: [Add your first sensor](../tutorial-first-sensor.md).
 
 The board counts by itself and sends the total, so a slow Wi-Fi loses no piece. If the board restarts while it is away from the FMS, what it counted in that time is lost.
 

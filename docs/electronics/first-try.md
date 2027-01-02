@@ -61,7 +61,7 @@ No button at hand? Touch a wire from pin 13 to GND.
 2. In the FMS, open **Setup → Devices** and approve it.
 3. Within a few seconds the page says "Ready: it works with the FMS."
 
-The board does nothing in a match yet, because its parts have no jobs. [Add your first sensor](../tutorial-first-sensor.md#5-give-it-its-job) shows how to give
+The board does nothing in a match yet, because its parts have no jobs. [Add your first sensor](../tutorial-first-sensor.md) shows how to give
 them one.
 
 Then pull the USB cable and plug the board into the charger. It should come back in the FMS by itself.

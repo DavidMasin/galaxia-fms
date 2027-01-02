@@ -88,6 +88,7 @@ flowchart TB
 | **The pages** | |
 | `web/` | Every page's Go side, and the API |
 | `templates/`, `static/` | The HTML of the pages; their JavaScript, CSS, pictures and sounds |
+| `font/` | The fonts of the PDF reports |
 | `websocket/` | Live messages to the browsers |
 | `notices/`, `push/` | The bell, and telling a locked phone |
 | `webhook/`, `partner/` | Telling other programs; The Blue Alliance, Nexus and others |

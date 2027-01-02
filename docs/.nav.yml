@@ -50,10 +50,14 @@ nav:
       - robot/*
     - Phone app:
       - app.md
+      - app/get.md
+      - app/connect.md
       - app-practice.md
       - robot-on-the-phone.md
+      - app/notices.md
+      - app/everything.md
       - app-android.md
-      - app/*
+      - app/build.md
   - Field electronics:
     - Build your field's electronics:
       - electronics/index.md

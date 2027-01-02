@@ -90,4 +90,7 @@ An E-stop that was pressed during a match stays until that match is over, also a
 - Pull the box's network cable once: the station must stop within about a second.
 - Leave time for it. A match does not start while a stop box is missing or its fault is not cleared.
 
-[The exact rules](../devices.md#safety) are in the reference.
+## Next
+
+- [Look after the devices](look-after.md): the check before an event, and what each warning means
+- [The exact rules](../devices.md#safety) of stops, in the reference

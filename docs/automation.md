@@ -63,7 +63,7 @@ an automation, see what keeps a match from starting, call people onto the field,
 - Stops do not go through here. An emergency stop, the field stop and a stop device work with the automations paused,
     full of mistakes or broken.
 - A sensor that dies does not stop a match. Automations that need it do not start, and a check that needs it says so.
-- An automation stops at the first step that cannot be done and says so on Match Play. It does not go on as if a part had
+- An automation stops at the first step that cannot be done and says so on Match play. It does not go on as if a part had
     moved.
 
 ## Moving parts
@@ -117,8 +117,11 @@ Wire a gate switch so that it is **on when the gate is closed**. A broken wire t
 - **Ignore for this match** lets a match start with a check that fails. It counts again in the next match.
 
 Who may do what ([accounts.md](accounts.md)): anybody who may stop a match may pause, end an automation, stop moving
-parts and switch outputs off. Field operators and technicians may start things and hold moving parts. Referees may
-signal that people can enter. Only admins and technicians change what is set up.
+parts and switch outputs off. Mentors, field operators and field technicians may start things and hold moving parts. Referees may
+signal that people can enter too. Only admins, mentors and field technicians change what is set up.
+
+**Next:** [Look after the devices](devices/look-after.md), and [what a stop button does](devices/stop-buttons.md) to the moving
+parts. The rest of this page is for several games and for people who edit the setup as text.
 
 ## Several games
 

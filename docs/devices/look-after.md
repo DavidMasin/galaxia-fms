@@ -90,3 +90,8 @@ into firmware that you update this way.
 | To forget it and what it does | **Remove it**. If it connects again, it is a new device |
 
 A match still waits for a device that is missing? It has a stop job, or **A match waits for it** is on.
+
+## Next
+
+- [Add a device](add-a-device.md)
+- [What a stop button does](stop-buttons.md), before you let anybody near a moving part

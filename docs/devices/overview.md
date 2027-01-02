@@ -40,7 +40,7 @@ flowchart TD
 | **Setup → Automation** | Things that happen by themselves, moving parts, and checks before a match |
 | **Run → Field control** | For a tablet beside the field: move parts by hand, stop them, signal that the field is safe |
 
-If your field has accounts, these need an admin or a technician ([accounts](../accounts.md)).
+If your field has accounts, these need an admin, a mentor or a field technician ([accounts](../accounts.md)).
 
 ## What do you want to do?
 

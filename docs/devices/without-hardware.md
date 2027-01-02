@@ -17,11 +17,11 @@ counts like a real one.
 
 1. Open **Setup → Devices** and press **Virtual devices**.
 2. Press one of the seven kinds: **Button**, **Beam-break counter**, **E-stop box**, **Analog sensor**, **RFID reader**,
-   **LED strip (30 px)** or **Stack light (4 relays)**. Give it a name and press **Create**.
+    **LED strip (30 px)** or **Stack light (4 relays)**. Give it a name and press **Create**.
 3. It waits for approval, as a real board does. [Add it](add-a-device.md) on **Setup → Field electronics**, with a job.
 4. Go back to **Virtual devices** and use it: **+1** on a counter, **Press** or **Hold** on a button, **STOP** on a stop box. Lights
-   show there what a real one would show.
-   ![The Virtual devices page with a button, a stop box and an LED strip](../images/devices/virtual-devices.png)
+    show there what a real one would show.
+    ![The Virtual devices page with a button, a stop box and an LED strip](../images/devices/virtual-devices.png)
 
 On **Setup → Field electronics**, **Add a device → Just try it** makes the same devices.
 
@@ -83,9 +83,9 @@ Let it in, and it says `Approved: inputs count from now on.` Now type:
 ## Two more
 
 - **A ready-made device:** `galaxia-device-setup` acts as any of them, with its cable pulled or its power cut
-  ([Ready-made devices](ready-made.md#try-one-before-you-buy-anything)).
+    ([Ready-made devices](ready-made.md#try-one-before-you-buy-anything)).
 - **A phone:** open `/panels/element` of the FMS on a phone. It becomes a counter, a button and a light. **Add a device → A phone or
-  tablet** shows a code to scan.
+    tablet** shows a code to scan.
 
 ## What this does not tell you
 

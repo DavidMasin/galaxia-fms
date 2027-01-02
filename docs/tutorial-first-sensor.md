@@ -21,9 +21,9 @@ test match.
 - An original ESP32 DevKit board ("ESP32-WROOM-32 DevKit") and a USB cable that carries data.
 - An infrared break-beam pair, such as Adafruit 2167: a sender with 2 wires and a receiver with 3 wires.
 - A computer with Python and a copy of the [repository](https://github.com/Galaxia5987/galaxia-fms). PlatformIO, the program that
-  loads the board, comes with `pip install platformio`.
+    loads the board, comes with `pip install platformio`.
 - Galaxia FMS running, on a network that the board can join over 2.4 GHz Wi-Fi. Write down the FMS computer's address on that
-  network, here `10.0.100.5`.
+    network, here `10.0.100.5`.
 
 ## 1. Choose the game
 
@@ -89,14 +89,14 @@ galaxia: waiting for approval on the FMS Devices page
 ## 5. Let it in and give it its job
 
 1. In the FMS, open **Setup → Field electronics**. **Red goal beam break** is waiting under **New here**. Press **Set it up**.
-   ![The new device waiting under New here](images/devices/waiting.png)
+    ![The new device waiting under New here](images/devices/waiting.png)
 2. Under **Where it is**, press **Red side**. Then press **This is ours, go on**. The FMS now drops the board's connection once, so that it
-   comes back with its new rights. That takes a second or two.
+    comes back with its new rights. That takes a second or two.
 3. **Balls through goal** is the board's counter. Press **Choose**. The guide offers **Count game pieces**, **Balls**, for **Red**: press
-   **Use this**, then **Next**.
-   ![The job Count game pieces, with Balls and Red chosen](images/devices/choose-a-job.png)
+    **Use this**, then **Next**.
+    ![The job Count game pieces, with Balls and Red chosen](images/devices/choose-a-job.png)
 4. Pass a hand through the beam. The page ticks the counter off: **Works**.
-   ![The counter is ticked off](images/devices/try-it.png)
+    ![The counter is ticked off](images/devices/try-it.png)
 5. Press **Next**, then **Done**.
 
 ## 6. Watch it count
@@ -171,6 +171,6 @@ Without a terminal: [make a virtual device](devices/without-hardware.md) and pre
 
 - [Field devices](devices/overview.md): everything else a device can do
 - [More examples](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples): a start button, a stack light, an LED strip, a stop
-  box, a match timer, a scale and a tag reader
+    box, a match timer, a scale and a tag reader
 - [The libraries](sdk/index.md) for ESP32, Raspberry Pi Pico W and Python
 - [Build your field's electronics](electronics/index.md): power, cases, and what to buy

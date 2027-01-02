@@ -17,16 +17,18 @@ guide does not offer.
 
 - The device is let in ([Add a device](add-a-device.md)).
 - The right game is active. Bindings belong to one game and one **field profile**, a named setup such as "gym". The page shows
-  both at the top. You choose them on **Setup → Settings**.
+    both at the top. You choose them on **Setup → Settings**.
 
 ## Make a binding
 
 1. Open **Setup → Bindings** and press **Add input binding**.
 2. A card appears that reads as a sentence. Choose in it the device, its input, and what happens.
-   ![A binding card: when the red goal beam break counts, add the count to Balls for Red](../images/devices/binding.png)
+    ![A binding card: when the red goal beam break counts, add the count to Balls for Red](../images/devices/binding.png)
 3. Open **More options** to say when it counts:
-   - **Only during**: the periods of the match in which it counts. None chosen means all of them.
-   - For a button or switch: **Invert**, and **Debounce**, how many milliseconds the input must be steady before it counts.
+
+    - **Only during**: the periods of the match in which it counts. None chosen means all of them.
+    - For a button or switch: **Invert**, and **Debounce**, how many milliseconds the input must be steady before it counts.
+
 4. Trigger the sensor. The card shows its value under **Now**.
 5. Press **Save**. The FMS checks every change. A set with a mistake cannot be saved, and the card says what is wrong.
 6. Play a test match with every station bypassed, and trigger the sensor again. The score changes.

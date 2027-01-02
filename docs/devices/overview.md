@@ -26,7 +26,7 @@ flowchart TD
 
 - **Nothing is let in by itself.** Until you do it, what a new device sends counts for nothing.
 - **A device does not know the game.** It says "my counter is at 12". You say on a page what that means. The same board works
-  for next year's game.
+    for next year's game.
 - **The FMS knows each device again.** It comes back by itself after a restart or a lost connection.
 
 ## The pages in the FMS

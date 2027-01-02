@@ -46,12 +46,12 @@ Do this before every event, with a phone in your hand.
 
 1. Open **Setup → Field electronics** on your phone and press **Check the field**.
 2. Walk from device to device. Press each button and release it, pass something through each beam, press and release each stop.
-   The page ticks it off by itself.
+    The page ticks it off by itself.
 3. For a light, press **Show** and then **It works** or **It does not**. Something that moves does so only while you hold its
-   button.
+    button.
 
-   > [!WARNING]
-   > Look at the part before you hold the button, and keep hands away from it.
+    > [!WARNING]
+    > Look at the part before you hold the button, and keep hands away from it.
 
 4. Go on until the page says **Everything works**.
 

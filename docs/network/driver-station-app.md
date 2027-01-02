@@ -50,7 +50,7 @@ They stand along the right edge of the screen. Nothing covers them, and a press 
 
 | When | E-STOP | A-STOP |
 |---|---|---|
-| FMS mode, linked to Galaxia | stops your station through the FMS, until it is reset | stops your robot in autonomous |
+| FMS mode, linked to Galaxia | stops your station through the FMS, until the match is over and the button is released | stops your robot in autonomous |
 | FMS mode, not linked yet | says **May stop nothing in a match: use the field's E-stop** | the same |
 | **FMS mode, driver stations in control** | presses the space bar of the Driver Station on this computer: **only the robot this computer drives**. The FMS's own E-stops do nothing to a robot in this mode | off |
 | Normal mode, or no FMS | presses that space bar too: **only the robot this computer drives** | off |

@@ -187,13 +187,13 @@ About a quarter of an hour before the first match:
    open when you sign in to Windows.
 2. On the field computer, look at the **Field** tab of Galaxia Field:
 
-   ![The Field tab of Galaxia Field, in FMS mode](images/handbook/field-modes.jpg)
+    ![The Field tab of Galaxia Field, in FMS mode](images/handbook/field-modes.jpg)
 
-   - (1) What is wrong, what to do about it, and a button where the app can do it. Start with the first line. The number on the
-     **Field** tab counts them. What the field only waits for, such as a robot that is still off, stands apart.
-   - (2), (3) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
-   - (4) **Equipment**: the radio, the switch and this computer should say **OK**.
-   - (5) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
+    - (1) What is wrong, what to do about it, and a button where the app can do it. Start with the first line. The number on the
+      **Field** tab counts them. What the field only waits for, such as a robot that is still off, stands apart.
+    - (2), (3) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
+    - (4) **Equipment**: the radio, the switch and this computer should say **OK**.
+    - (5) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
 3. Hold **FMS mode**, if it is not in use. It checks everything first. If it shows a list, put right what it names, then press **Check
    again** or **Switch anyway**.
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
@@ -453,9 +453,10 @@ SystemCore that has internet. Setting it up is once, beside the robot and at hom
 2. **Give the teams their logs**, if they want them: **Run**, **Match logs**, choose the team, **Download**. The file opens in any
    browser.
 
-   ![The match logs of a team](images/handbook/match-logs.jpg)
+    ![The match logs of a team](images/handbook/match-logs.jpg)
 
-   What the file holds and how to read it is in [Match logs](run/match-logs.md).
+    What the file holds and how to read it is in [Match logs](run/match-logs.md).
+
 3. **Save the event:** **Setup**, **Settings**, **Save Copy of Database**. Put the file on a thumb drive. It holds the
    teams, matches and results, and the accounts too, so do not give it away.
 4. **After a change in the setup** (a new device, account or cable), also make a backup of the field: **Setup**, **Back up and move**. Give

@@ -7,7 +7,7 @@ description: Nine small field devices with their wiring and program, and three e
 
 Small projects to copy and change, each with a list of parts, a wiring picture, the program and the job to choose in the FMS. For
 people who want to build and program a field device themselves. To have one without programming, take a
-[ready-made device](../electronics/index.md).
+[ready-made device](https://galaxia5987.github.io/galaxia-fms/devices/ready-made/).
 
 > [!NOTE]
 > **Tried in simulation only.** Every ESP32 program here builds without a warning. None has run on a real board yet, as far as we
@@ -20,12 +20,12 @@ people who want to build and program a field device themselves. To have one with
 > supplies, and never switch mains voltage with a relay board.
 
 > [!WARNING]
-> **The stop box is an extra stop.** It goes through Wi-Fi and the FMS. The Driver Station's own stop and the robot's main breaker stay
-> within reach.
+> **The stop box is an extra stop.** It goes through Wi-Fi and the FMS. The robot's main breaker stays within reach.
 >
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
+> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
 
 > [!WARNING]
 > **The light strip needs its own 5 V supply**: 60 lights at full white take up to 4 A. Put a fuse that fits the wire at the supply, join
@@ -149,8 +149,8 @@ The pictures show an ESP32. The pins of a Pico W are in the folder of each examp
     mpremote reset
     ```
 
-4. Press **Approve** on **Setup → Devices**, and choose its job on **Setup → Field electronics**. The README of each example has the
-   same job as YAML for **Setup → Bindings**.
+4. On **Setup → Field electronics**, let the device in and give it its job: [Add a device](https://galaxia5987.github.io/galaxia-fms/devices/add-a-device/). A stop box
+    stops nothing until it has its job. The README of each example has the same job as YAML for **Setup → Bindings**.
 
 ## For robot code
 

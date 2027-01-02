@@ -6,7 +6,7 @@ description: Which Galaxia library to use for an ESP32, a Pico W, a Raspberry Pi
 # The libraries
 
 These libraries connect a board, a program or robot code to Galaxia FMS with a few lines of code. This section is for people
-who write such a program. Nothing to program? Take a [ready-made device](../electronics/index.md): a stop button, a team light,
+who write such a program. Nothing to program? Take a [ready-made device](https://galaxia5987.github.io/galaxia-fms/devices/ready-made/): a stop button, a team light,
 a timer or a sensor.
 
 > [!NOTE]
@@ -38,7 +38,8 @@ sensors and asks for lamps.
 - A **channel** is one thing on it: an **input**, such as a button, or an **output**, such as a lamp. It has an id too, such as
   `count`.
 - The **token** is the device's password. Each device has its own.
-- A device that the FMS does not know waits until somebody presses **Approve** on **Setup → Devices**. Until then it can send
+- A device that the FMS does not know waits until somebody lets it in. **Approve** on **Setup → Devices** is the short
+  way; [Setup → Field electronics](https://galaxia5987.github.io/galaxia-fms/devices/add-a-device/) also gives it its job. Until then it can send
   nothing and is told nothing but the clock and the state of the match.
 - What a channel is *for* is not in your program. Somebody chooses it in the FMS, on **Setup → Field electronics**.
 
@@ -84,12 +85,12 @@ Each library has functions to change this: for a servo that should stay where it
 
 > [!WARNING]
 > None of this is a safety device. A part that can hurt somebody needs a guard, a fuse and a stop button that cuts its power. A
-> stop button through a library and the FMS is an extra stop: the Driver Station's own stop and the robot's main breaker stay
-> within reach.
+> stop button through a library and the FMS is an extra stop: the robot's main breaker stays within reach.
 >
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
+> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
 
 ## Next
 

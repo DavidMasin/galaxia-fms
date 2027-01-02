@@ -160,12 +160,12 @@ library connects again, and only then may it hear its outputs.
 - **Sends a heartbeat every 200 ms if it has a stop button**, and wires the button normally closed: [Safety](../devices.md#safety).
 
 > [!WARNING]
-> A stop button through your own program and the FMS is an extra stop. The Driver Station's own stop and the robot's main breaker stay
-> within reach.
+> A stop button through your own program and the FMS is an extra stop. The robot's main breaker stays within reach.
 >
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
+> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
 
 ## If it does not work
 

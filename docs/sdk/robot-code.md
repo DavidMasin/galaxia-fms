@@ -1,13 +1,13 @@
 ---
 title: Robot code
-description: The Galaxia library for robot code in Java, Kotlin and Python - where the file goes, the smallest program, how to try it at home.
+description: The Galaxia library for robot code in Java, Kotlin and Python - where the file goes, and the smallest program.
 ---
 
 # Robot code
 
 How to put Galaxia's library into a robot project, so that the code reads the field's sensors and asks for its lamps while you
-work on the robot. What you can do with it, and how to switch it on in the FMS, is in
-[The field for the programmers](../programming.md#robot-code).
+work on the robot. This is only the short start. The whole guide is
+[The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/).
 
 > [!NOTE]
 > **Tried in simulation only.** Both libraries, Java and Python, ran on WPILib's own NetworkTables 2027.1 beta against the FMS's
@@ -74,57 +74,13 @@ class MyRobot(wpilib.TimedRobot):
 
 Kotlin uses the Java file as it is: `private val beam = Field.sensor("goal/beam")`.
 
-Somebody has to allow the lamp once, on **Run → Programming**. `Field.problem()` says so when it is not allowed. Anything that
+Somebody has to allow the lamp once, on **Run → Programming**: [Switch it on at the field](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/#3-switch-it-on-at-the-field). `Field.problem()` says so when it is not allowed. Anything that
 could move is refused.
 
-## 3. Count shots
+## The rest
 
-A counter also sees what passes between two loops. Make it when the robot starts, not at the moment of the shot.
-
-In Java:
-
-```java
-private final Field.Counter goals = Field.sensor("goal/beam").counter();
-
-private void onShot() {
-  goals.reset();
-  Field.mark("shot");  // A moment for a stopwatch and for the recording.
-}
-
-private boolean isIn() {
-  return goals.get() > 0;
-}
-```
-
-In Python, inside the robot's class and with `self.goals = field.sensor("goal/beam").counter()` in `__init__`:
-
-```python
-def on_shot(self):
-    self.goals.reset()
-    field.mark("shot")  # A moment for a stopwatch and for the recording.
-
-def is_in(self):
-    return self.goals.get() > 0
-```
-
-## 4. Say which code is on the robot
-
-**Java and Kotlin:** copy [galaxia-build.gradle](https://github.com/Galaxia5987/galaxia-fms/blob/main/sdk/robot/java/galaxia-build.gradle) beside `build.gradle`, and
-add this as the last line of `build.gradle`:
-
-```groovy
-apply from: "galaxia-build.gradle"
-```
-
-**Python:** `field.start()` once, as above.
-
-The FMS then shows the project, the Git commit and the time of the build. Everybody who reaches the robot can read these, also at
-a competition, so the names of the computer and its user are left out.
-
-## At home
-
-The pretend field stands in for the field beside WPILib's simulator:
-[At home, without the field](../programming.md#at-home-without-the-field).
+[The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/) is the whole guide: count shots, switch it on at the field, say which code is on the robot, and
+try it at home with the pretend field. [Every function](robot-code-reference.md) is the reference.
 
 ## If it does not work
 
@@ -137,6 +93,7 @@ The pretend field stands in for the field beside WPILib's simulator:
 
 ## Next
 
+- [The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/), the whole guide
 - [Every function of this library](robot-code-reference.md)
 - [A shot counter and a cycle timer](examples.md#for-robot-code)
 - [The topics on NetworkTables](../programming.md#the-topics), for AdvantageScope and Elastic

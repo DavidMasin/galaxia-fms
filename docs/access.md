@@ -53,7 +53,7 @@ There is one rule for each side, and the page puts them together:
   end time: a device on the list stays there until somebody takes it off. When the robot does not
   answer, or wants a password, the page says so; the password is typed on the field's computer.
 
-  ![The robot's list, switched on: every device says Kept out in the column Robot](images/people/robot-list.png)
+    ![The robot's list, switched on: every device says Kept out in the column Robot](images/people/robot-list.png)
 
 - **Computers that work on the robot** are the laptops that were let in to put code on it, and those that ask
   ([joining.md](joining.md)). It takes the permission **Let computers in to the robot**.

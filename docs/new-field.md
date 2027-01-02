@@ -56,7 +56,8 @@ You should see "... is set up." at the top of the page.
 - After step 2 the FMS asks for a login. Displays, results and cameras stay open to everybody on the network.
 - If you typed the field's address in the app, compare the check code with the one in step 3. If the app shows another one, somebody else answers
   in this field's name: do not sign in.
-- The page is for admins and technicians. Steps 1 to 3 take an admin. A technician can do steps 4 and 5. Step 6 takes an admin or an operator.
+- The page opens for admins, mentors and technicians. Steps 1 to 3 take an admin. All three can do steps 4 and 5. Step 6 takes an admin or a
+  mentor. The page says "An admin or operator" there, but an operator cannot open it.
 
 ## If it does not work
 

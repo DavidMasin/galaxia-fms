@@ -97,13 +97,15 @@ Until there is an account, everybody on the field's network can control the fiel
 
 > [!WARNING]
 > Galaxia's stops go through the network, so they are an extra stop. Keep the robot's main breaker within reach. In normal mode the
-> Driver Station's space bar stops the robot. In a match in FMS mode do not count on it:
+> Driver Station's space bar stops the robot, and the field's stops do nothing to it: they reach a robot only in FMS mode with the FMS in
+> control. In a match in FMS mode do not count on it:
 > [WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)
 > says the Driver Station ignores it, and that is untried with Galaxia.
 
 ## Then
 
 - [ ] A copy of the whole field, in one file: [Back up a field and move it](../backup.md).
+- [ ] [Updating and going back](updating.md), when a newer version is out.
 - [ ] [The handbook](../handbook.md), for an evening at the field.
 - [ ] [Build your field's electronics](../electronics/index.md), and [the cameras](../cameras.md), when you want them.
 
@@ -115,4 +117,5 @@ Until there is an account, everybody on the field's network can control the fiel
 | Galaxia Field names a problem | Press the button beside it, or read [Field modes](../field-modes.md) |
 | The FMS says the computer does not have the address 10.0.100.5 | The cable to the switch is out, the switch is off, or Galaxia Field has not switched to a mode yet. It gives the computer that address |
 | A step of the guide does not get done | [Setting up a new field](../new-field.md#if-it-does-not-work) |
+| A computer has Linux or is a Mac | [What runs there](linux-and-mac.md) |
 | Anything else | [Something is wrong](../help/index.md) |

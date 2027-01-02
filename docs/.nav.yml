@@ -12,11 +12,13 @@ nav:
     - start/site-map.md
   - Set up:
     - Install:
+      - setup/index.md
       - installing.md
+      - setup/updating.md
       - new-field.md
       - first-try.md
       - backup.md
-      - setup/*
+      - setup/linux-and-mac.md
     - Network and computers:
       - network/index.md
       - field-network.md

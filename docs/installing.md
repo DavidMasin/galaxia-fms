@@ -1,135 +1,205 @@
-# Installing and updating on Windows
+---
+title: Installing on Windows
+description: Which Galaxia setup program goes on which computer, what Windows asks and what to answer, the cameras, removing, and what to do when it fails.
+---
 
-Two setup programs come with each release. Each installs what one computer needs. A third one,
-`galaxia-cameras-setup.exe`, is for the [field cameras](#the-cameras) and runs on both.
+# Installing on Windows
 
-| Setup program | For | Installs | Programs go to | Settings and data go to |
-|---|---|---|---|---|
-| `galaxia-field-setup.exe` | the field computer | Galaxia Field, Galaxia FMS, Galaxia Device Setup and Galaxia Guard | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
-| `galaxia-ds-setup.exe` | the driver station computer | Galaxia Driver Station and Galaxia Guard | `%LOCALAPPDATA%\Programs\Galaxia` | `%LOCALAPPDATA%\Galaxia` |
+This page puts Galaxia on the computers of a field: which file goes on which computer, what Windows asks, and what you
+should see. It is for whoever sets the field up. To try Galaxia on one computer without a field, see
+[Start here](start/index.md).
 
-Neither folder is shared on the network. Do not run Galaxia from a shared folder: another computer could change the
-program, and on the field computer it runs as administrator.
+> [!NOTE]
+> Installing, updating and going back are tested on Windows by programs that press the buttons, for each change of the
+> code. Windows' own questions (SmartScreen and the administrator) are described from Windows, and were not part of those
+> tests. Tell us how it went: <https://github.com/Galaxia5987/galaxia-fms/issues>
 
-These two leave the camera, livestream and robot follow programs alone (see [cameras.md](cameras.md) and
-[live-stream.md](live-stream.md)).
+## What you need
+
+- Two computers with 64-bit Windows: the **field computer**, which runs the field and the matches, and the **driver station
+  computer**, which a robot is driven from.
+- The password of an administrator on the field computer.
+- The setup programs of **one** release, on a thumb drive or downloaded on each computer.
+
+## Which file for which computer
+
+Open [the newest release](https://github.com/Galaxia5987/galaxia-fms/releases/latest). The files are at the bottom, under **Assets**. You need only
+these:
+
+| File | For | What it installs |
+|---|---|---|
+| `galaxia-field-setup.exe` | The field computer | Galaxia Field, Galaxia FMS, Galaxia Device Setup and Galaxia Guard |
+| `galaxia-ds-setup.exe` | The driver station computer | Galaxia Driver Station and Galaxia Guard |
+| `galaxia-cameras-setup.exe` | Both, only if you have [field cameras](#the-cameras) | The camera and livestream programs |
+
+The other files are for special cases:
+
+| File | For |
+|---|---|
+| `galaxia-field-pc....zip`, `galaxia-ds-pc....zip`, `SHA256SUMS.txt.sig` | The Update button takes these by itself |
+| `galaxia-fms....windows.x64.zip` with `start-simulation.bat` | Trying Galaxia on one computer, without a field |
+| `galaxia-fms....linux.x64.zip`, `...macos....zip` | [Linux or a Mac](setup/linux-and-mac.md) |
+| `galaxia-cameras....zip` | A Raspberry Pi with a camera |
+| `galaxia-sc-setup.exe`, `galaxia-mock-systemcore....zip` | A Raspberry Pi 5 as a [robot controller](https://github.com/Galaxia5987/galaxia-fms/blob/main/mock-systemcore/README.md) |
+| `SHA256SUMS.txt` | [Checking a download](#is-my-download-the-real-one) |
 
 ## Installing
 
-Do the field computer first, then the driver station computer, and not while a match is running.
+Do the field computer first, then the driver station computer. Do not install while a match is running.
 
-1. Close Galaxia on that computer. On the driver station, disable the robot first: the stop panel closes too.
-2. Run the setup program. It is not signed, so Windows may show "Windows protected your PC": press **More info**, then
-   **Run anyway**. The field computer's also asks for an administrator.
-3. Choose where your settings and data come from. It lists the older copies it finds, the one used last on top; another
-   folder can be added. They are **copied**: the older folder stays as it is and still works.
-4. Press **Install**.
+1. **Close Galaxia** on that computer, if an older one is open.
 
-After that, use the new shortcuts on the desktop and in the Start menu (Galaxia Device Setup, for field electronics, and
-Galaxia Guard, for [who can open this computer](computers.md), are only in the Start menu). What you do in the older folder no longer shows
-in the installed one, so do not go on with both: delete the old shortcuts. If an older copy still runs when you start an
-installed program, the installed one says so and offers to close it. For Galaxia FMS you close the older window yourself.
+    > [!WARNING]
+    > On the driver station computer, disable the robot first. The stop panel of Galaxia Driver Station closes too.
 
-An older Galaxia on one computer and a new one on the other work together, so the two need not change on the same day.
+2. **Run the setup program.** It carries no certificate that Windows knows, so Windows may say "Windows protected your PC":
+   press **More info**, then **Run anyway**. The field computer's then asks whether it may make changes to this computer:
+   press **Yes**. The one for the driver station computer needs no administrator.
 
-The setup program of the field computer allows its programs in Windows' firewall (the rule "Galaxia (installed programs)")
-and removes that when it is uninstalled. If Windows still asks, allow it: an unanswered question blocks the program.
+    You should see a window with the version and the computer it is for, such as "Galaxia 1.6.1 for the field computer".
 
-**Back to the older folder:** close the installed programs and start the old ones where they were. They have the settings
-and matches of the day you installed. If accounts were made since, and you want to take `event.db` along to the older
-version, run the installed `galaxia-fms.exe -forget-accounts` first.
+3. **Settings and data.** On a new field, leave **Start new**. If you used Galaxia before, it lists the folders it finds, the one
+   used last on top. A folder that is not in the list: type it under **Another folder with Galaxia in it** and press **Add**.
+
+    The settings are copied. The older folder stays as it is.
+
+4. **Start with Windows.** Leave the ticks on, unless you want to open the programs yourself ([what they do](#what-starts-with-windows)).
+5. Press **Install**. After some seconds it says "Galaxia ... is installed." Press **Close**. The program opens by itself: Galaxia Field
+   on the field computer, Galaxia Driver Station on the other.
+
+![The setup program on the field computer, with an older Galaxia found and both ticks on](images/setup/install-field.png)
+
+From now on use the icons on the desktop. Galaxia Device Setup (for field electronics) and Galaxia Guard (for
+[who can open this computer](computers.md)) are only in the Start menu.
+
+**If you had an older copy,** delete its shortcuts. What you do in the older folder no longer shows in the installed Galaxia, so do
+not go on with both. If the older one still runs, the installed one says so.
+
+An older Galaxia on one computer and a new one on the other work together, so both need not change on the same day.
+
+Next: [the order of setting up a field](setup/index.md#3-set-up-galaxia-field).
 
 ### What starts with Windows
 
-- **Field computer:** Galaxia Field starts when you sign in, without the administrator question. Galaxia FMS starts too
-  once the field is found in FMS mode. Both can be left out in the setup program.
-- **Driver station computer:** Galaxia Driver Station starts when you sign in.
+- **Field computer:** Galaxia Field starts when you sign in to Windows, without the administrator question. Galaxia FMS starts too
+  once the field is found in FMS mode.
+- **Driver station computer:** Galaxia Driver Station starts when you sign in. It is installed for one Windows user: another user of
+  that computer runs the setup program once more.
 
-To change this later, run the same setup program again.
+To change this later, run the same setup program again and change the ticks. Its button then says **Check and repair**.
+
+### Windows' firewall
+
+The setup program of the field computer lets Galaxia FMS and Galaxia Field through, as the rule "Galaxia (installed programs)", and
+removes that when Galaxia is removed. If Windows still asks, allow it: an unanswered question blocks the program, and
+then no driver station, tablet or phone finds the field.
+
+### Is my download the real one?
+
+Take the files only from [the releases page](https://github.com/Galaxia5987/galaxia-fms/releases). To check one, open PowerShell in the folder it is in:
+
+```
+Get-FileHash galaxia-field-setup.exe
+```
+
+The long number must be the one beside that file in the release's `SHA256SUMS.txt`, whether the letters are large or small.
+
+## Where everything is
+
+| | Programs | Settings and data |
+|---|---|---|
+| Field computer | `C:\Program Files\Galaxia` | `C:\ProgramData\Galaxia` |
+| Driver station computer | `%LOCALAPPDATA%\Programs\Galaxia` | `%LOCALAPPDATA%\Galaxia` |
+| Cameras | `%LOCALAPPDATA%\Programs\Galaxia cameras` | `%LOCALAPPDATA%\Galaxia cameras`, recordings in `Documents\field-cameras` |
+
+To open such a folder, type its name into the address line of the File Explorer.
+
+None of them is shared on the network. Do not run Galaxia from a shared folder: another computer could change the
+program, and on the field computer it runs as administrator.
+
+## Back to the older folder
+
+This is for a Galaxia that you copied by hand before there were setup programs.
+
+1. Close the installed programs.
+2. Start the old ones where they were. They have the settings and matches of the day you installed.
+
+If accounts were made since, and you want to take the newer `event.db` along to an older version, take the accounts out first.
+Close Galaxia FMS, open a Command Prompt and run this, with your version in the place of `1.6.1`:
+
+```
+"C:\Program Files\Galaxia\versions\1.6.1\galaxia-fms.exe" -forget-accounts
+```
+
+It deletes every account and then starts Galaxia FMS. Close it before you copy the file.
 
 ## The cameras
 
 `galaxia-cameras-setup.exe` puts the camera and livestream programs on a Windows computer. It holds the same programs as
-`galaxia-cameras.<version>.zip`, which is still there for the Raspberry Pi and for doing it by hand.
+`galaxia-cameras.<version>.zip`, which is still there for the Raspberry Pi and for doing it by hand. The other two setup programs
+do not touch the cameras.
 
 1. Close the window of an older camera program. The older `galaxia-cameras` folder stays as it is, for the way back.
-2. **Driver station computer first:** run it, look that **Driver station computer** is chosen, and press **Install**. If
-   people sign in to your FMS, put in an API token of the role Team first (in the FMS: Setup, Accounts). Windows then asks for
-   permission to let the cameras in: press **Yes**.
+2. **Driver station computer first:** run it, look that **Driver station computer** is chosen, and press **Install**. Windows
+   asks for permission to let the cameras in: press **Yes**. If you do not see the question, look for a flashing shield in the taskbar.
+
+    If people sign in to your FMS, fill in **FMS token** before you press **Install**: in the FMS, make an API token with the role
+    Team ([Accounts](accounts.md)). Without it, nothing is filmed when the robot is enabled.
+
 3. **Field computer:** run it, look that **Field computer** is chosen, and press **Install**. It shows a code. Compare
    it on the cameras page of the driver station computer and press **Let it in**.
 
-It knows the two computers by their addresses, 10.0.100.20 and 10.0.100.5. It asks for no administrator except for that
-permission, and changes nothing else of Galaxia.
+Another computer with cameras takes **Another computer with cameras**; you then choose its cameras on the page that opens.
+
+It knows the two computers by their addresses, 10.0.100.20 and 10.0.100.5, and says so when your choice does not fit. It asks for
+no administrator except for that permission, and changes nothing else of Galaxia. What to do with the cameras is in
+[Cameras](cameras.md).
 
 - **A newer version:** run the newer setup program on each computer. Settings, recordings and the token stay. The
   Update button does not update the cameras.
-- **Where things are:** what it unpacked is in `%LOCALAPPDATA%\Programs\Galaxia cameras` (`check.bat`, the guides, the Raspberry
-  Pi's files). What runs, and its settings, is in `%LOCALAPPDATA%\Galaxia cameras`.
 - **Removing:** on the camera setup page (Start menu, **Galaxia Camera Setup**) turn off starting with Windows and
-  stop the program, then delete those two folders and the shortcuts. Recordings are in `Documents\field-cameras`.
+  stop the program. Then delete the two folders in [the table above](#where-everything-is) and the shortcuts. The recordings stay
+  in `Documents\field-cameras`.
 
 ## Updating
 
-Press **Look for a new version**, then **Update to ...**, under **Version and updates**: on the Setup tab of Galaxia
-Field, and at the bottom of Galaxia Driver Station. Nothing is looked for or installed without a press. Update the field
-computer first, as the driver station asks it whether a match is running.
-
-1. The release is downloaded from GitHub, and its signature and checksum are checked. One that is damaged, or not signed
-   with Galaxia's own key, is thrown away.
-2. It is unpacked beside the version in use, and each file is checked.
-3. The programs close, the data is copied to `before updates` in the data folder (the last 5 copies are kept), and the
-   new version starts.
-4. If the new version does not start or does not answer, the version before comes back by itself, with the data from
-   before, and the page says why.
-
-If the power goes in the middle, the computer has one whole version afterwards: the one before or the new one.
-
-The programs are away for about half a minute. On the driver station, disable the robot first: the stop panel closes too.
-Until it is back, the space bar stops the robot. Do not install during a match: there the Driver Station may ignore the
-space bar.
-
-**Every computer of the field and its version** is listed in the same place in Galaxia Field: Galaxia FMS and each driver
-station that has found the field, also those that are off now (kept for 30 days, or until you press **Forget**). When a
-computer that runs has another version, a line on the first page of both programs says so. Old and new work together, but
-give them the same version before an event. Each computer is updated at that computer: only the person there can see that the
-robot is disabled. The camera computers have their own list, on the cameras page of the driver station computer.
-
-**It is refused** while a match is running or not committed, while the field changes its mode, or while the practice timer
-runs. A match that starts during the download stops the download. Galaxia Driver Station also refuses when it lost
-the field in the last 10 minutes, since nobody can then say whether a match is running.
-
-**Going back:** press **Go back to ...** in the same place. The version before the last update is kept. You choose the
-settings and data: today's, which keeps the matches since the update, or those from before the update, which loses them. In
-both cases a copy of today's is made in `before updates` first. A version that keeps the robot keys beside the settings
-goes on with those it had; keys made since the update are not in it, and if the folder was shared on the network, none
-are. People then make their key again. A field app from before the driver stations' keys forgets which driver stations
-were let in when it saves, so let them in again after going back.
-
-**If Galaxia does not open at all,** close what is left of it and choose **Galaxia - go back to the version before** in the
-Start menu. It keeps today's data.
-
-**Without the internet:** take the newer setup program there on a thumb drive and run it. The same rules hold.
+Later versions come with a button in Galaxia Field and Galaxia Driver Station. How that goes, and how to go back, is in
+[Updating and going back](setup/updating.md).
 
 ## Removing
 
-Close the programs, then use Windows' **Installed apps**. Settings and data stay in their folder.
+Close the programs, then use Windows' **Installed apps**: **Galaxia (field computer)** or **Galaxia (driver station computer)**.
+Settings and data stay in their folder.
 
-A guard that was put on this computer stays on, with an update too, as it runs from a folder of its own. Take it off first, with
-**Galaxia Guard** in the Start menu. To put a newer one on, open it there after an update and answer **Yes**.
+Two things stay on, since they run from folders of their own. Take them off first if you do not want them:
 
-Galaxia Join, which brings this computer to the robot ([joining.md](joining.md)), stays too, for the same reason. Take it off with
-**Galaxia Join** in the Start menu.
+- **Galaxia Guard**, if you put it on this computer: open **Galaxia Guard** in the Start menu. It also stays as it is when Galaxia is
+  updated. To put a newer one on, open it there after the update and answer **Yes**.
+- **Galaxia Join**, which brings this computer to the robot ([A new laptop to the robot](joining.md)): open **Galaxia Join** in the
+  Start menu.
 
-## When something is wrong
+## If it does not work
 
-- `switch.log` in the programs folder tells what happened in each change of version.
-- `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log` are in the data folder.
-- If the event's file is damaged, Galaxia FMS says so when you open it, and names the folders with earlier copies.
-- Running the setup program of the installed version again, with Galaxia closed, checks every file, puts damaged ones back
-  and repairs shortcuts, the firewall rule and the start with Windows.
+| What you see | What to do |
+|---|---|
+| "Close Galaxia FMS first", and **Install** is grey | Close the program it names. It goes on by itself |
+| "Nothing was installed: Windows' question has to be answered with Yes" | Run it again and press **Yes**. Without an administrator it cannot be installed on the field computer |
+| "This folder holds none of event.db, galaxia-field.yaml" | It is not the folder that Galaxia ran from. Look for the one with those files. On the driver station computer the file is `galaxia-ds.yaml` |
+| "Your settings and data could not be copied, so nothing was installed: ... it is in use" | The older Galaxia FMS still runs from that folder. Close it and press **Install** again |
+| "Version ... is installed, which is newer than this one" | You have an older setup program. To go back, use [the button for it](setup/updating.md#going-back) |
+| "... holds the programs of the driver station computer" | Each folder takes one kind. Use the setup program for this computer |
+| "A Galaxia FMS that was copied by hand runs from ..." | An old shortcut started the older copy. When no match is running, close its window and start Galaxia FMS from the desktop |
+| "Galaxia does not start", or a file is missing | Close Galaxia and run the setup program of the same version again. **Check and repair** checks every file, puts damaged ones back, and repairs shortcuts, the firewall rule and the start with Windows |
+| "An older camera program runs from ...: close its window first" | Close that window and press **Try again** |
+| "Galaxia FMS cannot start", and the event's file is named | See [When the database is damaged](backup.md#when-the-database-is-damaged) |
+| It opens, but other computers do not find it | In Galaxia Field, on the **Field** tab, press **Open the firewall** if it is there. It is also the sixth question of the **Setup guide** on the **Setup** tab |
+
+What happened is written in `galaxia-field.log`, `galaxia-fms.log` and `galaxia-ds.log` in the folder for settings and data, and in
+`switch.log` in the folder for the programs. More help: [Something is wrong](help/index.md).
 
 ## Signing a release
+
+For whoever publishes Galaxia. To install it, you need nothing of this.
 
 GitHub builds the releases, so somebody who got into the GitHub account could put their own program there, and on the
 field computer it would run as administrator. That is why the Update button takes only a release that was signed with a

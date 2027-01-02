@@ -87,10 +87,11 @@ A rule for an address, or for a network adapter (MAC address), is weaker. Both c
 > It is **one more** stop, never the only one.
 
 - **In FMS mode** Galaxia can stop robots: E-stop, A-stop and aborting the match.
-- **In normal mode** Galaxia cannot stop a robot. The E-STOP button of Galaxia Driver Station then presses the space bar of the Driver Station on
+- **In FMS mode, driver stations in control, and in normal mode** Galaxia cannot stop a robot: its stops, also those on a phone, do
+  nothing to it. Each driver stops their own robot. The E-STOP button of Galaxia Driver Station then presses the space bar of the Driver Station on
   that same computer, and stops only the robot that is driven from there.
-- **The Driver Station's own stop** is the first one outside a match: Enter disables, the space bar E-stops. In a match, connected to an FMS, the
-  Driver Station ignores both keys.
+- **The Driver Station's own stop** is the first one wherever Galaxia does not hold the robots: Enter disables, the space bar E-stops. In a
+  match connected to an FMS, WPILib's guide says, the Driver Station ignores both keys. That was not tried with Galaxia.
 - **The robot's main breaker** always works. Somebody who can reach it safely stands by.
 
 Once logins are on, stopping takes an account too. Every role except Team and Viewer may stop any robot, and a team's account its own. So sign

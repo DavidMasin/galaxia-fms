@@ -48,6 +48,13 @@ extra_css:
 plugins:
   - search
   - awesome-nav
+  # For a copy that opens from a folder (tools/docs-site/build.sh offline).
+  - offline:
+      enabled: !ENV [DOCS_OFFLINE, false]
+
+# The title and description of the pages that can have no front matter.
+hooks:
+  - tools/docs-site/hooks.py
 
 markdown_extensions:
   - tables

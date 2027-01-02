@@ -1,11 +1,11 @@
 ---
-title: Who can reach what
+title: "API: who can reach what"
 description: "Galaxia FMS API: the devices and computers on the field's network, and what each can reach."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Who can reach what
+# API: who can reach what
 
 The devices and computers on the field's network, and what each can reach. The address, signing in and errors are on [The API](../index.md).
 

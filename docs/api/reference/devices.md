@@ -1,11 +1,11 @@
 ---
-title: Field devices
+title: "API: field devices"
 description: "Galaxia FMS API: field devices, their jobs, firmware and moving parts."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Field devices
+# API: field devices
 
 Field devices, their jobs, firmware and moving parts. The address, signing in and errors are on [The API](../index.md).
 

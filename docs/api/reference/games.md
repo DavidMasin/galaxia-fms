@@ -1,11 +1,11 @@
 ---
-title: Games
+title: "API: games"
 description: "Galaxia FMS API: the active game and the game definitions."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Games
+# API: games
 
 The active game and the game definitions. The address, signing in and errors are on [The API](../index.md).
 

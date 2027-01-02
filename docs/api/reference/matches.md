@@ -1,11 +1,11 @@
 ---
-title: Matches, teams and results
+title: "API: matches, teams and results"
 description: "Galaxia FMS API: the match on the field, running it, the schedule, rankings, teams, exports and stops."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Matches, teams and results
+# API: matches, teams and results
 
 The match on the field, running it, the schedule, rankings, teams, exports and stops. The address, signing in and errors are on [The API](../index.md).
 

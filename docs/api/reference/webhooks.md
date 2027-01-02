@@ -1,11 +1,11 @@
 ---
-title: Webhooks
+title: "API: webhooks"
 description: "Galaxia FMS API: adding webhooks and reading their delivery log."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Webhooks
+# API: webhooks
 
 Adding webhooks and reading their delivery log. The address, signing in and errors are on [The API](../index.md).
 

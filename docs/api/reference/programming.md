@@ -1,11 +1,11 @@
 ---
-title: The Programming page
+title: "API: the Programming page"
 description: "Galaxia FMS API: sensors, outputs and stopwatches for the people who write the robot's code."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# The Programming page
+# API: the Programming page
 
 Sensors, outputs and stopwatches for the people who write the robot's code. The address, signing in and errors are on [The API](../index.md).
 

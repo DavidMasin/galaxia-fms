@@ -1,11 +1,11 @@
 ---
-title: Automations and the field's outputs
+title: "API: automations and the field's outputs"
 description: "Galaxia FMS API: what the field does by itself, and switching its outputs off."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Automations and the field's outputs
+# API: automations and the field's outputs
 
 What the field does by itself, and switching its outputs off. The address, signing in and errors are on [The API](../index.md).
 

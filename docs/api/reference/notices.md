@@ -1,11 +1,11 @@
 ---
-title: Notices
+title: "API: notices"
 description: "Galaxia FMS API: the list of what somebody at the field should know now."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Notices
+# API: notices
 
 The list of what somebody at the field should know now. The address, signing in and errors are on [The API](../index.md).
 

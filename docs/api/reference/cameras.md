@@ -1,11 +1,11 @@
 ---
-title: Cameras
+title: "API: cameras"
 description: "Galaxia FMS API: the field's cameras."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Cameras
+# API: cameras
 
 The field's cameras. The address, signing in and errors are on [The API](../index.md).
 

@@ -1,11 +1,11 @@
 ---
-title: Galaxia Field
+title: "API: Galaxia Field"
 description: "Galaxia FMS API: a fixed list of routes that the FMS passes on to Galaxia Field."
 ---
 
 <!-- Written by tools/docs-gen/api.py from docs/openapi.yaml. Change that file, not this one. -->
 
-# Galaxia Field
+# API: Galaxia Field
 
 A fixed list of routes that the FMS passes on to Galaxia Field. The address, signing in and errors are on [The API](../index.md).
 

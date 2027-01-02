@@ -52,7 +52,7 @@ If your field has accounts, these need an admin or a technician ([accounts](../a
 | Let a device in and give it a job | [Add a device](add-a-device.md) |
 | Let a sensor change the score in a special way | [Score from a sensor](score-from-a-sensor.md) |
 | Make lights follow the match | [Lights and LED strips](lights.md) |
-| Add a stop button | [Stop buttons](stop-buttons.md) |
+| Add a stop button | [What a stop button does](stop-buttons.md) |
 | Make something happen by itself, or move something | [What the field does by itself](../automation.md) |
 | Use a Raspberry Pi | [A Raspberry Pi as a device](raspberry-pi.md) |
 | Find out what is wrong, replace a board, check the field | [Look after the devices](look-after.md) |
@@ -61,4 +61,4 @@ If your field has accounts, these need an admin or a technician ([accounts](../a
 
 > [!WARNING]
 > A device is never the only way to stop a robot. Keep the Driver Station's own stop and the robot's main breaker within
-> reach. [Stop buttons](stop-buttons.md) says what a stop on the field can and cannot do.
+> reach. [What a stop button does](stop-buttons.md) says what a stop on the field can and cannot do.

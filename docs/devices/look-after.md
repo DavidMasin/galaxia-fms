@@ -36,7 +36,7 @@ Press a device to read what is wrong, what to do, and what happened to it since 
 | "... stays on" | The sensor is blocked, or a button or its wire is stuck, for 2 minutes |
 | "Battery at ..." | Charge it. It warns under 20 % |
 | "A job does not work" | The game or the device changed. Give that part a new job |
-| "A stop is held" | See [Stop buttons](stop-buttons.md#after-a-stop) |
+| "A stop is held" | See [What a stop button does](stop-buttons.md#after-a-stop) |
 
 ## Check the field
 

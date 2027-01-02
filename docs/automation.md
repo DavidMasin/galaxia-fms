@@ -95,7 +95,7 @@ Anything that can catch a hand is marked as a moving part: by its board (`"movin
 | What happens | Lamps, LEDs and sounds | Moving parts | The match |
 |--------------|------------------------|--------------|-----------|
 | The FMS is closed in its window or for an update | Off at once, on every board | Off at once | |
-| The FMS crashes, or its PC sleeps | Off after a second with the boards' ready-made programs, unless a channel is set to keep; a program of your own decides for itself | Off within a second, if the board marks them as moving | [Stop buttons](devices/stop-buttons.md) say what a stop does |
+| The FMS crashes, or its PC sleeps | Off after a second with the boards' ready-made programs, unless a channel is set to keep; a program of your own decides for itself | Off within a second, if the board marks them as moving | [What a stop button does](devices/stop-buttons.md) |
 | The FMS starts again | Set again from what is in force | Locked until a person lets them move | |
 | The devices' Wi-Fi goes away | As above | Off within a second, as above | Goes on, except for a stop device: its silence stops |
 | A device restarts | Gets its outputs again, but a horn waits to be asked anew | Stays off until asked again | Goes on |

@@ -19,7 +19,8 @@ someone who can use a terminal and a little Python. For a plain button or beam, 
 - The FMS at `10.0.100.5`, the usual address. For another one, change `FMS_ADDRESS` at the top of `galaxia_device.py`.
 
 > [!WARNING]
-> A Raspberry Pi's pins take 3.3 V. A sensor that gives 5 V damages it. Wire with the power off, and never connect a motor or an LED
+> A Raspberry Pi's pins take 3.3 V. A sensor or a relay board that puts 5 V on a pin damages it. Use only a relay board with VCC and
+> JD-VCC apart: jumper off, VCC on 3.3 V, JD-VCC on 5 V. Wire with the power off, and never connect a motor or an LED
 > strip's supply to a pin.
 
 ## Install
@@ -44,7 +45,7 @@ Then take the Pi to the field. It shows up on **Setup → Field electronics** as
 |------|-----------|------|
 | `button` | GPIO 17 | A button from the pin to ground |
 | `count` | GPIO 27 | The output of a beam sensor, or a switch, from the pin to ground |
-| `light` | GPIO 22 | An LED with a 220 Ω resistor to ground, or the input of a relay board |
+| `light` | GPIO 22 | An LED with a 220 Ω resistor to ground, or the input of a relay board whose VCC is on 3.3 V (see the warning) |
 
 Leave out what you do not need.
 

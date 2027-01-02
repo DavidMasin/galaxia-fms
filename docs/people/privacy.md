@@ -143,7 +143,8 @@ that everybody can read: write "Driver 1" there when guests are on the network.
 
 ## To be sure that nothing leaves
 
-Unplug the cable that brings the internet to the field. Everything at the field goes on working.
+Unplug the cable that brings the internet to the field, and see that no computer, phone or robot of the field has another way out: a second
+Wi-Fi, mobile data, or a robot set up for driving from home. Galaxia cannot check that for you. Everything at the field goes on working.
 
 ## Where to go next
 

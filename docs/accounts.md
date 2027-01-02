@@ -79,7 +79,9 @@ then has a quarter of an hour left, with [a warning of its own](access.md#when-a
 
 > [!WARNING]
 > A phone on Wi-Fi is never the only emergency stop. Keep a wired button and the robot's main breaker within reach. The Driver Station's
-> own stop (Enter disables, the space bar E-stops) works outside a match; in a match with the FMS the Driver Station ignores those keys.
+> own stop (Enter disables, the space bar E-stops) is the first one in normal mode and in **FMS mode, driver stations in control**, where
+> Galaxia's stops do nothing to a robot. In a match connected to the FMS, WPILib's guide says, the Driver Station ignores those keys; that
+> was not tried with Galaxia.
 
 ## Finding the field
 

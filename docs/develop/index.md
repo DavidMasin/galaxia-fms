@@ -20,26 +20,26 @@ You do not need a field, a switch, a radio or a robot. Everything below runs on 
 
 1. Get the code:
 
-   ```
-   git clone https://github.com/Galaxia5987/galaxia-fms.git
-   cd galaxia-fms
-   ```
+     ```
+     git clone https://github.com/Galaxia5987/galaxia-fms.git
+     cd galaxia-fms
+     ```
 
 2. Build it. The first time takes a minute or so, as Go downloads the libraries:
 
-   ```
-   go build
-   ```
+     ```
+     go build
+     ```
 
-   There is now a file `galaxia-fms` in the folder, or `galaxia-fms.exe` on Windows.
+     There is now a file `galaxia-fms` in the folder, or `galaxia-fms.exe` on Windows.
 
 3. Start it, in the same folder:
 
-   ```
-   ./galaxia-fms -dev
-   ```
+     ```
+     ./galaxia-fms -dev
+     ```
 
-   On Windows, leave out the `./`. The last line says `Serving HTTP and HTTPS requests on port 8080`.
+     On Windows, leave out the `./`. The last line says `Serving HTTP and HTTPS requests on port 8080`.
 
 4. Open <http://localhost:8080>. You see Galaxia's first page.
 
@@ -81,44 +81,44 @@ Run these before you send a change. GitHub runs them again on your pull request.
 
 1. **Format** the code, and look for mistakes that Go can find:
 
-   ```
-   go fmt ./...
-   go vet -composites=false -hostport=false -structtag=false ./...
-   ```
+     ```
+     go fmt ./...
+     go vet -composites=false -hostport=false -structtag=false ./...
+     ```
 
-   Both should print nothing. The three checks are off because code from Cheesy Arena does not pass them.
+     Both should print nothing. The three checks are off because code from Cheesy Arena does not pass them.
 
 2. **Run all Go tests.** This takes some minutes:
 
-   ```
-   go test ./...
-   ```
+     ```
+     go test ./...
+     ```
 
-   Each line should start with `ok` or end with `[no test files]`. Close any running Galaxia first: one of the tests plays an
-   evening of matches on the real program and needs its ports. While you work, run only the part you change, such as
-   `go test ./field -run TestName`.
+     Each line should start with `ok` or end with `[no test files]`. Close any running Galaxia first: one of the tests plays an
+     evening of matches on the real program and needs its ports. While you work, run only the part you change, such as
+     `go test ./field -run TestName`.
 
 3. **Check the games**, if you changed a game file or the engine:
 
-   ```
-   ./galaxia-fms game validate games
-   ./galaxia-fms game test games
-   ```
+     ```
+     ./galaxia-fms game validate games
+     ./galaxia-fms game test games
+     ```
 
 4. **Test the JavaScript** of the FMS pages, with Node.js. In PowerShell or the Command Prompt, use Git Bash for this one:
 
-   ```
-   node --test static/js/*_test.js
-   ```
+     ```
+     node --test static/js/*_test.js
+     ```
 
 5. **Test the cameras page in a browser**, if you changed something in `camera/` or `stream/`. It needs Node.js and ffmpeg:
 
-   ```
-   cd camera/browser
-   npm ci
-   npx playwright install chromium
-   npm test
-   ```
+     ```
+     cd camera/browser
+     npm ci
+     npx playwright install chromium
+     npm test
+     ```
 
 ### Play a whole evening
 
@@ -142,13 +142,13 @@ laptop, robot values, a power cut. Never run a rehearsal on the computer of a re
 ## Send a change
 
 1. Read [the one rule that matters most](one-rule.md), and
-   [`AGENTS.md`](https://github.com/Galaxia5987/galaxia-fms/blob/main/AGENTS.md) for how code is written here.
+     [`AGENTS.md`](https://github.com/Galaxia5987/galaxia-fms/blob/main/AGENTS.md) for how code is written here.
 2. Fork the repository on GitHub and make a branch in your fork.
 3. Make the change, with a test for it. If it changes what a person sees or types, change the guide in `docs/` in the same
-   commit.
+     commit.
 4. Write commit messages as a short order, such as "Fix driver station TCP reads".
 5. Open a pull request. Say what changed and which tests you ran. Add a picture if a page looks different. Say what you could not
-   try on real equipment.
+     try on real equipment.
 6. Leave the file `VERSION` alone: a new number there [makes a release](releasing.md).
 
 Found a fault and do not want to repair it yourself? Write it in

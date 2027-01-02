@@ -14,9 +14,9 @@ Galaxia FMS is a changed version of [Cheesy Arena](https://github.com/Team254/ch
 Team 254 and its contributors. The whole history of Cheesy Arena is in the history of this repository.
 
 - **From Cheesy Arena:** match control, the connection to the driver stations, the network settings, schedules, playoffs and
-  publishing to The Blue Alliance.
+    publishing to The Blue Alliance.
 - **Made for Galaxia:** games from a file, field devices, practice, the event stream and the API, new displays, the field and
-  driver station apps, the cameras and the phone app.
+    driver station apps, the cameras and the phone app.
 
 Galaxia FMS is not connected to or approved by Team 254 or *FIRST*.
 
@@ -54,17 +54,17 @@ they can go into any team's code.
 ## Libraries
 
 - **In the Go programs:** the full list with versions is
-  [`go.mod`](https://github.com/Galaxia5987/galaxia-fms/blob/main/go.mod). Among them are bbolt (the database), Mochi MQTT (the
-  broker for the devices), expr (the expressions in game files), Gorilla WebSocket, goldmark (the handbook in the FMS),
-  wireguard-go and gVisor (robot keys).
+    [`go.mod`](https://github.com/Galaxia5987/galaxia-fms/blob/main/go.mod). Among them are bbolt (the database), Mochi MQTT (the
+    broker for the devices), expr (the expressions in game files), Gorilla WebSocket, goldmark (the handbook in the FMS),
+    wireguard-go and gVisor (robot keys).
 - **In the browser pages:** Bootstrap, jQuery, Chart.js, Handlebars, Moment.js, Popper, Tempus Dominus and a QR code generator.
-  They lie in [`static/js/lib/`](https://github.com/Galaxia5987/galaxia-fms/tree/main/static/js/lib), with their notices where
-  their makers put one.
+    They lie in [`static/js/lib/`](https://github.com/Galaxia5987/galaxia-fms/tree/main/static/js/lib), with their notices where
+    their makers put one.
 - **In the phone app:** Expo and React Native; the list is
-  [`app/package.json`](https://github.com/Galaxia5987/galaxia-fms/blob/main/app/package.json).
+    [`app/package.json`](https://github.com/Galaxia5987/galaxia-fms/blob/main/app/package.json).
 - **In the firmware of the ready-made devices:** the Arduino core for the ESP32 and eight libraries, some of them under the LGPL.
-  [`NOTICE.md`](https://github.com/Galaxia5987/galaxia-fms/blob/main/NOTICE.md) has each with its version and licence, and says how
-  to use a changed one.
+    [`NOTICE.md`](https://github.com/Galaxia5987/galaxia-fms/blob/main/NOTICE.md) has each with its version and licence, and says how
+    to use a changed one.
 - **This site:** [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/).
 
 ## If you add something

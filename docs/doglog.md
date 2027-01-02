@@ -182,3 +182,10 @@ S3-compatible** then, and give the same address. This has not been tried.
 - The check leaves files under `galaxia/setup-check/` and a run `galaxia-setup-check-...` for a few seconds. If it is cut off
     there, the next check takes them away.
 - For a try without the real services, `GALAXIA_DOGLOG_API` allows a storage at an `http://` address.
+
+## Where to go next
+
+- [Try films and DogLog for real](try-for-real.md): the first evening with a real robot, in order.
+- [What is sent, and how to mend it](doglog/sending.md): a run that is missing, and deleting.
+- [Room in the cloud](doglog-room.md): which films go, how large they are, and what they cost.
+- [Open in DogLog Studio](doglog/studio.md): from a film to the graphs at the same second.

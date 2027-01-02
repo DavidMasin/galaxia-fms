@@ -77,6 +77,7 @@ This board has no USB socket. You need a USB to serial adapter with **3.3 V** si
     | GND | GND |
 
     The long rows also have pins called TXD and RXD. Those are other pins (IO17 and IO5). Do not use them for loading.
+
 2. Join **IO0** to **GND** with a wire.
 3. Give the board 5 V.
 4. Press **Load this board**.

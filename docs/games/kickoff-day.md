@@ -54,6 +54,11 @@ That list is your `elements`. Getting it right saves the most work.
 - [ ] Write the phases: their lengths, and pauses in which the robots are off.
 - [ ] Add the sounds the manual lists, and `score_grace`, the seconds in which something still counts after a phase ends.
 
+> [!WARNING]
+> From here on, **Start match** makes real robots drive. Keep people off the field, and keep the Driver Station's own stop and
+> the robot's main breaker within reach. Stops that go through the FMS are an extra stop, not the only one. Read
+> [Running matches](../running-matches.md) first.
+
 Save and choose the game. **Your drivers can already drive the real match times.**
 
 ### 3. What can be scored
@@ -97,6 +102,10 @@ Only if you will run a tournament.
 - [ ] What the audience sees beside the score.
 
 ### 9. Sensors and lights
+
+> [!WARNING]
+> A binding can also move things. Before you connect anything that moves, clear the field around it and keep its power switch
+> within reach.
 
 The game file does not say which sensors your field has. Connect them on **Setup → Bindings**
 ([how](../devices.md#bindings)). The 2025 report has

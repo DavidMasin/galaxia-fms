@@ -20,7 +20,7 @@ Until there is one, every page is open to everybody on the field's network, and 
 1. On the field's own computer, open `http://localhost:8080/setup/users` (**Setup → Accounts**).
 1. Make the account there, or scan the code beside the form with the app. The setup code in it is only shown on that
    computer and changes when the FMS starts again: being on the field's Wi-Fi is not enough to take the field.
-1. Choose whether control needs a login. It does unless you turn that off: Match Play, the panels and Setup then ask for
+1. Choose whether control needs a login. It does unless you turn that off: Match play, the panels and Setup then ask for
    an account, while displays, overlays, cameras and results stay open. The app asks who you are either way.
    What stays open is listed under [What is open without a login](people/security.md#what-is-open-without-a-login).
 

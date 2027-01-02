@@ -30,7 +30,7 @@ making the first account takes more: the field computer itself, or the setup cod
 
 | Open to everybody on the network | Needs an account |
 |---|---|
-| The displays, the match list, results, rankings and reports | Match Play, the panels, the practice queue's settings |
+| The displays, the match list, results, rankings and reports | Match play, the panels, the practice queue's settings |
 | Match logs, teams, the schedule | Everything under Setup, and the list of the teams' Wi-Fi keys |
 | The list of field devices, the cameras' names and whether they work, and the event stream | The robot's page, its recordings and code; changing devices |
 | The practice and programming pages, to look at | Running practice, trying devices |

@@ -5,7 +5,7 @@ description: Turn a Raspberry Pi 5 into a mock SystemCore that the field, the Dr
 
 # A Raspberry Pi 5 as a robot controller (mock SystemCore)
 
-For a team that wants to write and try code for the [SystemCore](https://galaxia5987.github.io/galaxia-fms/help/glossary/#systemcore), the robot controller of 2027, without having one. A
+For a team that wants to write and try code for the [SystemCore](../help/glossary.md#systemcore), the robot controller of 2027, without having one. A
 Raspberry Pi 5 runs the SystemCore's own image, and a kit from Galaxia adds what the Pi lacks: the team's address, the CAN buses, the battery
 voltage and a Robot Signal Light.
 

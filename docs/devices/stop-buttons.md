@@ -29,7 +29,7 @@ build a stop box, and show it to everybody who runs a match.
 | **Normal mode** | **Does not stop a robot.** The FMS has no link to it |
 
 In the last two rows, the Driver Station's own keys are the stop. A stop button of the field stops the field's
-[moving parts](../automation.md#moving-parts) in every mode. [Field modes](../field-modes.md) explains the modes.
+[moving parts](../automation.md#moving-parts) in every mode. [Field modes](../network/modes.md) explains the modes.
 
 ## The three stops
 

@@ -1,4 +1,4 @@
-# The documentation site, https://galaxia5987.github.io/galaxia-fms/ (tools/docs-site/README.md).
+# The documentation site, https://fms.galaxia5987.com/ (tools/docs-site/README.md).
 # A pull request that changes it builds and checks it, and keeps the built site with the run ("docs-site"): unpack it
 # and open index.html. A push to main publishes it on GitHub Pages, which has to be turned on once in the repository:
 # Settings, Pages, Source: GitHub Actions. Once a week every link that leaves the site is asked whether it still answers.

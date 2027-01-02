@@ -39,6 +39,13 @@ func TestHandbook(t *testing.T) {
 	}
 }
 
+// The address of the documentation site stands in mkdocs.yml, which the program does not carry.
+func TestGuidesUrl(t *testing.T) {
+	settings, err := os.ReadFile(filepath.Join("..", "mkdocs.yml"))
+	assert.Nil(t, err)
+	assert.Contains(t, string(settings), "\nsite_url: "+guidesUrl+"\n")
+}
+
 func TestGuidePage(t *testing.T) {
 	assert.Equal(t, "practice/", guidePage("practice.md"))
 	assert.Equal(t, "help/glossary/", guidePage("help/glossary.md"))

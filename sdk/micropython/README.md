@@ -1,6 +1,6 @@
 # Galaxia for MicroPython (Raspberry Pi Pico W and Pico 2 W)
 
-**The guide is on the documentation site: [Pico W](https://galaxia5987.github.io/galaxia-fms/sdk/micropython/).**
+**The guide is on the documentation site: [Pico W](https://fms.galaxia5987.com/sdk/micropython/).**
 
 `galaxia.py` connects a Pico W to Galaxia FMS. Same ideas and names as the Arduino library; the protocol is in
 [docs/devices.md](../../docs/devices.md) and the behaviour shared by all SDKs in [sdk/README.md](../README.md).

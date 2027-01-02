@@ -153,4 +153,4 @@ Something behaves differently on yours? [Tell us](https://github.com/Galaxia5987
 | Connect a sensor or a button | [Recipes](field-app-recipes.md) |
 | Look at it without equipment | [Try it without a field](try-without-a-field.md) |
 | Open a firewall | [Ports and the firewall](ports.md) |
-| Put something right | [Connections and health](connections-and-health.md) and [Help](../help/index.md) |
+| Put something right | [Connections and health](connections-and-health.md) and [Help](../help/network.md) |

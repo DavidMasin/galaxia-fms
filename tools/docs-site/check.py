@@ -26,7 +26,9 @@ MAX_PICTURE = 400 * 1024
 MAX_DESCRIPTION = 160
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 TEXTS = {".md", ".yaml", ".yml", ".html", ".css", ".js", ".svg", ".json", ".txt"}
-SITE = "https://galaxia5987.github.io/galaxia-fms/"
+# The site's address stands in mkdocs.yml. The FMS (web/handbook.go) and the README files repeat it, which is checked.
+SITE = re.search(r"^site_url: (\S+)", (ROOT / "mkdocs.yml").read_text(encoding="utf-8"), re.M)[1]
+GITHUB_ADDRESS = "galaxia5987.github.io"
 REPOSITORY = "https://github.com/Galaxia5987/galaxia-fms/"
 
 # Drawings that the site has as copies of the repository's own, and where the original is.
@@ -172,6 +174,8 @@ def check_page(name, text):
 
 
 def check_text(text, forbidden):
+    for found in re.finditer(r"^(?:<{7}|>{7}) ", text, re.M):
+        yield line_of(text, found.start()), "a conflict of git that nobody has solved"
     for found in CLAUDE_PAGE.finditer(text):
         yield line_of(text, found.start()), f"a link to a Claude page: {found[0]}"
     for found in re.finditer(r"/mnt/project-files\b", text):
@@ -225,18 +229,32 @@ def unused_pictures():
             and not left_out.match_file(f.relative_to(DOCS).as_posix())]
 
 
+def place_of(file, folder):
+    if folder.resolve() in file.resolve().parents:
+        return file.relative_to(folder).as_posix() + " on the site"
+    return file.relative_to(ROOT).as_posix()
+
+
 def check_own_links(folder):
-    """Links that carry the site's whole address, which MkDocs takes for a link to somebody else."""
+    """Links that carry the site's whole address: in a page, where MkDocs takes them for a link to somebody else, and in
+    the README files and the FMS, which are not on the site."""
     found = {}
-    for file in sorted(folder.rglob("*.html")):
-        for link in re.finditer(r"""<a\b[^>]*\bhref=["']?""" + re.escape(SITE) + r"""([^\s"'>#?]*)#?([^\s"'>]*)""", read(file)):
+    readmes = [ROOT / "README.md", *sorted((ROOT / "sdk").rglob("README.md"))]
+    for file in [*sorted(folder.rglob("*.html")), *readmes]:
+        before = "(" if file in readmes else r"""<a\b[^>]*\bhref=["']?"""
+        for link in re.finditer(before + re.escape(SITE) + r"""([^\s"'>#?)]*)#?([^\s"'>)]*)""", read(file)):
             page = folder / link[1]
             page = page / "index.html" if page.is_dir() else page
             if not page.is_file() or link[2] and not re.search(rf"""\bid=["']?{re.escape(link[2])}[\s"'>]""", read(page)):
-                found.setdefault(link[0].split(SITE)[1], file.relative_to(folder).as_posix())
+                found.setdefault(link[0].split(SITE)[1], place_of(file, folder))
     for address, place in found.items():
-        print(f"{place} on the site: links to {SITE}{address}, which is not there")
-    return len(found)
+        print(f"{place}: links to {SITE}{address}, which is not there")
+    count = len(found)
+    for file in [*readmes, ROOT / "web/handbook.go", ROOT / "mkdocs.yml"]:
+        if GITHUB_ADDRESS in read(file).lower():
+            print(f"{file.relative_to(ROOT).as_posix()}: names {GITHUB_ADDRESS}, but the site is at {SITE}")
+            count += 1
+    return count
 
 
 def check_built(folder):

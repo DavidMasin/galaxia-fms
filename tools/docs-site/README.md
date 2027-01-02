@@ -1,6 +1,6 @@
 # The documentation site
 
-The site at https://galaxia5987.github.io/galaxia-fms/ is built from the guides in `docs/` with
+The site at https://fms.galaxia5987.com/ is built from the guides in `docs/` with
 [Material for MkDocs](https://squidfunk.github.io/mkdocs-material/). The guides stay plain Markdown, so they read the
 same on GitHub, and the handbook still opens inside the FMS without internet.
 
@@ -33,8 +33,12 @@ run as `docs-site`: unpack it and open `index.html`. When the change is on `main
 admin of the repository turns that on once, best before the first merge: **Settings → Pages → Source: GitHub Actions**.
 When it was turned on later, **Actions → Documentation site → Run workflow** publishes the site. Once a week the workflow also asks every link that leaves the site.
 
-Search engines find the pages through `sitemap.xml`. There is no `robots.txt`: they read it only at the top of
-`galaxia5987.github.io`, which is not ours to write from this repository, and without one everything may be read.
+The site's address is a custom domain. It is set in the same place, **Settings → Pages → Custom domain**; with a
+workflow that publishes, GitHub needs no `CNAME` file and ignores one. The domain's DNS needs a `CNAME` record from
+`fms` to `galaxia5987.github.io`. If the address ever changes, change `site_url` in `mkdocs.yml`, `guidesUrl` in
+`web/handbook.go` and the links in `README.md` and `sdk/`: the build and `go test ./web` stop until all agree.
+
+Search engines find the pages through `sitemap.xml`, which `robots.txt` names. `hooks.py` writes that file.
 
 Names that must not be on the site, such as a real Wi-Fi name, do not go into `not-public.txt`, which is public. Put them
 into a file of your own in the same form and run `DOCS_PRIVATE_WORDS=<that file> tools/docs-site/build.sh`.

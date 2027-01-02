@@ -1,7 +1,7 @@
-# The public documentation site of Galaxia FMS: https://galaxia5987.github.io/galaxia-fms/
+# The public documentation site of Galaxia FMS: https://fms.galaxia5987.com/
 # It is built from the guides in docs/, which stay readable on GitHub and inside the FMS. See tools/docs-site/README.md.
 site_name: Galaxia FMS
-site_url: https://galaxia5987.github.io/galaxia-fms/
+site_url: https://fms.galaxia5987.com/
 site_description: A field management system for an FRC practice field that runs any game and treats field electronics as plug-and-play devices.
 repo_url: https://github.com/Galaxia5987/galaxia-fms
 repo_name: Galaxia5987/galaxia-fms

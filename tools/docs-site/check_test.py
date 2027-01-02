@@ -27,7 +27,7 @@ See https://github.com/Galaxia5987/galaxia-fms/blob/main/README.md#status.
 
     def test_each_problem_is_found(self):
         for body in (
-            "![](a.png)", '<img src="a.png">', '<img src="a.png" alt="">', "!!! note",
+            "![](a.png)", '<img src="a.png">', '<img src="a.png" alt="">', "!!! note", "<<<<<<< HEAD",
             "![A board](https://github.com/x/y/blob/main/a.png)", '<img alt="A" src="https://example.com/a.png">',
             "https://claude.ai/code/x", "/mnt/project-files/docs-site/plan.md",
             "https://github.com/Galaxia5987/galaxia-fms/blob/main/no-such-file.md",

@@ -53,6 +53,7 @@ nav:
       - tutorial-first-sensor.md
       - devices.md
       - automation.md
+      - devices/*
     - Libraries:
       - sdk/*
   - Cameras:

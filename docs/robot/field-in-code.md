@@ -133,6 +133,6 @@ It connects only to a program on the same computer: a real robot must not take c
 
 ## Next
 
-- Every function: [the libraries](../sdk/index.md)
+- [Every function of the library](../sdk/robot-code-reference.md)
 - [The topics on NetworkTables](../programming.md#the-topics), for AdvantageScope, Elastic or a language without a library
 - [Measure without code](../programming.md#measurements) whether a change made the robot faster

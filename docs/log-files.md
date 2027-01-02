@@ -6,7 +6,7 @@ description: Open a robot's .wpilog on the driver station computer and see the c
 # Open a log file with its films
 
 You have a log of the robot, a `.wpilog` from its USB drive, from DogLog, or from last week, and want to see what the
-cameras saw. On the driver station PC open `http://localhost:8791/recordings/open`, choose the file or drop it on the page.
+cameras saw. On the driver station computer open `http://localhost:8791/recordings/open`, choose the file or drop it on the page.
 
 > [!NOTE]
 > **Tried in simulation only.** This has not run with a real robot's log yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
@@ -47,3 +47,8 @@ Driver Station (`.dslog`) do not open here; the page says which program does.
 On the replay page, **Save the log file** gives the robot's values of that recording as a `.wpilog`, for DogLog Studio or
 AdvantageScope. It comes from the FMS, so the FMS has to run and still have it: the file that the robot wrote itself when the
 FMS has that, and otherwise what it told over the network. **Show in folder** opens the folder with the films.
+
+## Next
+
+- [Log with DogLog](robot/doglog.md), so that there is something to see
+- [Compare an autonomous over code versions](compare-autonomous.md)

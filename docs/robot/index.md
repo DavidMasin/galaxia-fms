@@ -13,7 +13,7 @@ going home, with a link to the details at each step. No match and no schedule is
 > [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 > [!WARNING]
-> **Keep a hand near the stop.** Which stop works depends on [the mode](../field-modes.md#the-modes):
+> **Keep a hand near the stop.** Which stop works depends on [the mode](../network/modes.md#the-modes):
 >
 > - **Normal mode**, and **FMS mode, driver stations in control**: the robot is stopped at its own Driver Station. Enter disables
 >   it, the space bar is the E-stop. The field's stop buttons and Galaxia's
@@ -22,13 +22,13 @@ going home, with a link to the details at each step. No match and no schedule is
 >   two keys. That has not been tried with Galaxia, so do not rely on the space bar there.
 >
 > In every mode the robot's main breaker stays within reach. Try new code with the robot on blocks first. Nothing on the pages
-> below stops a robot. More is in the [handbook](../handbook.md#stopping-a-robot).
+> below stops a robot. [Every stop, in each mode](../run/stops.md).
 
 ## Before the evening
 
-- The field is in **normal mode** ([the modes](../field-modes.md#the-modes)), and Galaxia FMS runs on the field computer.
+- The field is in **normal mode** ([the modes](../network/modes.md#the-modes)), and Galaxia FMS runs on the field computer.
 - The field computer can reach the robot. If not, press **Reach the robot** in Galaxia Field
-  ([how](../field-modes.md#reach-the-robot)).
+  ([how](../network/reach-the-robot.md)).
 - The robot's program logs something. With Java, [a few lines with DogLog](doglog.md) are enough; AdvantageKit works too.
 
 ## The evening

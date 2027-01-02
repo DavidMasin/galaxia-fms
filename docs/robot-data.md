@@ -15,7 +15,7 @@ it was before.
 It works in normal mode and in FMS mode. It **only reads**: Galaxia has no way to write to the robot from here, so
 nothing on the page can enable or stop it. In normal mode, and in FMS mode with the driver stations in control, the robot is
 stopped at its own Driver Station: Enter disables, the space bar is the E-stop. In a match in FMS mode use the field's stops
-([Stopping a robot](handbook.md#stopping-a-robot)).
+([Stopping a robot](run/stops.md)).
 
 ## The first time
 
@@ -29,7 +29,7 @@ stopped at its own Driver Station: Enter disables, the space bar is the E-stop. 
 
 If it says **Not connected** in normal mode while the robot is on, the field computer probably has no address on the robot's
 network. On the field computer, open Galaxia Field and press **Reach the robot**, on the Field tab under **This computer**
-([field-modes.md](field-modes.md)). It takes the address off by itself before FMS mode, where it would do harm.
+([how it works](network/reach-the-robot.md)). It takes the address off by itself before FMS mode, where it would do harm.
 
 For a robot that is not at its team's address,
 or a simulated one, enter its address in **Settings**, such as `localhost` or `10.0.100.20:5810`. It has
@@ -188,6 +188,12 @@ A team's account sees only its own team's robot and recordings. The activity log
 `robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved`
 go to [webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as
 proof that a robot cannot move, and never let one move a part of the field.
+
+## Next
+
+- [Check the robot before you drive](robot/check-the-robot.md), every line and what to do
+- [Why does my robot lag?](robot/why-it-lags.md)
+- [Look at a recording again](robot/replay.md), with its film
 
 ## Try it without a robot
 

@@ -37,6 +37,9 @@ library in `lib_deps` of `field-devices/kits/firmware/platformio.ini`, and run `
   [cmd/galaxia-field/ui/icons-LICENSE.txt](cmd/galaxia-field/ui/icons-LICENSE.txt).
 - The 3D field draws with [three.js](https://threejs.org) r170 (`field-devices/tracker/web/three.js`), under the MIT licence in
   [field-devices/tracker/web/LICENSE-three.txt](field-devices/tracker/web/LICENSE-three.txt).
+- The documentation site draws its diagrams with [Mermaid](https://mermaid.js.org) 11.17.2, its small build
+  (`docs/assets/site/mermaid/mermaid.tiny.js`), under the MIT licence in
+  [docs/assets/site/mermaid/LICENSE.txt](docs/assets/site/mermaid/LICENSE.txt).
 - The face finder of the camera program, `blur/yunet_2023mar.onnx`, is YuNet from the
   [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet), under the MIT licence in
   [blur/yunet_LICENSE](blur/yunet_LICENSE).

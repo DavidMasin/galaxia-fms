@@ -1,28 +1,201 @@
-/* The look of the documentation site: the colours and the font of Galaxia's own pages (look/tokens.css).
-   The thread "look" owns this file. */
+/* The look of the documentation site: the colours and the font of Galaxia's own pages (look/tokens.css), put into the
+   names that Material for MkDocs uses. Flat: no gradients, no glow, one blue. Solid red is only for stops. */
 @font-face {
   font-family: "Rubik"; src: url("rubik.woff2") format("woff2"); font-weight: 300 900; font-display: swap;
+}
+
+/* ---- Colours ---- */
+/* The light look, which is also what goes on paper. */
+:root, [data-md-color-scheme="default"] {
+  --brand: #2999ba; --brand-text: #14677f; --brand-fill: #1a7690; --brand-soft: #dceff5;
+  --page: #ffffff; --panel: #f3f6f7; --panel-2: #e9eef0; --line: #d5dee2; --line-2: #738690;
+  --text: #0b1013; --muted: #4b5d66; --faint: #586b74;
+  --green: #14764a; --amber: #8a5a00; --red: #bb2323; --violet: #6a4bb0;
+}
+@media screen {
+  [data-md-color-scheme="slate"] {
+    --brand-text: #4fb9d8; --brand-soft: #12303a;
+    --page: #0b1013; --panel: #151e23; --panel-2: #1d282e; --line: #29363d; --line-2: #637983;
+    --text: #edf3f5; --muted: #a3b4bc; --faint: #80939c;
+    --green: #45c986; --amber: #f2b233; --red: #ff6b66; --violet: #b9a3f0;
+  }
 }
 :root {
   --md-text-font: "Rubik", "Segoe UI", system-ui, sans-serif;
   --md-code-font: "Cascadia Code", Consolas, ui-monospace, monospace;
 }
-[data-md-color-scheme="slate"] {
-  --md-default-bg-color: #0b1013;
-  --md-default-fg-color: #edf3f5;
-  --md-default-fg-color--light: #a3b4bc;
-  --md-primary-fg-color: #10171b;
-  --md-primary-bg-color: #edf3f5;
-  --md-accent-fg-color: #4fb9d8;
-  --md-typeset-a-color: #4fb9d8;
-  --md-code-bg-color: #151e23;
-  --md-footer-bg-color: #10171b;
+/* The header is ink in both looks, so the white mark sits well in both. */
+[data-md-color-scheme] {
+  --md-primary-fg-color: #0b1013; --md-primary-fg-color--light: #151e23; --md-primary-fg-color--dark: #0b1013;
+  --md-primary-bg-color: #edf3f5; --md-primary-bg-color--light: #a3b4bc;
+  --md-accent-fg-color: var(--brand-text); --md-accent-fg-color--transparent: var(--brand-soft);
+  --md-default-bg-color: var(--page);
+  --md-default-fg-color: var(--text); --md-default-fg-color--light: var(--muted);
+  --md-default-fg-color--lighter: var(--line-2); --md-default-fg-color--lightest: var(--line);
+  --md-typeset-color: var(--text); --md-typeset-a-color: var(--brand-text);
+  --md-typeset-table-color: var(--line); --md-typeset-table-color--light: var(--panel);
+  --md-typeset-mark-color: var(--brand-soft);
+  --md-code-bg-color: var(--panel); --md-code-fg-color: var(--text);
+  --md-code-hl-color: var(--brand-text); --md-code-hl-color--light: var(--brand-soft);
+  --md-code-hl-keyword-color: var(--brand-text); --md-code-hl-function-color: var(--brand-text);
+  --md-code-hl-string-color: var(--green); --md-code-hl-special-color: var(--green);
+  --md-code-hl-number-color: var(--amber); --md-code-hl-constant-color: var(--violet);
+  --md-code-hl-name-color: var(--text); --md-code-hl-variable-color: var(--text);
+  --md-code-hl-operator-color: var(--muted); --md-code-hl-punctuation-color: var(--muted);
+  --md-code-hl-comment-color: var(--faint); --md-code-hl-generic-color: var(--muted);
+  --md-admonition-bg-color: var(--panel); --md-admonition-fg-color: var(--text);
+  --md-footer-bg-color: #10171b; --md-footer-bg-color--dark: #0b1013;
+  --md-footer-fg-color: #edf3f5; --md-footer-fg-color--light: #a3b4bc; --md-footer-fg-color--lighter: #a3b4bc;
+  --md-shadow-z1: none; --md-shadow-z2: 0 8px 24px rgba(0, 0, 0, .25); --md-shadow-z3: 0 8px 24px rgba(0, 0, 0, .35);
 }
-[data-md-color-scheme="default"] {
-  --md-default-bg-color: #ffffff;
-  --md-default-fg-color: #0b1013;
-  --md-primary-fg-color: #0b1013;
-  --md-primary-bg-color: #ffffff;
-  --md-accent-fg-color: #14677f;
-  --md-typeset-a-color: #14677f;
+
+/* ---- Header, menu, footer ---- */
+.md-header, .md-header--shadow { box-shadow: none; border-bottom: 1px solid #29363d; }
+.md-tabs { border-bottom: 1px solid #29363d; }
+.md-header__button.md-logo { padding: .2rem; margin: .2rem; }
+.md-header__button.md-logo img { height: 1.7rem; width: 1.7rem; }
+.md-header__topic:first-child { font-weight: 600; }
+.md-tabs__link { opacity: 1; color: #a3b4bc; }
+.md-tabs__link:hover, .md-tabs__item--active .md-tabs__link { color: #fff; }
+.md-tabs__item--active { box-shadow: inset 0 -3px #2999ba; }
+.md-nav__link--active, .md-nav__item .md-nav__link--active { font-weight: 500; }
+.md-footer-meta .md-copyright { width: 100%; max-width: 40rem; font-size: .68rem; color: #a3b4bc; }
+.md-footer-meta .md-copyright p { margin: .4em 0; }
+.md-footer-meta.md-typeset .md-copyright a { color: #edf3f5; text-decoration: underline; text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---- Text ---- */
+.md-typeset h1, .md-typeset h2, .md-typeset h3, .md-typeset h4 { color: var(--text); font-weight: 600; letter-spacing: 0; }
+.md-typeset h1 { font-size: 1.7rem; line-height: 1.2; margin-bottom: 1rem; }
+.md-typeset h2 { font-size: 1.25rem; margin-top: 2.2rem; }
+.md-typeset h3 { font-size: 1rem; }
+.md-typeset strong { font-weight: 600; }
+.md-typeset :is(p, li, td, dd) > a:not(.headerlink, .md-button) {
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em;
+}
+.md-typeset code { border-radius: 4px; overflow-wrap: anywhere; }
+.md-typeset pre > code { border: 1px solid var(--line); border-radius: 10px; overflow-wrap: normal; }
+.md-clipboard { color: var(--line-2); }
+.md-typeset hr { border-bottom: 1px solid var(--line); }
+.md-typeset blockquote { border-left: 3px solid var(--brand); color: var(--text); }
+.md-typeset .md-button { border-radius: 10px; border-color: var(--line-2); color: var(--text); font-weight: 500; text-decoration: none; }
+.md-typeset .md-button--primary { background: #1a7690; border-color: #1a7690; color: #fff; }
+.md-typeset .md-button:is(:hover, :focus) { background: #166479; border-color: #166479; color: #fff; }
+
+/* ---- Tables: a wide one scrolls sideways by itself, the page does not ---- */
+.md-typeset table:not([class]) { border: 1px solid var(--line); border-radius: 10px; font-size: .7rem; box-shadow: none; }
+.md-typeset table:not([class]) th { background: var(--panel-2); color: var(--text); font-weight: 600; min-width: 4rem; }
+.md-typeset table:not([class]) td { border-top: 1px solid var(--line); }
+.md-typeset table:not([class]) code { overflow-wrap: normal; word-break: normal; }
+
+/* ---- Notes: an edge in the colour of their kind, the title says the kind in words ---- */
+.md-typeset .admonition.admonition, .md-typeset details:not(#_) {
+  --kind: var(--brand-text);
+  background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--kind); border-radius: 10px;
+  box-shadow: none; font-size: .76rem;
+}
+.md-typeset .admonition.admonition.tip { --kind: var(--green); }
+.md-typeset .admonition.admonition.important { --kind: var(--violet); }
+.md-typeset .admonition.admonition.warning { --kind: var(--amber); }
+.md-typeset .admonition.admonition.danger { --kind: var(--red); }
+.md-typeset .admonition > .admonition-title, .md-typeset details > summary { background: none; font-weight: 600; }
+.md-typeset .admonition > .admonition-title { color: var(--kind); margin-bottom: -.5rem; }
+.md-typeset .admonition > .admonition-title::before, .md-typeset details > summary::before { background-color: var(--kind); }
+
+/* ---- Diagrams: see diagrams.js ---- */
+.md-typeset div.mermaid { overflow-x: auto; }
+
+/* ---- Pictures ---- */
+.md-typeset article img, .md-content article img { border-radius: 10px; }
+.md-content article img.zoomable { cursor: zoom-in; }
+dialog.zoom {
+  width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; padding: 0;
+  background: #0b1013; overflow: auto;
+}
+dialog.zoom[open] { display: grid; place-items: safe center; }
+dialog.zoom img { max-width: 100vw; max-height: 100vh; max-height: 100dvh; cursor: zoom-in; }
+dialog.zoom img.zoom__full { max-width: max(100vw, 50rem); max-height: none; cursor: zoom-out; }
+@media (min-width: 700px) { dialog.zoom img.zoom__full { max-width: none; } }
+.zoom__close {
+  position: fixed; top: 12px; right: 12px; z-index: 1; padding: 10px 16px; border: 1px solid #637983; border-radius: 10px;
+  background: #151e23; color: #edf3f5; font: 500 15px var(--md-text-font); cursor: pointer;
+}
+
+/* ---- Building blocks. On GitHub the class does nothing and the content reads as a plain list. ---- */
+/* Cards: <div class="cards" markdown> around a list whose points start with a bold link. The whole card is the link. */
+.md-typeset .cards > ul {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; margin: 1rem 0; padding: 0;
+  list-style: none;
+}
+.md-typeset .cards > ul > li {
+  position: relative; margin: 0; padding: .9rem 1rem; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 10px; color: var(--muted); font-size: .74rem; line-height: 1.5;
+}
+.md-typeset .cards > ul > li > :first-child { margin-top: 0; }
+.md-typeset .cards > ul > li > :last-child { margin-bottom: 0; }
+.md-typeset .cards strong:first-child { color: var(--text); font-size: .85rem; }
+.md-typeset .cards strong:first-child > a { color: inherit; text-decoration: none; }
+.md-typeset .cards strong:first-child > a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.md-typeset .cards strong:first-child > a:focus-visible { outline: none; }
+.md-typeset .cards strong:first-child > a:focus-visible::after { outline: 2px solid var(--brand); outline-offset: 2px; }
+.md-typeset .cards > ul > li:has(strong:first-child > a):hover { border-color: var(--brand); }
+.md-typeset .cards > ul > li a:not(strong > a) { position: relative; z-index: 1; }
+.md-typeset .cards img { display: block; margin-bottom: .7rem; }
+
+/* Steps: <div class="steps" markdown> around a numbered list. */
+.md-typeset .steps { counter-reset: step; margin: 1.2rem 0; }
+.md-typeset .steps > ol { list-style: none; margin: 0; padding: 0; }
+.md-typeset .steps > ol > li {
+  counter-increment: step; position: relative; margin: 0; padding: .15rem 0 1.2rem 2.4rem; min-height: 2.6rem;
+}
+.md-typeset .steps > ol > li::before {
+  content: counter(step); position: absolute; left: 0; top: 0; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+  background: #1a7690; color: #fff; font-weight: 600; font-size: .75rem; line-height: 1.6rem; text-align: center;
+}
+.md-typeset .steps > ol > li::after {
+  content: ""; position: absolute; left: calc(.8rem - 1px); top: 2rem; bottom: .2rem; width: 2px; background: var(--line);
+}
+.md-typeset .steps > ol:last-child > li:last-child { padding-bottom: 0; }
+.md-typeset .steps > ol:last-child > li:last-child::after { display: none; }
+.md-typeset .steps > ol > li > :first-child { margin-top: 0; }
+.md-typeset .steps > ol > li > :last-child { margin-bottom: 0; }
+
+/* Badges: how far a thing was tried. The word says it, the colour only helps. */
+.md-typeset .badge {
+  display: inline-block; padding: .1em .6em; border: 1px solid var(--line-2); border-radius: 6px; color: var(--muted);
+  font-size: .64rem; font-weight: 500; line-height: 1.6; white-space: nowrap; vertical-align: middle;
+}
+.md-typeset .badge-sim { border-color: var(--amber); color: var(--amber); }
+.md-typeset .badge-real { border-color: var(--green); color: var(--green); }
+
+/* Keys: <kbd>Space</kbd> */
+.md-typeset kbd {
+  padding: .15em .5em; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 6px; background: var(--panel-2);
+  box-shadow: none; color: var(--text); font: 500 .68rem var(--md-text-font); vertical-align: baseline;
+}
+
+/* ---- A phone ---- */
+@media (max-width: 44.9375em) {
+  .md-typeset h1 { font-size: 1.4rem; }
+  .md-typeset h2 { font-size: 1.1rem; }
+  .md-typeset .steps > ol > li { padding-left: 2.1rem; }
+}
+
+/* ---- Paper ---- */
+@media print {
+  @page { margin: 16mm 14mm; }
+  :focus-visible { outline: none; }
+  .md-typeset { font-size: 10.5pt; }
+  .md-header, .md-tabs, .md-sidebar, .md-footer, .md-top, .md-content__button, .headerlink, .md-skip, .md-clipboard,
+  .md-code__nav, .zoom { display: none !important; }
+  .md-main__inner, .md-content__inner { margin: 0; padding: 0; }
+  .md-grid { max-width: none; }
+  .md-typeset h1, .md-typeset h2, .md-typeset h3 { break-after: avoid; }
+  .md-typeset img { max-height: 15cm; width: auto; }
+  .md-typeset :is(img, tr, .admonition, .cards li) { break-inside: avoid; }
+  .md-typeset pre > code { white-space: pre-wrap; }
+  .md-typeset__scrollwrap { overflow: visible; margin: 0; }
+  .md-typeset__table { display: block; padding: 0; margin: 0 0 1em; }
+  .md-typeset table:not([class]) { display: table; width: 100%; overflow: visible; font-size: 9pt; }
+  .md-typeset .steps > ol > li::before { background: none; border: 1px solid #0b1013; color: #0b1013; }
 }

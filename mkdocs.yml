@@ -20,14 +20,18 @@ theme:
   custom_dir: tools/docs-site/overrides
   language: en
   logo: assets/site/logo.svg
-  favicon: assets/site/logo.svg
+  favicon: assets/site/favicon.svg
   font: false          # Rubik comes with the site (docs/assets/site), nothing is fetched from another server.
   palette:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-sunny, name: Switch to the light look}
     - media: "(prefers-color-scheme: light)"
       scheme: default
+      primary: custom
+      accent: custom
       toggle: {icon: material/weather-night, name: Switch to the dark look}
   features:
     - navigation.tabs
@@ -44,6 +48,9 @@ theme:
 
 extra_css:
   - assets/site/site.css
+
+extra_javascript:
+  - assets/site/site.js
 
 plugins:
   - search

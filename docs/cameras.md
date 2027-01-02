@@ -36,32 +36,32 @@ when somebody signs in to Windows, once it was set up as below. A Raspberry Pi w
 
 The same thing has the same name everywhere:
 
-- **The driver station computer** gets the pictures of all cameras (10.0.100.20). **The field computer**
-  (10.0.100.5) runs the FMS, and can have cameras of its own. The pages call them "the driver station PC" and "the field PC".
+- **The driver station computer** gets the pictures of all cameras (10.0.100.20; [and in FMS mode?](cameras/choosing-and-placing.md#cameras-and-fms-mode)). **The field computer**
+    (10.0.100.5) runs the FMS, and can have cameras of its own. The pages call them "the driver station PC" and "the field PC".
 - **The camera program** is `galaxia-camera.exe`, the same one on every computer.
 - **The follow program** watches people and the robot. **The stream program** drives OBS.
 
 ## The first time, in this order
 
-The easy way is `galaxia-cameras-setup.exe` from the release, on the driver station computer and then on the field computer, in place of
-steps 2 and 3 ([how](installing.md#the-cameras)). By hand it goes with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
+**These steps are the way by hand.** The easy way is [the first picture](cameras/overview.md#the-first-picture): there
+`galaxia-cameras-setup.exe` does steps 2 and 3, and you can go on here at step 4. By hand it goes with the `galaxia-cameras` folder made for the field's computers. The folder `galaxia-try-at-home` is something else:
 it is for one computer at home, with pretend cameras, and must not run on the driver station computer while the real ones do.
 
 1. Turn on the field's network and the computers. An older `galaxia-cameras` folder stays as it is, for the way back: put
-   the new one beside it, and close the windows of the old camera program.
+    the new one beside it, and close the windows of the old camera program.
 2. **Driver station computer:** run `start-receiver.bat` in the `galaxia-cameras` folder. Windows asks once whether the other
-   computers' cameras may come in: say yes. The cameras page opens.
+    computers' cameras may come in: say yes. The cameras page opens.
 3. **Field computer:** run `start-camera.bat`. The cameras page asks about it once: *Let it in*. Its cameras show up within half a minute.
-   The camera setup page on each computer says at its top the one thing to do next, until it says **Everything works**.
+    The camera setup page on each computer says at its top the one thing to do next, until it says **Everything works**.
 4. **Raspberry Pi:** turn it on. One that was set up before keeps working; put the new version on it later
-   ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#set-up)).
+    ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#set-up)).
 5. **On the cameras page**, look at each camera: is it the one its name says? The cameras of the field computer are
-   called `field-pc`, `field-pc-2` and so on, and the measured places go by these names. *Settings* on a camera gives it a label for people without changing that name.
+    called `field-pc`, `field-pc-2` and so on, and the measured places go by these names. *Settings* on a camera gives it a label for people without changing that name.
 6. Restart one computer and sign in. Its cameras have to come back without a click.
 7. If you want the map: run `start-looking.bat`. Walk around: your dot has to be where you are. Then the rest of the
-   [follow guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/follow/README.md).
+    [follow guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/follow/README.md).
 8. If you want to stream: the [live stream guide](live-stream.md). *Check everything* on its page tries each part without
-   going live.
+    going live.
 
 **Where the files are:** `start-receiver.bat`, `start-camera.bat` and `check.bat` are in your `galaxia-cameras` folder, or in
 `%LOCALAPPDATA%\Programs\Galaxia cameras` if you used `galaxia-cameras-setup.exe`. **Galaxia Camera Setup** in the Start menu
@@ -75,7 +75,7 @@ Which camera fits, and where to hang it: [Choose and place the cameras](cameras/
 
 - **USB:** plug it into a computer that is set up. It shows up by itself.
 - **Phone:** press *Add a camera* on the cameras page, then *Use a phone as a camera*, and scan the code. No app is needed.
-  Its page has to stay open, so give the phone a charger.
+    Its page has to stay open, so give the phone a charger.
 - **Network camera:** on the camera setup page, *Look for network cameras*, then its name and password.
 - **Raspberry Pi:** *Add a Raspberry Pi with a camera* on the camera setup page makes its card.
 
@@ -90,10 +90,10 @@ cannot drive.
 ![The robot and the balls of a pretend field in 3D](images/field-3d.jpg)
 
 1. It needs the measured places and the drawing of the field, the same two files as *Aim the cameras* below. If it asks for them, give
-   them there, while the cameras still hang as they were measured.
+    them there, while the cameras still hang as they were measured.
 2. Press **Set it up and turn it on**, once, and not during a match. It needs Python 3.12 or newer and the internet.
 3. Choose a **recording** first, at the bottom: see whether the robot and the balls are where the film shows them. Then
-   **Live cameras**.
+    **Live cameras**.
 
 It was tried with pretend cameras only. Step by step: [The field in 3D](cameras/field-3d.md). What it can and cannot see, and how to change to a new game, is in its
 [guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/tracker/README.md).
@@ -105,11 +105,11 @@ field's floor it sees now and could see. It follows the camera while you turn it
 **Leave it like this**.
 
 1. It needs the measured places and the drawing of the field. *Measure places* gives it the places by itself. For places from
-   before, press *Measured places* and choose `positions.json` and `field-map.json`, **while the cameras still hang as they were
-   measured**: how far they are turned is counted from then.
+    before, press *Measured places* and choose `positions.json` and `field-map.json`, **while the cameras still hang as they were
+    measured**: how far they are turned is counted from then.
 2. Click a camera to make it large and tick *Say it aloud*, if you cannot see the screen from the ladder.
 3. *Whole people, not only the floor* counts only the places where a person of 1.90 m would be in the picture from feet to head.
-   It often says the opposite: the most floor cuts off the heads of people far away. The follow program works best with whole people.
+    It often says the opposite: the most floor cuts off the heads of people far away. The follow program works best with whole people.
 4. Afterwards measure the places again. Until then the page asks *Has it moved?*, and the map and the follow program are wrong.
 
 If it says **I cannot tell how it is turned now**, the picture is too dark, too different or turned by more than about 30°.
@@ -162,7 +162,8 @@ everything and says what to do.
 ## Matches and practice are recorded
 
 Every match, every practice run and **every other time the robot is enabled** is recorded on the driver station computer, and in normal mode
-also the field app's practice timer. Without a camera there is still a recording, with the robot's data only. Tell the people at the
+also the field app's practice timer. In FMS mode the films may be from that computer's own cameras only
+([why](cameras/choosing-and-placing.md#cameras-and-fms-mode)). Without a camera there is still a recording, with the robot's data only. Tell the people at the
 field that they are recorded.
 
 A film of an enable begins 3 seconds before it and ends 5 seconds after the robot is disabled. A new enable within those 5 seconds,
@@ -195,15 +196,15 @@ On the driver station computer, *Replay with data* at a recording opens `http://
 ![Two recordings of a pretend robot beside each other, lined up at the start of autonomous](images/replay-two-runs.jpg)
 
 - **The films are above the graphs, and both stand at the same moment.** Click or drag on a graph to go there. K plays and
-  pauses; the arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
+    pauses; the arrows go one second, with Shift a tenth, and `,` and `.` one picture. The speed goes down to 0.1×.
 - **Values:** the battery, what is pinned on the FMS's Robot page, limits that were passed, and the field's sensors. *Show another value*
-  adds any other that the robot told; × takes one away. This computer remembers the choice.
+    adds any other that the robot told; × takes one away. This computer remembers the choice.
 - **Moments** at the side: the match's phases, *Mark* pressed during the run, the robot's alerts, a sensor that saw something, the lowest
-  battery. A click goes to 2 seconds before it. `[` and `]` go from one to the next.
+    battery. A click goes to 2 seconds before it. `[` and `]` go from one to the next.
 - **beside** puts a second run next to the first one, lined up at the start of the same phase or at the moment the robot was enabled.
 - **One autonomous over many codes:** [Compare autonomous](compare-autonomous.md) shows its runs, what worked, and what changed.
 - **A clip:** *Clip starts here*, *Clip ends here*, a name, *Save clip*. From 1 second to 10 minutes; it has an ordinary video for each
-  camera to download, and the graphs of that time.
+    camera to download, and the graphs of that time.
 
 The robot's values come from the FMS's own recordings of the robot (Run, Robot) some seconds after the end, and are then kept beside
 the film. The robot has to be known there: without that a recording has the film and the match only. Nothing on this page reaches the robot.
@@ -222,7 +223,7 @@ one on USB. Check each camera once, in a minute:
 2. Open that recording in *Replay* and, at the bottom, *Film and log*. Press *Go to the enable*.
 3. Step with the keys `,` and `.` to the first picture in which the signal light changes, and press *Enabled in this picture*.
 4. Look at it once more with *Go to the enable*, and press *Save*. With the tick it goes for what this camera films from now
-   on too. *◂ Film* and *Film ▸* move it by one picture.
+    on too. *◂ Film* and *Film ▸* move it by one picture.
 
 Below the title it says how sure the program is, and why when it is a guess.
 

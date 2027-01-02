@@ -44,6 +44,21 @@ cameras page instead ([streaming](../live-stream.md)).
 - Give each its own USB port of the computer itself. Two on one hub are often too much for it.
 - Not on the robot's Raspberry Pi, if your robot controller is one.
 
+## Cameras and FMS mode
+
+**In FMS mode, with a switch that separates the teams, the cameras of other computers do not reach the driver station computer.** Its cable
+then leads to its team's network only, and the other computers look for it on the field's network. Cameras that are plugged into the
+driver station computer itself go on, and so do their films. In normal mode all of them arrive.
+
+For films from every camera in matches with the FMS, let a computer that drives no robot collect them: give it the address `10.0.100.20` and a switch port of
+the field's network, and choose **Driver station computer** there in the setup program. The cameras page and the films are then on that computer, not in the
+Recordings window of the one that drives. The steps, and how one computer has both addresses in normal mode, are in
+[The field and its network](../network/index.md).
+
+> [!NOTE]
+> **Not tried.** This is how the programs and the switch settings are written. Nobody has run cameras of several computers through
+> a match in FMS mode on a real field yet. Try it before the event, and [tell us](https://github.com/Galaxia5987/galaxia-fms/issues).
+
 ## Where to hang them
 
 1. **High**, so that a robot does not hide what is behind it. On the real field they hung at about 2.5 and 3.5 metres.

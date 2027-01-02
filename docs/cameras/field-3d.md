@@ -22,7 +22,7 @@ that can drive a robot is [something else](robot-follow.md).
 - Two or more cameras that see the same floor.
 - Their places, [measured](choosing-and-placing.md#measure-their-places), and still true: no camera was moved since.
 - **Python 3.12 or newer** on the driver station computer, from [python.org](https://www.python.org/downloads/), and the internet
-  once, for about 100 MB.
+    once, for about 100 MB.
 - About half a processor core for two cameras.
 
 ## Look at the example first
@@ -35,7 +35,7 @@ Not during a match. It takes a few minutes.
 
 1. Press **3D field** on the cameras page.
 2. If it asks where the cameras hang, give it `positions.json` and `field-map.json`: on the cameras page, **Aim the cameras**, then
-   **Measured places**. Without the drawing of the field it shows the floor that the cameras see.
+    **Measured places**. Without the drawing of the field it shows the floor that the cameras see.
 3. Press **Set it up and turn it on**. The page says what it is doing, and then shows the field.
 4. **Try a recording first.** Choose one at the bottom, at **Recording**, and compare with its film: is the robot where the film shows it?
 5. Then choose **Live cameras**, and look at Windows' Task Manager for a minute. If the computer has too much to do, press **Turn off**.
@@ -64,3 +64,5 @@ With pretend pictures the robot was 10 to 23 cm off in the middle. Real pictures
 | No robot | Do two cameras see it? Is it light enough? |
 
 How it works, its numbers, and how to add a new game: [its guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/tracker/README.md).
+
+Next: [choose and place the cameras](choosing-and-placing.md) so that two see the same floor, or [all cameras at once](../all-cameras.md).

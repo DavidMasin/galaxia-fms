@@ -8,11 +8,13 @@ nav:
     - start/*
   - Set up:
     - Install:
+      - setup/index.md
       - installing.md
+      - setup/updating.md
       - new-field.md
       - first-try.md
       - backup.md
-      - setup/*
+      - setup/linux-and-mac.md
     - Network and computers:
       - field-network.md
       - field-modes.md

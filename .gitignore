@@ -89,3 +89,4 @@ field-app.token
 # The documentation site as it is built (tools/docs-site/build.sh)
 /site/
 .docs-venv/
+/tools/docs-site/__pycache__/

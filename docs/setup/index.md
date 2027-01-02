@@ -97,7 +97,9 @@ Until there is an account, everybody on the field's network can control the fiel
 
 > [!WARNING]
 > Galaxia's stops go through the network, so they are an extra stop. Keep the robot's main breaker within reach. In normal mode the
-> Driver Station's space bar stops the robot. In a match in FMS mode the Driver Station ignores it.
+> Driver Station's space bar stops the robot. In a match in FMS mode do not count on it:
+> [WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)
+> says the Driver Station ignores it, and that is untried with Galaxia.
 
 ## Then
 

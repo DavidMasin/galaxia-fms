@@ -75,6 +75,8 @@ A tablet at each driver station, with two large buttons for that station's robot
 3. Compare the station and the team number with where the tablet stands.
 4. Try both buttons in a test match.
 
+What else to know about this screen:
+
 - **DISCONNECTED** means that the buttons reach nothing.
 - **DRIVER STATIONS IN CONTROL** means the same: use the Driver Station's own stop.
 - A wireless tablet must never be the only stop of a station.

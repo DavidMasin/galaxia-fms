@@ -30,6 +30,8 @@ Read this before anything else, and show it to everybody who drives.
 4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
 5. **The robot's main breaker** works always, without any network or program.
 
+Keep in mind:
+
 - **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
 - Everything about the stops, which works in which mode, and the screen with stop buttons for each team is in
@@ -194,6 +196,7 @@ About a quarter of an hour before the first match:
     - (2), (3) The modes. The one in use says **In use now**. To change to another, **press and hold** its button for a second.
     - (4) **Equipment**: the radio, the switch and this computer should say **OK**.
     - (5) **Connections**: everything the field reaches. Yellow is still trying, and the line says what it waits for.
+
 3. Hold **FMS mode**, if it is not in use. It checks everything first. If it shows a list, put right what it names, then press **Check
    again** or **Switch anyway**.
 4. Wait for **FMS mode is ready**. **Do not unplug the radio** while the change runs: it may be loading its firmware, which can take
@@ -378,6 +381,8 @@ filmed. All of this is on that computer. The pages are for looking only: stop a 
 3. **To look at it**, press **Recordings** at the top of Galaxia Driver Station. Choose a recording. N is the next one, P the one before, K
    plays and stops. **All cameras** shows every film at once on one clock, and **Graphs** the films above the robot's values.
 4. **Keep** what should stay. When the room for films is full, the oldest go first.
+
+More that you can do with the recordings:
 
 - **A log file from the robot's USB drive:** **Open a log file**, and drop the `.wpilog` on the page. It opens beside the films of that time.
 - **It worked before and now it does not:** **Compare** shows the same autonomous with the older and the newer code side by side.

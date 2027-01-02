@@ -118,8 +118,36 @@ def check_front_matter(name, text):
         yield 1, f"the description has {length} characters, more than {MAX_DESCRIPTION}"
 
 
+def check_lists(text):
+    """What belongs to a point of a list needs four spaces a level on the site; with two or three, which is enough on
+    GitHub, the site shows it flat, outside its point."""
+    fence, in_list, after_blank, more = None, False, False, False  # more: in a later paragraph of a point
+    for number, line in enumerate(text.split("\n"), 1):
+        mark = FENCE.match(line)
+        if fence:
+            if mark and mark[1].startswith(fence) and not line.strip(" \t`~"):
+                fence = None
+            continue
+        if not line.strip():
+            after_blank, more = True, False
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        point = re.match(r" *(?:[-*+]|\d+[.)]) ", line)
+        if point and more:
+            yield number, "put an empty line before this point of the list, or the site joins it to the text above"
+        if not indent:
+            in_list = bool(point) or in_list and not after_blank and not line.startswith(("#", "|", "```", "<"))
+        elif in_list and indent % 4 > 1 and (point or after_blank or mark):
+            yield number, "indent what belongs to a point of a list by four spaces a level, or the site shows it outside"
+        more = not point and (more or in_list and after_blank and indent >= 4)
+        if mark:
+            fence = mark[1]
+        after_blank = False
+
+
 def check_page(name, text):
     yield from check_front_matter(name, text)
+    yield from check_lists(text)
     prose = without_code(text)
     for found in MARKDOWN_PICTURE.finditer(prose):
         if not found[1].strip():

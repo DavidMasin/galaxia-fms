@@ -44,22 +44,22 @@ those of devices at that station.
 ## What wins over what
 
 1. **Any stop wins.** A station is stopped if one of its buttons says so: a field device, the PLC, the stop panel of Galaxia Driver Station
-   or the team's E-stop display. No other button can overrule it.
+    or the team's E-stop display. No other button can overrule it.
 2. **A stop wins over the jobs, the lights and the automations.** They cannot block, delay or lift a stop. Stops also work during
-   the field check, with automations paused, and with every output switched off.
+    the field check, with automations paused, and with every output switched off.
 3. **Silence is a stop.** A stop box that is not heard for one second counts as pressed. So does one that loses its
-   connection.
+    connection.
 4. **A broken wire is a stop**, if the button is wired as a stop circuit: the closed contact (NC) opens when the button is pressed
-   or the wire breaks.
+    or the wire breaks.
 5. **Only a person ends it.** After a fault the stop is held until somebody clears it, and it can be cleared only when the box is
-   back and its button released.
+    back and its button released.
 
 ## Add one
 
 1. Build it: [Build your field's electronics](../electronics/index.md) has the wiring, and **Team stop buttons** and **Field stop
-   button** are in [the list](ready-made-list.md#stops-and-buttons). Use a board with a network cable.
+    button** are in [the list](ready-made-list.md#stops-and-buttons). Use a board with a network cable.
 2. [Add the device](add-a-device.md). For its stop, choose one of the three jobs and the station.
-   ![Choosing Emergency stop of one station, for station R1](../images/devices/stop-job.png)
+    ![Choosing Emergency stop of one station, for station R1](../images/devices/stop-job.png)
 3. **Press it and release it** in the step **Try it**. Until somebody has, the device's page says "Nobody has tried this stop yet".
 
 An ordinary button can be a stop too, but the page warns you: a cut wire then looks like a button that nobody presses. Use an input
@@ -70,8 +70,8 @@ made as a **safety channel**, as the ready-made boxes have.
 1. Make sure that everybody is safe, and find out why it was pressed.
 2. Release the button: twist or pull.
 3. On **Match play**, the red box **Device faults** says which stop is held and why. Press **Clear device faults**. The button is
-   also on the device's own page.
-   ![Match play with a device fault of a stop box and the button Clear device faults](../images/devices/stop-fault.png)
+    also on the device's own page.
+    ![Match play with a device fault of a stop box and the button Clear device faults](../images/devices/stop-fault.png)
 4. If parts of the field move, look at the field and press **Let them move**.
 
 An E-stop that was pressed during a match stays until that match is over, also after the fault is cleared.

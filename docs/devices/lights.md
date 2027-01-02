@@ -40,11 +40,11 @@ A plain lamp has no colours: it is on, off or blinking at these moments.
 ## Change a look
 
 1. Open **Setup → Lighting**. **Fixtures** are your lights. **Scenes** is a table with the moments down the side and your lights
-   across the top.
-   ![The Lighting page with one LED strip and its look at each moment](../images/devices/lighting.png)
+    across the top.
+    ![The Lighting page with one LED strip and its look at each moment](../images/devices/lighting.png)
 2. Press a cell, such as **Teleop** under your strip.
 3. Choose a **Pattern** and a **Colour**. The strip at the top shows at once what it will look like.
-   ![The window for one look: pattern, colour, brightness, and a condition](../images/devices/lighting-look.png)
+    ![The window for one look: pattern, colour, brightness, and a condition](../images/devices/lighting-look.png)
 4. Press **Save**. If that moment applies now, the light changes.
 
 **The highest moment wins.** The table is in order of importance: an E-stop shows over everything. An empty cell lets the next

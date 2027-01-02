@@ -15,28 +15,28 @@ or a phone, and takes two minutes for each device.
 ## Before you start
 
 - The FMS is running, and the game you play is chosen on **Setup → Settings**, tab **Game**. The jobs you can choose come from
-  the game.
+    the game.
 - The device has its program and is set to the FMS computer's address: a [ready-made device](ready-made.md), a board with
-  [your own program](../tutorial-first-sensor.md), or a [simulated one](without-hardware.md).
+    [your own program](../tutorial-first-sensor.md), or a [simulated one](without-hardware.md).
 - Nobody has started a match. Jobs cannot be changed during one.
 
 ## Step by step
 
 1. **Switch the device on.** Open **Setup → Field electronics**. After up to half a minute it appears under **New here**.
-   ![A new device waiting under New here, with the buttons Set it up and Not ours](../images/devices/waiting.png)
+    ![A new device waiting under New here, with the buttons Set it up and Not ours](../images/devices/waiting.png)
 2. Press **Set it up**. Do you have several boards on the table? Press **Let it in and make it blink**, to be sure
-   that it is the one in your hand.
+    that it is the one in your hand.
 3. **Name it** as you would call it on the radio, such as "Red goal sensor". Choose **where it is**: a side, a station, the
-   middle of the field. The place also decides what is suggested in the next step.
-   ![The step Name it, with a name and buttons for the places](../images/devices/name-it.png)
+    middle of the field. The place also decides what is suggested in the next step.
+    ![The step Name it, with a name and buttons for the places](../images/devices/name-it.png)
 4. Press **This is ours, go on**. The device is let in now. It still does nothing.
 5. **Choose what it does.** Each part of the device has a line. Press **Choose**, pick a job, answer its questions and press
-   **Use this**. A ready-made device suggests its job, so often there is only **Use this** left to press. A part you do not
-   need can stay without a job.
-   ![Choosing the job Count game pieces: Balls, for Red](../images/devices/choose-a-job.png)
+    **Use this**. A ready-made device suggests its job, so often there is only **Use this** left to press. A part you do not
+    need can stay without a job.
+    ![Choosing the job Count game pieces: Balls, for Red](../images/devices/choose-a-job.png)
 6. Press **Next** and **try it**: press the button, pass a hand through the beam, or press **Show** for a light and say
-   whether you saw it. The page ticks each part off. While you try it, its buttons do nothing to the field; stops always work.
-   ![The step Try it, with the counter ticked off](../images/devices/try-it.png)
+    whether you saw it. The page ticks each part off. While you try it, its buttons do nothing to the field; stops always work.
+    ![The step Try it, with the counter ticked off](../images/devices/try-it.png)
 7. Press **Next**. Turn on **A match waits for it** if no match may start without this device. Press **Done**.
 
 ## The jobs
@@ -58,7 +58,7 @@ A phone or tablet can never start a match or stop a robot.
 ## More than one of the same
 
 - **For the other side:** open the new device, and under **Do the same as another device** choose the first one and press
-  **Copy for the other alliance**.
+    **Copy for the other alliance**.
 - **Labels:** **Print its label** makes a sticker with a code. Scanning it opens the device's page.
 - **Map:** **Put it on the map** shows everybody where it is.
 

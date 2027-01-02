@@ -68,5 +68,5 @@ power** and **Freeze its program** to see what the field does then.
 ## Next
 
 - [All ready-made devices](ready-made-list.md)
-- [Stop buttons](stop-buttons.md), before you build one
+- [What a stop button does](stop-buttons.md), before you build one
 - [The libraries](../sdk/index.md), when no ready-made device fits

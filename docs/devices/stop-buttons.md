@@ -1,18 +1,20 @@
 ---
-title: Stop buttons
+title: What a stop button does
 description: What a stop button on the field does in Galaxia FMS, what wins over what, and how to clear a stop fault.
 ---
 
-# Stop buttons
+# What a stop button does
 
 What happens when somebody presses a stop on the field, in which mode it works, and what to do afterwards. Read this before you
 build a stop box, and show it to everybody who runs a match.
 
 > [!CAUTION]
 > **A stop button that goes through the FMS is an extra stop, never the only one.** It needs its board, the network, the FMS
-> computer and the Driver Station to work. Drivers keep a finger near the Driver Station's own keys: **Enter** disables, the
-> **space bar** E-stops. In a match, the FIRST Driver Station ignores the space bar when it is connected to an FMS. The robot's
-> main breaker always stays within reach.
+> computer and the Driver Station to work. The robot's main breaker always stays within reach.
+>
+> - **In a match in FMS mode**, rely on the field's wired stops and on **Abort match** on Match play. WPILib's guide says that a
+>     Driver Station connected to an FMS ignores its own keys. Whether it does so with Galaxia has not been tried.
+> - **When each Driver Station enables its own robot**, its keys are the stop: **Enter** disables, the **space bar** E-stops.
 
 > [!NOTE]
 > **Tried in simulation only.** No real stop box has run with this yet. Test yours hard before you trust it, and tell us how it
@@ -26,7 +28,8 @@ build a stop box, and show it to everybody who runs a match.
 | FMS mode with **Driver stations in control** on | **Does not stop a robot.** Each Driver Station enables its own robot |
 | **Normal mode** | **Does not stop a robot.** The FMS has no link to it |
 
-In the last two rows, the Driver Station's own keys are the stop. [Field modes](../field-modes.md) explains the modes.
+In the last two rows, the Driver Station's own keys are the stop. A stop button of the field stops the field's
+[moving parts](../automation.md#moving-parts) in every mode. [Field modes](../field-modes.md) explains the modes.
 
 ## The three stops
 

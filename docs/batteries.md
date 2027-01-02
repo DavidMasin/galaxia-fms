@@ -52,6 +52,7 @@ and nobody answered, what was driven between them is listed under **Recordings w
     | In this recording | | below 6.8 V once, near where a robot cuts its motors |
 
     It stays until the battery is changed, or until you press **Leave it in**.
+
 - **How tired it is**, from the last five recordings that began with a full battery (12.2 V or more) and in which the robot was driven
   for at least 20 seconds. Galaxia compares how far the voltage goes down under load with the best battery this robot had: from 35% more it
   says **Tired**, from 70% more **Test or retire**. Before three such recordings it says **Not known yet**.

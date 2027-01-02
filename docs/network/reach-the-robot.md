@@ -60,3 +60,5 @@ What runs on the robot is described in
 | The address is there, and the robot does not answer | The robot is off, or its radio is not linked: look at **Connections** |
 | The list does not switch on | The radios hide the devices' addresses, or the robot did not take the password |
 | You locked yourself out | Use a USB cable to the robot |
+
+Next: [The Robot page](../robot-data.md), [A new computer to the robot](../joining.md).

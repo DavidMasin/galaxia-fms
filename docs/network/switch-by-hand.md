@@ -63,3 +63,5 @@ If you only ever use one of the modes, you set the switch once.
 | Only some teams work | Port 7 is missing in the other VLANs |
 | The field computer does not reach the radio | Port 7 is not **untagged** in the field's VLAN |
 | It worked until the switch was restarted | The settings were applied and not saved |
+
+Next: [Radios and their firmware](radios.md), [FMS mode and normal mode](modes.md).

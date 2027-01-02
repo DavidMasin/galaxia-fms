@@ -41,7 +41,7 @@ Nothing keeps teams apart here, and Galaxia does not see the robots' radios. For
    that adapter. Each computer gets its own number. Do not use 2, 3, 5 or 9.
 
 4. **Check it.** On the driver station computer open `http://10.0.100.5:8080`. You should see Galaxia's page. Then open the
-   Driver Station: within a few seconds it shows that it found an FMS, and on **Match Play** the **DS** box of its team's station
+   Driver Station: within a few seconds it shows that it found an FMS, and on **Match play** the **DS** box of its team's station
    turns green once that team is in the loaded match.
 
 ## Good to know

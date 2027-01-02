@@ -63,3 +63,5 @@ The audience display is offered on black for a TV. For a [stream](../obs-and-str
 | It has the right address and Galaxia still does not open | The [firewall](ports.md) of the field computer, or a rule on port 9 in the [network map](network-map.md) that keeps it out |
 | The phone leaves this Wi-Fi by itself | It has no internet, so the phone looks for another. Tell it to stay, or switch mobile data off |
 | Devices lose the connection | Too far, or too many on one channel. Choose another 2.4 GHz channel: 1, 6 or 11 |
+
+Next: [Your first sensor](../tutorial-first-sensor.md), or [Internet for the field](internet.md).

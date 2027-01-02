@@ -34,7 +34,7 @@ In PowerShell write `.\` in front of each, as in `.\galaxia-field.exe -simulate`
 - The pretend radio takes a few seconds to change its firmware, and the pretend switch answers like a ProCurve.
 - It has settings of its own (`galaxia-field-simulated.yaml`), so yours stay as they are.
 - Driver station apps on other computers ignore a pretend field.
-- Galaxia Field talks to a pretend Galaxia of its own. So the robots on its screen are pretend, and yours shows on **Match Play** at `http://localhost:8080`.
+- Galaxia Field talks to a pretend Galaxia of its own. So the robots on its screen are pretend, and yours shows on **Match play** at `http://localhost:8080`.
 
 ## See a fault
 
@@ -60,7 +60,7 @@ The buttons on the **Field** tab put the pretend field right.
 
 Put `galaxia-camera.exe` and `ffmpeg.exe` into the same folder before you start `start-simulation.bat`. Three pretend cameras then run, with their page at `http://localhost:8791`.
 
-1. On **Match Play** press **Load test match** and bypass the stations.
+1. On **Match play** press **Load test match** and bypass the stations.
 2. Press **Start match**.
 3. After the match, open **Run → Cameras** to see its recording.
 
@@ -70,7 +70,7 @@ Do not do this on a computer where the real camera program runs: both need the s
 
 | What you see | Do |
 |---|---|
-| The DS box on Match Play stays grey | This computer has no `10.0.100.5`. Run `start-simulation.bat` without `no-address` |
+| The DS box on Match play stays grey | This computer has no `10.0.100.5`. Run `start-simulation.bat` without `no-address` |
 | Radio and robot stay red or grey | Right: there is no robot. Bypass the station |
 | It asks whether to close the running Galaxia Field | The real one is open. Only one runs at a time |
 | Windows says that it protected your PC | See [Installing](../installing.md) |

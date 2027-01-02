@@ -20,7 +20,7 @@ whether everything is ready, and switches the field's mode. This page is for the
 
 You need a Windows computer with the FIRST Driver Station, on a cable to the field.
 
-1. Run `galaxia-driver-station-setup.exe` from the [latest release](https://github.com/Galaxia5987/galaxia-fms/releases/latest). See [Installing](../installing.md).
+1. Run `galaxia-ds-setup.exe` from the [latest release](https://github.com/Galaxia5987/galaxia-fms/releases/latest). See [Installing](../installing.md).
 2. Start **Galaxia Driver Station**. If Windows' firewall asks, allow it on private **and** public networks.
 3. Wait until the field's mode shows at the top. The app finds Galaxia Field by itself. If it does not, type the field computer's address at **Field**: `10.0.100.5:8770`.
 4. Choose the station you drive from.
@@ -107,7 +107,9 @@ The app's own page, `http://localhost:8780`, opens only on this computer.
 | What you see | Do |
 |---|---|
 | It does not find the field | Allow it in Windows' firewall on public networks too, or type `10.0.100.5:8770` |
-| The stops say that they may stop nothing | The field is not in FMS mode, or this computer was not [let in](../access.md) yet. Use the field's stop |
+| The stops say that they may stop nothing | The link to Galaxia is not there yet. Use the field's stop, and start no match. Is Galaxia open on the field computer, and the cable in? This computer does not have to be let in for its stops |
 | A space appears where you were typing | That was E-STOP. Its key goes to every window that listens |
 | No strip and no stops | Windows' WebView2 is missing. Install it from Microsoft |
 | The FIRST Driver Station is not found | Give its place under **Settings** |
+
+Next: [Driver practice](../practice.md), [Running matches](../running-matches.md).

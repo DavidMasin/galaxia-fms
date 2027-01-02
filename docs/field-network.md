@@ -3,7 +3,7 @@ title: Choose a network setup
 description: The three ways to build the field's network, which equipment each one needs, and what to switch on in Galaxia.
 ---
 
-# The field network
+# Choose a network setup
 
 Robots, driver stations and the FMS meet on the field network. Something on it has to give each team its own addresses, and bring driver stations to the FMS. Which device does
 that decides how you set Galaxia up. This page helps you choose one of three ways.
@@ -42,7 +42,7 @@ bandwidth cap, and the ProCurve 1700's only "rate limit" is broadcast storm cont
 every port. So Galaxia can watch instead. It is optional: Setup > Settings > Field has **Limit each team's bandwidth**, off
 by default, and **Team bandwidth limit (Mbps)**, 4 unless changed and kept while the limit is off. While it is off
 nothing is shown, recorded or published. While it is on, each second the access point reports every robot's traffic, sent and received together, as a five-second
-average; a team over the limit is shown in red on Match Play and both field monitors, the FMS-style monitor says how
+average; a team over the limit is shown in red on Match play and both field monitors, the FMS-style monitor says how
 long it has been over in the match, the FMS log says when it went over, and a `station.bandwidth` event is published
 when it goes over and when it comes back under (with its peak and its time over the limit since the match started).
 

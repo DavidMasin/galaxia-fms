@@ -64,3 +64,5 @@ inputs:
 | The device is not in the list | Approve it in Galaxia first |
 | Nothing counts | Is a match running? Most score elements count only in their phase |
 | It is gone after you changed the game | A binding belongs to one game and field profile. Add it there too |
+
+Next: [Field devices](../devices.md), [Automations in Galaxia](../automation.md).

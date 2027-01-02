@@ -105,10 +105,28 @@ Galaxia Field, and an HP ProCurve 1700 allows nothing else. The Cisco setup has 
 `10.TE.AM` is the team number in two halves: team 1234 is `10.12.34`, team 254 is `10.2.54`, team 12 is `10.0.12`. The
 mask is `255.255.255.0` everywhere.
 
-**Driver stations** are set to get their address by themselves (DHCP). In FMS mode the field radio gives them one of
-their team. In normal mode the Wi-Fi router for devices may answer first, with an address that does not reach the robot.
-Then give the driver station computer a fixed address, `10.TE.AM.5` with the mask `255.255.255.0`, or press the button
-that [Galaxia Driver Station](driver-station-app.md#ready-to-drive) offers.
+### The driver station computer
+
+It needs another address in each mode:
+
+| Mode | Address | How it gets it |
+|---|---|---|
+| FMS mode | `10.TE.AM.x` of the team in its station | by itself (DHCP), from the field radio. A fixed address is in the way |
+| Normal mode, to reach **the field** | `10.0.100.x` | by itself from the Wi-Fi router, or a fixed one that nobody else has |
+| Normal mode, to reach **the robot** | `10.TE.AM.5`, mask `255.255.255.0` | typed in beside the other one: Windows can hold both |
+
+[Galaxia Driver Station](driver-station-app.md#ready-to-drive) checks this, and has a button for each.
+
+### If that computer also collects the cameras
+
+[The cameras](../cameras.md) send their pictures to `10.0.100.20`, the usual address of the driver station computer. That works in normal mode, where every port
+is in the field network.
+
+**In FMS mode it does not fit together:** in a station's port the computer is in its team's network, with `10.TE.AM.x`, so what other
+computers send to `10.0.100.20` has no way to it. Cameras that are plugged into the driver station computer itself do not need the network. For the others, collect the pictures on a
+computer that is not a driver station, with the address `10.0.100.20`, in a port of the field network.
+
+This follows from how the switch is set. Nobody has tried it in FMS mode on a real field yet.
 
 ## What has run on a real field
 
@@ -124,8 +142,15 @@ Something behaves differently on yours? [Tell us](https://github.com/Galaxia5987
 
 ## Where to go next
 
-- Put it together: [A Layer 2 switch, step by step](layer-2-switch.md)
-- Choose equipment: [Switches](switches.md), [Radios](radios.md), [Wi-Fi for devices](wifi.md)
-- Change between the modes: [FMS mode and normal mode](modes.md)
-- Bring a laptop to the robot: [A new computer to the robot](../joining.md)
-- It does not work: [Connections and health](connections-and-health.md) and [The field and its network, in Help](../help/network.md)
+| You want to | Page |
+|---|---|
+| Put it together | [Choose a network setup](../field-network.md), then [A Layer 2 switch, step by step](layer-2-switch.md) |
+| Set up the switch | [Which switch](switches.md): [HP ProCurve 1700](procurve-1700.md), [ProCurve with a command line](procurve-command-line.md), [any other, by hand](switch-by-hand.md) |
+| Set up the rest | [Radios](radios.md), [Wi-Fi for devices](wifi.md), [Internet](internet.md) |
+| Change between the modes | [FMS mode and normal mode](modes.md) |
+| Bring a laptop to the robot | [A new computer to the robot](../joining.md) |
+| Keep computers apart | [Which computers can open which](../computers.md) |
+| Connect a sensor or a button | [Recipes](field-app-recipes.md) |
+| Look at it without equipment | [Try it without a field](try-without-a-field.md) |
+| Open a firewall | [Ports and the firewall](ports.md) |
+| Put something right | [Connections and health](connections-and-health.md) and [Help](../help/index.md) |

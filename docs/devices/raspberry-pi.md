@@ -91,3 +91,8 @@ Waiting for approval on the FMS Devices page
 
 > [!CAUTION]
 > Cut the power of a Pi without shutting it down often enough, and its SD card can break. Keep a copy of the card.
+
+## Next
+
+- [Add a device](add-a-device.md): let the Pi in and give its parts jobs
+- [Score from a sensor](score-from-a-sensor.md)

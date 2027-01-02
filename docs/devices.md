@@ -422,14 +422,14 @@ MQTT. It reads commands from standard input:
 
 The pages' own API is under `/setup/devices`, `/setup/devices/virtual` and `/setup/bindings`;
 `/api/v1/devices/{id}/...` with a device's own token belongs to the devices ([HTTP](#http)), and the rest of
-`/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match Play shows a "Device faults" panel
+`/api/v1/devices` to people and apps ([Field electronics](#for-apps)). Match play shows a "Device faults" panel
 while any fault is latched, with a button that clears the faults of devices that are back.
 
 Field actions:
 
 - `commit` does what **Commit and post** does, including loading the next match.
 - `next_match` loads the first unplayed match. It is refused while a played match waits to be committed.
-- Both run one at a time with the Match Play buttons.
+- Both run one at a time with the Match play buttons.
 
 ## Without a match
 
@@ -439,7 +439,7 @@ Field actions:
 ## Field electronics
 
 **Setup → Field electronics** (`/setup/electronics`) is where a device is added and looked after, on a computer or a
-phone. It needs an account that may set up devices: an admin or a technician
+phone. It needs an account that may set up devices: an admin, a mentor or a field technician
 ([accounts.md](accounts.md)). It writes the same bindings and fixtures as the Bindings and Lighting pages, so
 whatever is set up here can be refined there.
 
@@ -786,7 +786,7 @@ In detail:
 - A device with safety channels sends `hb` every 200 ms with the state of each.
 - If a device bound to a stop is silent for 1 second, disconnects, or reports a safety channel as 0, the FMS acts
     as if the stop was pressed and **latches a fault**. The fault stays until an operator clears it on the Devices
-    page or Match Play, and only clears if the device is back and reporting safe.
+    page or Match play, and only clears if the device is back and reporting safe.
 - A match cannot start while a device bound to a stop is offline or faulted, or while any device marked
     **required** is offline. The stop panel of the driver station app is the one exception, and only while the driver
     stations enable the robots (normal mode, driver stations in control): it leaves Galaxia then, its stop being the

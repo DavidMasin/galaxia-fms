@@ -31,7 +31,7 @@ There is one rule for each side, and the page puts them together:
 - **For how long**: an account, or what is chosen for a device, can be for tonight (until 5:00) or for a week. An account
   that ended cannot sign in and loses what it has open within seconds; it stays in the list, to be let in again. A
   device is as everybody again, and keeps its name and who may open it. An admin's account never ends by itself. The
-  time goes by the clock of the field's computer. An older Galaxia does not know ends, so after going back to one,
+  time goes by the clock of the field computer. An older Galaxia does not know ends, so after going back to one,
   what was for a time stays.
 - The panel starts with what the person or device can do in a sentence or two.
 - **Asks who they are** means that whoever uses it signs in, and their account decides. That is the safe choice: a
@@ -41,7 +41,7 @@ There is one rule for each side, and the page puts them together:
   so the computer does it itself, with a small program, `galaxia-guard`. Run it there once; it then asks here, with a
   code to compare: let it in, then answer Yes on that computer ([computers.md](computers.md)). Until it runs, the page
   says that everybody still can.
-- **Can another computer open it now?** tries it, from the field's computer or from one that has a guard, and says what came
+- **Can another computer open it now?** tries it, from the field computer or from one that has a guard, and says what came
   of it. For a computer without a guard it says what the rules make of it, and that it was not tried.
 - **Robot** is the robot's own list, the same one as on the field app's Network tab
   ([field-modes.md](field-modes.md#who-can-reach-the-robot)). The line above the devices says whether the list is on, and
@@ -51,7 +51,7 @@ There is one rule for each side, and the page puts them together:
   the robot was last read: what changes on the robot after that is not on it yet.
   The field's own computer is always on the list. **Keep out** does not touch the robot's list, and neither does an
   end time: a device on the list stays there until somebody takes it off. When the robot does not
-  answer, or wants a password, the page says so; the password is typed on the field's computer.
+  answer, or wants a password, the page says so; the password is typed on the field computer.
 
     ![The robot's list, switched on: every device says Kept out in the column Robot](images/people/robot-list.png)
 

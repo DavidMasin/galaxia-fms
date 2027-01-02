@@ -60,7 +60,7 @@ there. Nothing about your field, its teams or its people goes along. See [Instal
 
 ## The phone app
 
-The app talks to your field's computer, encrypted, and to nobody else of its own accord. Apple and Google know that you installed it, as with every app.
+The app talks to your field computer, encrypted, and to nobody else of its own accord. Apple and Google know that you installed it, as with every app.
 
 An iPhone that is locked can be told that the field needs somebody. There are two ways, both off, and the app in release 1.6.1 is built without
 either:

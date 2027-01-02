@@ -52,7 +52,8 @@ They stand along the right edge of the screen. Nothing covers them, and a press 
 |---|---|---|
 | FMS mode, linked to Galaxia | stops your station through the FMS, until it is reset | stops your robot in autonomous |
 | FMS mode, not linked yet | says **May stop nothing in a match: use the field's E-stop** | the same |
-| Normal mode, or no FMS | presses the space bar of the Driver Station on this computer: **only the robot this computer drives** | off |
+| **FMS mode, driver stations in control** | presses the space bar of the Driver Station on this computer: **only the robot this computer drives**. The FMS's own E-stops do nothing to a robot in this mode | off |
+| Normal mode, or no FMS | presses that space bar too: **only the robot this computer drives** | off |
 
 Galaxia Field links the stops to your station the first time the field is in FMS mode, and again when you change station.
 
@@ -62,7 +63,8 @@ that Galaxia does not know.
 > [!IMPORTANT]
 > **Outside a match the space bar is the first stop.** The Driver Station hears it from any window while the robot is enabled. **In a match with an FMS it does not**:
 > then the field's stop buttons and this panel work
-> ([WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)).
+> ([WPILib](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html)
+> says so; it was not tried with Galaxia).
 
 If you always stop with the space bar, you can hide the stops in normal mode. They come back in FMS mode.
 

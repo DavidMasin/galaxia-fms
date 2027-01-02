@@ -60,3 +60,6 @@ field: [Look around without a field](app/connect.md#look-around-without-a-field)
 1. [Get the app](app/get.md)
 1. [Connect to a field](app/connect.md)
 1. [Everything the app can do](app/everything.md), in one table
+
+With Android phones, read [The app on Android phones](app-android.md). To change the app, or to make the build your team installs, read
+[Build and test the app](app/build.md).

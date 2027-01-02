@@ -72,7 +72,7 @@ joined, or it has a new certificate**. Scan the code on **Setup → Accounts** a
 | Scorer, referee | **Score** when the field is used for an event |
 | Everybody else | By what the field is used for: **Programming**, **Practice** or **Field** |
 
-What the field is used for is chosen on the FMS's [Practice page](../practice.md#what-the-field-is-used-for). With the tabs it is the same: for programming and practice they are
+What the field is used for is chosen on a computer, at the bottom of [Galaxia's first page](../practice.md#what-the-field-is-used-for). With the tabs it is the same: for programming and practice they are
 **Field**, **Practice**, **Programming**, **Score** and **More**; for an event **Field**, **Match**, **Score**, **Event** and **More**.
 
 ## More than one field

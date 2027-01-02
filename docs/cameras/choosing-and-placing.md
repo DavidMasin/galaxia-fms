@@ -53,7 +53,7 @@ driver station computer itself go on, and so do their films. In normal mode all 
 For films from every camera in matches with the FMS, let a computer that drives no robot collect them: give it the address `10.0.100.20` and a switch port of
 the field's network, and choose **Driver station computer** there in the setup program. The cameras page and the films are then on that computer, not in the
 Recordings window of the one that drives. The steps, and how one computer has both addresses in normal mode, are in
-[The field and its network](../network/index.md).
+[The field and its network](../network/index.md#if-that-computer-also-collects-the-cameras).
 
 > [!NOTE]
 > **Not tried.** This is how the programs and the switch settings are written. Nobody has run cameras of several computers through

@@ -1,7 +1,19 @@
+---
+title: Driver practice
+description: "Practice for your own drivers in Galaxia, without a schedule: whole matches, one part of a match, free driving, the clock and the list of runs."
+---
+
 # Driver practice
 
-**Practice** is for your own drivers: no schedule, no other teams, nothing to post. The page is the first word in Galaxia's menu, at
-`http://<field computer>:8080/practice`, and works on a phone. How to use it is in [the handbook](handbook.md#4-practise-driving).
+**Practice** is for your own drivers: no schedule, no other teams, nothing to post. This page is for the coach, and says what a run can be and
+what is kept. The steps of an evening are in [the handbook](handbook.md#4-practise-driving).
+
+> [!NOTE]
+> **Tried mostly in simulation. Runs in which the field holds the robot were never driven with a real one.** Tell us how it went: <https://github.com/Galaxia5987/galaxia-fms/issues>.
+
+The page is the first word in Galaxia FMS's menu, at `http://<field computer>:8080/practice`, and works on a phone.
+
+![The Practice page on a phone during a run: the clock at 2:15, team 1234 connected, and a large red Stop button](images/run/practice-phone.jpg){ width="300" }
 
 ## What a run can be
 
@@ -23,47 +35,18 @@ stopped, the run ends.
 
 **More robots** puts teams at other stations. A team that is not in the team list is added to it.
 
+While a match is loaded the page says **Not on the field**. **Get ready** puts practice there instead.
+
 ## Drills
 
-Four are ready: as many cycles as fit in two minutes, ten cycles as fast as possible, ten targets called at random, and six minutes
-without a break. **Drills**, beside the choice on the Practice page, is where you make your own, change one or take one off the list.
-A drill that was taken off can be brought back.
-
-| Kind | Ends | Result |
-|---|---|---|
-| As many cycles as fit | By the clock | Cycles, more is better |
-| A number of cycles, fast | At the last cycle | Its time, less is better |
-| Targets | At the last target | Seconds a target on average, less is better |
-| Endurance | By the clock | Cycles, more is better |
-
-**No device is needed.** Somebody presses **Count a cycle**, or **The robot is there**, on the page or on a phone. If the field has a
-sensor, the drill can count by it; the button goes on working. After a cycle the sensor counts nothing for a moment you choose, so
-that several balls are one cycle. **Take the last mark back** undoes a wrong count.
-
-**Targets** are places with a name. One at a time is shown large, never the same twice in a row, and Galaxia times how long the
-robot needs. A target can have a lamp of its own on the field, which is lit with it.
-
-A drill only switches lights. It never moves a moving part, and an output that may be a motor cannot be chosen until somebody has said on
-**Programming** that nothing moves on it. When a sensor or a lamp is not connected the page says so, and the drill can be driven
-with presses.
-
-A drill has a result only when it was played to its end. One that was stopped, or given up by the clock before its goal, counts for
-nothing.
-
-**Again** is one press, the same button. **Sounds on this device** says the last three seconds before the start and each target's
-name, with the voice of that computer or phone. **Big clock** is the same page for a screen that is seen from the field. It shows no
-driver's name.
+Exercises with a result: cycles in a time, a number of cycles as fast as possible, targets called at random, and a long run without a break.
+Four are ready, and **Drills** on the Practice page is where you make your own. Somebody presses for each cycle, or a sensor of the field
+counts. All of it is in [Drills and each driver's progress](run/drills.md).
 
 ## Progress
 
-**Progress**, beside the runs, has for each driver and drill the best result, the usual one (the one in the middle), the last five,
-and a line over the weeks. Other runs with marks show how long a cycle takes. At the end of a run the page says whether it was a personal
-best.
-
-- Only results with a driver's name count. *Noa* and *noa* are one driver.
-- When what a drill asks is changed, its results count from there. A new name changes nothing.
-- Correct a run's driver in the list and the progress follows. Deleting a run takes its result away.
-- **Table (CSV)** is every run of that driver for a spreadsheet, with name, times, marks and notes. It is a download; nothing is sent.
+**Progress** on the Practice page has each driver's best, usual and last results for every drill, over the weeks:
+[how to read it](run/drills.md#progress).
 
 ## When it is only a clock
 
@@ -80,7 +63,7 @@ clock, the link says the lowest battery of that recording and whether the connec
 ## The list of runs
 
 It keeps the last 5000 runs (a few megabytes) and deletes the oldest: when, driver, team, part, time, marks, score, the lowest battery and how long the robot was not
-connected. **Clear Practice Data** in Settings deletes them all, and a backup has them in it.
+connected. **Clear Practice Data** in **Setup → Settings** deletes them all, and a backup has them in it.
 
 Once Galaxia has accounts, drivers' names, notes and **Progress** are for people who are signed in. Somebody who only watches sees the
 runs without them. While Galaxia has no accounts everybody on the field's network can read them: leave **Driver** empty if you do
@@ -102,9 +85,16 @@ not want that.
 
 ## What the field is used for
 
-At the bottom of the first page: **Programming**, **Driver practice** or **Event**. It decides what the first page, the menu and the
+At the bottom of the first page is **What is this field used for most of the time?** with **Programming**, **Driver practice** or **Event**. The choice decides what the first page, the menu and the
 phone show first, and nothing else. Until somebody with the settings permission chooses, a field with a qualification schedule counts as an event,
 and any other as programming.
+
+## If it does not work
+
+- **Start stays grey.** The page says what it waits for. See [Before the start](run/before-the-start.md).
+- **"This is only a clock."** The field is in Normal mode, or the driver stations are in control. Hold **FMS mode** in Galaxia Field if
+  the field shall hold the robot.
+- **The robot does not stop with Stop.** Then it was only a clock. Use the Driver Station, and read [Stopping a robot](run/stops.md).
 
 ## For programs
 

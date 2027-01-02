@@ -25,13 +25,19 @@ nav:
       - people/*
   - Use the field:
     - Run the field:
+      - run/index.md
       - handbook.md
-      - running-matches.md
+      - run/cheat-sheet.md
+      - run/stops.md
       - practice.md
+      - run/drills.md
+      - run/before-the-start.md
+      - running-matches.md
       - practice-queue.md
-      - notices.md
+      - run/displays.md
       - workshop-screen.md
-      - run/*
+      - run/match-logs.md
+      - notices.md
     - Robot and programming:
       - programming.md
       - robot-data.md

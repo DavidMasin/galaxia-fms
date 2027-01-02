@@ -1,4 +1,15 @@
+---
+title: Notices
+description: "What the bell in Galaxia FMS and the notices in the phone app tell you, who is told what, and how to be told on a locked phone."
+---
+
 # Notices: what somebody at the field should know now
+
+How Galaxia tells people that something needs them, on a computer and on a phone. This page is for everybody who looks after the field. The last
+part, about locked phones, is for whoever builds the app.
+
+> [!NOTE]
+> **Tried in simulation only. Nothing was ever sent to a real locked phone.** Tell us how it went: <https://github.com/Galaxia5987/galaxia-fms/issues>.
 
 Galaxia keeps one list of what needs a person: a computer that waits to be let in, a robot that is not heard any more, a low
 battery, a field device that stopped answering. The bell on every FMS page shows it, and so does **More → Notices** in the
@@ -46,7 +57,7 @@ somebody sets them up, and each needs its part in the build of the app. **Setup 
 and **Notices on this phone** in the app says which of them work on that phone. The switch there is for both. The phone asks for
 its permission when it is pressed, and not before.
 
-![The page Notices on phones, and the screen in the app where both ways work](images/notices/locked.png)
+![The page Notices on phones, with the name of the field's Wi-Fi on the left and the key from Apple on the right](images/notices/locked.png)
 
 ### Over the field's own Wi-Fi
 

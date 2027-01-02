@@ -28,9 +28,12 @@ Read this before anything else, and show it to everybody who drives.
    start of the evening.
 3. **E-STOP** in Galaxia Driver Station stops the robot of that station. In FMS mode it stays stopped until the match is over.
 4. **Stop** on the Practice page, and **Abort match** on Match play, stop every robot on the field at once.
+5. **The robot's main breaker** works always, without any network or program.
 
 - **A phone or a tablet is never the only stop.** Wi-Fi can fail. Somebody always sits at the Driver Station.
 - **A-STOP** stops a robot only for the autonomous part. It drives again in teleop.
+- Everything about the stops, which works in which mode, and the screen with stop buttons for each team is in
+  [Stopping a robot](run/stops.md).
 - In the mode **FMS mode, driver stations in control**, and in **Normal mode**, Galaxia does not hold the robots. **Stop**, **Abort
   match** and Galaxia's other stops do nothing there. The space bar does: there the Driver Station is not connected to an FMS.
 - Nobody goes onto the field before the robots are disabled.
@@ -211,9 +214,10 @@ For your own drivers, without a schedule, in **FMS mode**. Everything is on **Pr
 
 ![The Practice page during a run](images/handbook/practice.jpg)
 
-1. Type your **Team** and choose its **Station**. Choose the **Part of the match**: a whole match, driving only, autonomous only, one
-   phase, or free driving, which ends by itself after the minutes you choose. Type the **Driver** if you want to compare drivers later.
-2. Connect the Driver Station and the robot. The page says what is missing, and then **Ready**.
+1. Type your **Team** and choose its **Station**. Under **Drill or part of the match** choose a whole match, driving only,
+   autonomous only, one phase, a drill, or free driving, which ends by itself after the minutes you choose. Type the **Driver** if you want to compare drivers later.
+2. Connect the Driver Station and the robot. The page says what is missing, and then **Ready**. If it says **Not on the
+   field**, because a match is loaded, press **Get ready**.
 3. Check that nobody is on the field and that somebody sits at the Driver Station, beside its E-stop. Press **Start**.
 4. **Stop** ends the run and stops the robot. So does the end of the time. **Start again** is the next run, with the same setup.
 
@@ -222,7 +226,8 @@ score and the robot's lowest battery. **Edit** corrects the driver, adds a note,
 
 **Drills** are exercises besides the parts of a match: cycles in two minutes, ten cycles as fast as you can, targets called at random, or
 six minutes without a break. Somebody presses for each cycle, or a sensor counts. After each run the page says whether it was the driver's
-best. **Progress** shows the weeks, and **Big clock** is for a screen that the driver sees from the field.
+best. **Progress** shows the weeks, and **Big clock** is for a screen that the driver sees from the field. More is in
+[Drills and each driver's progress](run/drills.md).
 
 **The coach's phone** can do the same: on **Practice** in the app hold **Start**, and press the big button each time the robot scores. With
 no field, **Stopwatch on this phone** counts too.
@@ -232,15 +237,17 @@ no field, **Stopwatch on this phone** counts too.
 If the page says **This is only a clock**, the field is in another mode, and only the Driver Station enables and stops the robot. More
 is in [Driver practice](practice.md).
 
-At the bottom of the first page, choose what this field is used for: **Programming**, **Driver practice** or **Event**. That is what
-opens first. The rest stays in the menu, with everything of a tournament under **Tournament**.
+At the bottom of the first page is **What is this field used for most of the time?** Choose **Programming**, **Driver practice** or
+**Event**. That is what opens first. The rest stays in the menu, with everything of a tournament under **Tournament**.
 
 ## 5. Run matches
+
+**Match play** is in the menu under **Tournament**. While the field is used for an **Event**, it has its own place beside **Practice**.
 
 ### Once: the teams
 
 **Setup**, **Team list**: type the team numbers, one on each line, and press **Add Teams**. If you forget one, type it at its station on
-Match play and press Enter: a note offers **Add it and set teams**. That works until there is a qualification schedule.
+Match play and press Enter: a note offers **Add it and set teams** (**Add them**, for several). That works until there is a qualification schedule.
 
 A visiting robot needs a key of this field in its radio. Do this once for each team, in FMS mode:
 
@@ -253,7 +260,7 @@ A visiting robot needs a key of this field in its radio. Do this once for each t
 ### Fill the match from the queue
 
 Teams put themselves in line at `http://10.0.100.5:8080/queue`, or by scanning the code on the **Queueing** display. You make the
-match in **Run**, **Practice queue**:
+match in **Tournament**, **Practice queue**:
 
 ![The practice queue on the field computer and on a phone](images/handbook/queue.jpg)
 
@@ -274,11 +281,12 @@ Open **Match play**.
 
 1. This line says what the start waits for, with the team and what it lacks. **Ready to start** is what you want.
 2. **Bypass empty stations** leaves out every station without a team, all at once.
-3. The number of the station turns green when all is well there.
+3. The number of the station turns green when all is well there, and red when something is missing.
 4. **DS** is the driver station, **Radio** the robot's radio and **Robot** its code, with the battery.
 5. Press **Bypass** for a robot that is there but will not play. It stays disabled.
 6. Look at the field: nobody on it, the gates closed, the drivers behind their line, everybody clear of moving parts. Then press **Start
-   match**. After a short countdown the robots are enabled.
+   match**. After a short countdown the robots are enabled. **Abort match** or an
+   E-stop during the countdown calls the start off.
 7. **Abort match** stops every robot. It does not ask first. Keep a hand near it for the whole match.
 
 ### During the match
@@ -446,6 +454,8 @@ SystemCore that has internet. Setting it up is once, beside the robot and at hom
    browser.
 
    ![The match logs of a team](images/handbook/match-logs.jpg)
+
+   What the file holds and how to read it is in [Match logs](run/match-logs.md).
 3. **Save the event:** **Setup**, **Settings**, **Save Copy of Database**. Put the file on a thumb drive. It holds the
    teams, matches and results, and the accounts too, so do not give it away.
 4. **After a change in the setup** (a new device, account or cable), also make a backup of the field: **Setup**, **Back up and move**. Give
@@ -503,6 +513,12 @@ These open on GitHub, so they need internet.
 [The field for the programmers](programming.md) ·
 [Notices](notices.md) ·
 [The workshop screen](workshop-screen.md) ·
+[Stopping a robot](run/stops.md) ·
+[Before the start](run/before-the-start.md) ·
+[Every screen and its address](run/displays.md) ·
+[Drills](run/drills.md) ·
+[Match logs](run/match-logs.md) ·
+[Cheat sheet to print](run/cheat-sheet.md) ·
 [Devices](devices.md) ·
 [Lights and parts that work by themselves](automation.md) ·
 [Cameras](cameras.md) ·

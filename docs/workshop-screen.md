@@ -1,7 +1,17 @@
+---
+title: The workshop screen
+description: "A screen for the TV in the workshop: the robot, its battery and code, and the practice clock. What is on it and how to open it."
+---
+
 # The workshop screen
 
-A screen for the TV in the room while you program the robot or practise. Open `http://<field computer>:8080/displays/workshop`
-in the TV's browser, or scan its code on **Setup > Displays**. Nobody has to sign in. A TV that already shows a Galaxia
+A screen for the TV in the room while you program the robot or practise. This page is for whoever sets that TV up.
+
+> [!NOTE]
+> **Tried in a computer's browser only, not on a real TV or with a real robot.** Tell us how it went: <https://github.com/Galaxia5987/galaxia-fms/issues>.
+
+Open `http://<field computer>:8080/displays/workshop`
+in the TV's browser, or scan its code on **Setup → Displays**. Nobody has to sign in. A TV that already shows a Galaxia
 display can be changed to **Workshop** in the table on that page.
 
 ![The screen on a practice evening, with made-up values](images/workshop/practice.jpg)
@@ -32,3 +42,11 @@ when you practise. At an event it shows only which match is on the field and the
   the robot's program writes: of its warnings it says how many.
 - Low, for a battery, means under 12 V while the robot is disabled.
 - A TV may go to sleep by itself. Switch that off in the TV's settings.
+
+## If it does not work
+
+- **The page does not open.** The TV is on another network. Connect it to the field's Wi-Fi.
+- **It shows only which match is on the field.** The field is set to **Event**. Choose **Programming** or **Driver practice** at the bottom of
+  Galaxia FMS's first page.
+
+All other screens are in [Every screen and its address](run/displays.md).

@@ -1,10 +1,19 @@
+---
+title: The recording light
+description: One small line that says whether the field cameras are recording, what it checks, and what each colour means.
+---
+
 # The recording light
 
-Films are made by themselves, so one small line says whether they are. It is on the cameras page
-(`http://localhost:8791` on the driver station's computer) and on the [workshop screen](workshop-screen.md). Other programs on that
+Films are made by themselves, so one small line says whether they are. Look at it before something that you must not miss. It is on the cameras page
+(`http://localhost:8791` on the driver station computer), on the strip of Galaxia Driver Station and on the [workshop screen](workshop-screen.md). Other programs on that
 computer get it from `http://localhost:8791/rec-light.json`.
 
 ![The cameras page with a black and a frozen camera, simulated](images/recording-light/wrong.jpg)
+
+> [!NOTE]
+> **Tried in simulation only.** The faults below were made with simulated cameras, not with real ones and not with a really full disk. Tell us how it went:
+> [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 | Light | Means |
 |---|---|
@@ -37,3 +46,8 @@ A camera that is not used any more has to be turned off or removed on the camera
 
 The FMS tells the same in its [notices](notices.md), only while the field is in use: from an enable or a film until 10 minutes after.
 It also tells when the camera program itself is gone, which nothing on that computer could say.
+
+## If it is amber
+
+Press it and do what it says. More: [If there is no picture](cameras/no-picture.md), and
+[Enables that left no film](cameras/missing-films.md).

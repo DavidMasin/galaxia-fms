@@ -1,9 +1,19 @@
+---
+title: Moving between an evening's recordings
+description: "The strip above the films: go from one recording of the evening to the next, and see where the trouble was."
+---
+
 # Moving between an evening's recordings
 
-Above the films on the driver station PC (`http://localhost:8791/recordings/review`) is the whole evening: a block for each
-recording, the one that is open lit. A click opens another one.
+Above the films on the driver station computer (`http://localhost:8791/recordings/review`) is the whole evening: a block for each
+recording, the one that is open lit. A click opens another one. It is for going through
+an evening run by run, and for finding the ones where something went wrong.
 
 ![An evening of 41 recordings](images/evening-strip.png)
+
+> [!NOTE]
+> **Tried in simulation only.** It has run with recordings of a pretend robot and simulated cameras. Tell us how it went:
+> [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 - **Next and Previous**, or the keys `N` and `P` (also Page Down and Page Up). They go on into the evening before or after.
 - **through** chooses what they stop at: every recording, those with the same autonomous, those with a brownout or an alert,
@@ -29,3 +39,11 @@ or a text called for example `AutoName`. Otherwise "same autonomous" says that n
 
 What was found is kept in `timeline-facts.json` in the recordings' folder, and the last place in `timeline-place.json`.
 Both can be deleted; the first is made again. For other pages, `camera/timeline.js` says at its top how to show the strip.
+
+## If it does not work
+
+- **No strip:** no recording is open, or the camera program does not run ([If there is no picture](cameras/no-picture.md)).
+- **An evening is missing:** the oldest recordings are deleted when their room is full. **Keep** the ones you want
+  ([how long they stay](cameras.md#matches-and-practice-are-recorded)).
+
+Next: [all cameras at once](all-cameras.md), or [a clip to share](clips.md).

@@ -55,10 +55,11 @@ another version may not start.
 | Seen on one real Pi 5, in December 2026 | Not tried on a real one yet |
 |---|---|
 | A prepared card setting itself up, with image 2027.1.0 | Image 2027.1.1, which the program offers first now |
-| A CAN HAT with a 16 MHz crystal, and a power distribution board's voltage over it | The Robot Signal Light |
-| A CANivore, after CTRE's driver was installed by hand | The kit installing that driver by itself |
-| A robot program, after a deploy | Writing the card on Windows with today's program |
-| The robot's own internet, in normal mode | Whether the Driver Station shows the voltage. The FMS reads it from the robot when the Driver Station says 0 V |
+| A CAN HAT with a 16 MHz crystal, and a power distribution board's voltage over it, **after** its two interrupt pins were swapped by hand. Until then both buses were silent | A card from the kit as it is now. The kit has the right pins since then, but no card written by it has shown working CAN yet |
+| A CANivore, after CTRE's driver was installed by hand | The Robot Signal Light |
+| A robot program, after a deploy | The kit installing CTRE's CANivore driver by itself |
+| The robot's own internet, in normal mode | Writing the card on Windows with today's program |
+| | Whether the Driver Station shows the voltage. The FMS reads it from the robot when the Driver Station says 0 V |
 
 [Tell us](https://github.com/Galaxia5987/galaxia-fms/issues) what worked on yours.
 

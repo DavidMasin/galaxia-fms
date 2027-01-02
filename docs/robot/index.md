@@ -13,9 +13,16 @@ going home, with a link to the details at each step. No match and no schedule is
 > [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 > [!WARNING]
-> **Keep a hand near the stop.** In normal mode the robot is stopped at its own Driver Station: Enter disables it, the space bar is
-> the E-stop. In a match in FMS mode the Driver Station ignores those keys, and the field's stops are used. In both, the robot's
-> main breaker stays within reach. Try new code with the robot on blocks first. Nothing on the pages below stops a robot.
+> **Keep a hand near the stop.** Which stop works depends on [the mode](../field-modes.md#the-modes):
+>
+> - **Normal mode**, and **FMS mode, driver stations in control**: the robot is stopped at its own Driver Station. Enter disables
+>   it, the space bar is the E-stop. The field's stop buttons and Galaxia's
+>   **Stop** and **Abort match** do nothing to a robot there.
+> - **A match in FMS mode**: use the field's stops. WPILib's guide says that a Driver Station connected to a field ignores those
+>   two keys. That has not been tried with Galaxia, so do not rely on the space bar there.
+>
+> In every mode the robot's main breaker stays within reach. Try new code with the robot on blocks first. Nothing on the pages
+> below stops a robot. More is in the [handbook](../handbook.md#stopping-a-robot).
 
 ## Before the evening
 

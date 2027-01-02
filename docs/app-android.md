@@ -1,14 +1,28 @@
+---
+title: The app on Android phones
+description: Give the Galaxia app to Android phones from the field's computer, install it on a phone, sign it with your own key, and what differs from the iPhone.
+---
+
 # The app on Android phones
 
+This page is for whoever gives the app to a team with Android phones, and for the students who install it.
 The [phone app](app.md) also runs on Android 8 and newer. It is the same app, made from the same code. It is in no store:
 the field's computer gives it to the phones on its Wi-Fi.
 
+> [!NOTE]
+> **Tried on an emulator only.** It has not been installed on a real Android phone yet. Tell us how it went:
+> [the project's issues](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+You need the file of the app, made once by you, and the field's computer with Galaxia 1.4.0 or newer.
+
 ## Putting it on the field's computer
 
-1. Take `galaxia-android.apk` from a run of **Android app** on GitHub (its artifact `galaxia-android`), or build it yourself.
+1. Make `galaxia-android.apk`: [let GitHub build it in your fork](app/get.md#android), or [build it yourself](#building-and-testing).
 1. Copy it to the folder that the page **Android app** in the FMS's menu names when you open it on the field's computer. It is
    the folder with the database, so an update of Galaxia leaves the file alone.
 1. Open the page again. It now shows a code for phones. Nothing has to be started again.
+
+If the page still says **The app is not on this computer yet**, look at the file's name, letter by letter, and wait until it is copied whole.
 
 ## What a student does
 
@@ -18,7 +32,8 @@ the field's computer gives it to the phones on its Wi-Fi.
    - the browser says that the file might be harmful: keep it;
    - Android wants permission for this browser to install unknown apps: allow it, and take it away again afterwards;
    - Google Play Protect may say that it does not know the app, or offer to scan it, which needs internet.
-1. Open the app and scan the invitation, which is a second code. From here on everything is as in [app.md](app.md).
+1. Open the app and scan the invitation, which is a second code. From here on everything is as in
+   [Connect to a field](app/connect.md).
 
 The words differ from maker to maker. Some phones have a switch of their own that stops all of this, such as Samsung's
 Auto Blocker, and a phone that is managed by a school or a parent may refuse.
@@ -88,3 +103,7 @@ app/android-test/emulator.sh build results
 field's address who must get no sign-in. A part's name behind it runs only that part. Without KVM it needs `SLOW=8` and patience.
 
 On GitHub **Android app** does the same. It runs by itself only when something of Android's own changes, and by hand for the rest.
+
+## Where next
+
+[Connect to a field](app/connect.md), or [what the app can do](app/everything.md).

@@ -33,8 +33,14 @@ nav:
       - workshop-screen.md
       - run/*
     - Robot and programming:
-      - programming.md
+      - robot/index.md
+      - robot/check-the-robot.md
+      - robot/why-it-lags.md
+      - robot/replay.md
       - robot-data.md
+      - robot/doglog.md
+      - programming.md
+      - robot/field-in-code.md
       - code-journal.md
       - batteries.md
       - compare-autonomous.md

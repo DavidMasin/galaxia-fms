@@ -7,7 +7,7 @@ description: The Galaxia library for robot code in Java, Kotlin and Python - whe
 
 How to put Galaxia's library into a robot project, so that the code reads the field's sensors and asks for its lamps while you
 work on the robot. This is only the short start. The whole guide is
-[The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/).
+[The field in your robot code](../robot/field-in-code.md).
 
 > [!NOTE]
 > **Tried in simulation only.** Both libraries, Java and Python, ran on WPILib's own NetworkTables 2027.1 beta against the FMS's
@@ -74,12 +74,12 @@ class MyRobot(wpilib.TimedRobot):
 
 Kotlin uses the Java file as it is: `private val beam = Field.sensor("goal/beam")`.
 
-Somebody has to allow the lamp once, on **Run → Programming**: [Switch it on at the field](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/#3-switch-it-on-at-the-field). `Field.problem()` says so when it is not allowed. Anything that
+Somebody has to allow the lamp once, on **Run → Programming**: [Switch it on at the field](../robot/field-in-code.md#3-switch-it-on-at-the-field). `Field.problem()` says so when it is not allowed. Anything that
 could move is refused.
 
 ## The rest
 
-[The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/) is the whole guide: count shots, switch it on at the field, say which code is on the robot, and
+[The field in your robot code](../robot/field-in-code.md) is the whole guide: count shots, switch it on at the field, say which code is on the robot, and
 try it at home with the pretend field. [Every function](robot-code-reference.md) is the reference.
 
 ## If it does not work
@@ -93,7 +93,7 @@ try it at home with the pretend field. [Every function](robot-code-reference.md)
 
 ## Next
 
-- [The field in your robot code](https://galaxia5987.github.io/galaxia-fms/robot/field-in-code/), the whole guide
+- [The field in your robot code](../robot/field-in-code.md), the whole guide
 - [Every function of this library](robot-code-reference.md)
 - [A shot counter and a cycle timer](examples.md#for-robot-code)
 - [The topics on NetworkTables](../programming.md#the-topics), for AdvantageScope and Elastic

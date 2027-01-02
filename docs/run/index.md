@@ -14,7 +14,7 @@ Three evenings, each as a short list of steps with links. This page is for whoev
 | [Our drivers practise](#our-drivers-practise) | FMS mode | **Practice** |
 | [Several teams play matches](#several-teams-play-matches) | FMS mode | **Match play** |
 
-The mode is changed on the field computer, in Galaxia Field, tab **Field**: press and hold the button of the mode. At the bottom of Galaxia
+What the two are is in [FMS mode and normal mode](../network/modes.md). The mode is changed on the field computer, in Galaxia Field, tab **Field**: press and hold the button of the mode. At the bottom of Galaxia
 FMS's first page, **What is this field used for most of the time?** decides what that page and the menu show first.
 
 > [!WARNING]

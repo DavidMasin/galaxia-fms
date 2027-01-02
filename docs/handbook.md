@@ -84,7 +84,7 @@ never around a match. Galaxia Field lists every computer and its version there: 
 
 **Going back:** **Go back to ...** in the same place brings the version before back. It asks which matches and settings to go on with:
 choose today's, unless they are what is wrong. If Galaxia does not open at all, use **Galaxia - go back to the version before** in the
-Start menu. More is in [Installing and updating](installing.md).
+Start menu. More is in [Updating and going back](setup/updating.md).
 
 ## 2. Set up the field
 
@@ -420,7 +420,7 @@ is for a robot with a SystemCore. In Normal mode, with the robot on and disabled
 From then on a computer that is not on the list cannot drive the robot, open its pages or put code on it. That holds in FMS mode too, and
 after a restart. **Remove** cuts a computer off at once, also while it drives. A USB cable to the robot always works.
 
-The same list is in **Setup**, **Who can reach what**. More is in [Who can reach the robot](field-modes.md#who-can-reach-the-robot).
+The same list is in **Setup**, **Who can reach what**. More is in [Who can reach the robot](network/reach-the-robot.md#who-can-reach-the-robot).
 
 ### A programmer's laptop
 
@@ -508,7 +508,7 @@ Still stuck? The programs write down what they do: `galaxia-field.log`, `galaxia
 In Galaxia FMS these links open Galaxia's website, so they need internet.
 
 [The first evening on the real field](first-try.md) ·
-[Field modes and the two programs](field-modes.md) ·
+[FMS mode and normal mode](network/modes.md) ·
 [Driver practice](practice.md) ·
 [Running matches](running-matches.md) ·
 [The practice queue](practice-queue.md) ·

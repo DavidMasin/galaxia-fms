@@ -7,7 +7,7 @@ description: Nine small field devices with their wiring and program, and three e
 
 Small projects to copy and change, each with a list of parts, a wiring picture, the program and the job to choose in the FMS. For
 people who want to build and program a field device themselves. To have one without programming, take a
-[ready-made device](https://galaxia5987.github.io/galaxia-fms/devices/ready-made/).
+[ready-made device](../devices/ready-made.md).
 
 > [!NOTE]
 > **Tried in simulation only.** Every ESP32 program here builds without a warning. None has run on a real board yet, as far as we
@@ -25,7 +25,7 @@ people who want to build and program a field device themselves. To have one with
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
-> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
+> What each stop does in each mode: [Stopping a robot](../run/stops.md).
 
 > [!WARNING]
 > **The light strip needs its own 5 V supply**: 60 lights at full white take up to 4 A. Put a fuse that fits the wire at the supply, join
@@ -149,7 +149,7 @@ The pictures show an ESP32. The pins of a Pico W are in the folder of each examp
     mpremote reset
     ```
 
-4. On **Setup → Field electronics**, let the device in and give it its job: [Add a device](https://galaxia5987.github.io/galaxia-fms/devices/add-a-device/). A stop box
+4. On **Setup → Field electronics**, let the device in and give it its job: [Add a device](../devices/add-a-device.md). A stop box
     stops nothing until it has its job. The README of each example has the same job as YAML for **Setup → Bindings**.
 
 ## For robot code

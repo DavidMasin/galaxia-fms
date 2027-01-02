@@ -19,7 +19,7 @@ need **Match play** open and a match loaded, as in [the handbook](../handbook.md
 ![Match play: not ready to start, team 9996 in Blue 1 has no driver station; its station number is red and that of team 1234 is green](../images/run/not-ready.jpg)
 
 1. Read the line. It names the team, the station and the first thing that is missing.
-2. Put it right, or press **Bypass** at that station. A bypassed robot stays disabled for the whole match.
+2. Put it right, or press **Bypass** at that station. A [bypassed](../help/glossary.md#bypass) robot stays disabled for the whole match.
 3. Press **Bypass empty stations** for the stations without a team.
 4. The line says **Ready to start.**
 

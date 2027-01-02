@@ -165,7 +165,7 @@ library connects again, and only then may it hear its outputs.
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
-> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
+> What each stop does in each mode: [Stopping a robot](../run/stops.md).
 
 ## If it does not work
 

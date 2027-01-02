@@ -107,7 +107,7 @@ The app's own page, `http://localhost:8780`, opens only on this computer.
 | What you see | Do |
 |---|---|
 | It does not find the field | Allow it in Windows' firewall on public networks too, or type `10.0.100.5:8770` |
-| The stops say that they may stop nothing | The link to Galaxia is not there yet. Use the field's stop, and start no match. Is Galaxia open on the field computer, and the cable in? This computer does not have to be let in for its stops |
+| The stops say that they may stop nothing | The link to Galaxia is not there yet. Use the field's stop, and start no match. Is Galaxia open on the field computer, and the cable in? This computer does not have to be let in for its stops. More in [Help](../help/driver-station.md#the-stops-are-not-linked) |
 | A space appears where you were typing | That was E-STOP. Its key goes to every window that listens |
 | No strip and no stops | Windows' WebView2 is missing. Install it from Microsoft |
 | The FIRST Driver Station is not found | Give its place under **Settings** |

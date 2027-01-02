@@ -53,7 +53,8 @@ field: [Look around without a field](app/connect.md#look-around-without-a-field)
 > Driver Station's own stop and the robot's main breaker within reach, and somebody at the field's stop button.
 > In the field's normal mode, and while the driver stations are in control, the app's stop reaches no robot.
 
-[What the stop does, and what it says when nothing was stopped](app/everything.md#the-stop).
+[What the stop does, and what it says when nothing was stopped](app/everything.md#the-stop). What each stop
+of the field does, in every mode, is in [Stopping a robot](run/stops.md).
 
 ## Where next
 

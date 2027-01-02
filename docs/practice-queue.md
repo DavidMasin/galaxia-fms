@@ -69,7 +69,7 @@ match on the field it shows:
 The QR code points at the address the display itself was opened with, so open the display on the pit screen using
 the address phones will use too. On a field with the usual addresses that is
 `http://10.0.100.5:8080/displays/queueing`, and phones on the field's Wi-Fi then join at `http://10.0.100.5:8080/queue` (see
-[field-modes.md](field-modes.md#screens-on-the-wi-fi-the-audience-display-on-a-tv)). A phone on mobile data or
+[Wi-Fi for devices, phones and screens](network/wifi.md#screens-the-audience-display-on-a-tv)). A phone on mobile data or
 another network cannot reach the field computer, so it cannot join.
 
 ![The queueing screen: the match on the field, and beside it the team waiting to play with a code to scan](images/run/queueing.jpg)

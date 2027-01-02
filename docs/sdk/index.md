@@ -6,7 +6,7 @@ description: Which Galaxia library to use for an ESP32, a Pico W, a Raspberry Pi
 # The libraries
 
 These libraries connect a board, a program or robot code to Galaxia FMS with a few lines of code. This section is for people
-who write such a program. Nothing to program? Take a [ready-made device](https://galaxia5987.github.io/galaxia-fms/devices/ready-made/): a stop button, a team light,
+who write such a program. Nothing to program? Take a [ready-made device](../devices/ready-made.md): a stop button, a team light,
 a timer or a sensor.
 
 > [!NOTE]
@@ -39,7 +39,7 @@ sensors and asks for lamps.
   `count`.
 - The **token** is the device's password. Each device has its own.
 - A device that the FMS does not know waits until somebody lets it in. **Approve** on **Setup → Devices** is the short
-  way; [Setup → Field electronics](https://galaxia5987.github.io/galaxia-fms/devices/add-a-device/) also gives it its job. Until then it can send
+  way; [Setup → Field electronics](../devices/add-a-device.md) also gives it its job. Until then it can send
   nothing and is told nothing but the clock and the state of the match.
 - What a channel is *for* is not in your program. Somebody chooses it in the FMS, on **Setup → Field electronics**.
 
@@ -90,7 +90,7 @@ Each library has functions to change this: for a servo that should stay where it
 > **In two modes it stops no robot:** in **Normal mode** and in
 > [FMS mode, driver stations in control](../field-modes.md#fms-mode-with-the-driver-stations-in-control).
 > There only the Driver Station's own stop and the main breaker stop a robot.
-> What each stop does in each mode: [Stopping a robot](https://galaxia5987.github.io/galaxia-fms/run/stops/).
+> What each stop does in each mode: [Stopping a robot](../run/stops.md).
 
 ## Next
 

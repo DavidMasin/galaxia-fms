@@ -31,7 +31,8 @@ On an iPad the tabs stand at the side:
 
 > [!WARNING]
 > **It is a second stop, never the only one.** It needs the Wi-Fi and the field computer. Keep the Driver Station's own stop and the
-> robot's main breaker within reach, and somebody at the stop button of the field.
+> robot's main breaker within reach, and somebody at the stop button of the field. What each stop does, in every mode, is in
+> [Stopping a robot](../run/stops.md).
 
 ![Two phone screens. The stop sheet of the demo field: the large button Stop the match, and a button for each robot. The stopwatch: a clock that says it is only a clock](../images/app/stop-and-stopwatch.jpg)
 

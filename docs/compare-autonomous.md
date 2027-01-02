@@ -1,7 +1,16 @@
+---
+title: Compare one autonomous over the code versions
+description: Every run of one autonomous beside the code that was on the robot, with films and graphs, and what changed when it stopped working.
+---
+
 # Compare one autonomous over the code versions
 
-"It worked an hour ago, what changed?" On the driver station PC, `http://localhost:8791/recordings/compare` shows every run of one
+"It worked an hour ago, what changed?" On the driver station computer, **Compare** in the bar above the
+recordings, or `http://localhost:8791/recordings/compare`, shows every run of one
 autonomous that was recorded, in a box for each code that was on the robot.
+
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot and real cameras yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 ![The last run that worked beside the first that did not, with their films and one value](images/compare-autonomous.jpg)
 
@@ -19,8 +28,8 @@ hears it from every window, as an emergency stop.
 
 ## How it knows what ran
 
-For **every enable** and not only for practice runs, turn on *Also record every time the robot is enabled* on the cameras page. What the
-page takes for the name, the first that says something:
+Every time the robot is enabled is recorded, unless somebody switched off **Record every time the robot is enabled, also without a match or
+practice** in the list of recordings on the cameras page. What the page takes for the name, the first that says something:
 
 | What the robot tells | The page says |
 |----------------------|---------------|
@@ -46,4 +55,10 @@ build time too, the page goes by the commit and says that this is not sure. With
 - What was found is kept beside the film, in `auto.json`: the name, the code's version, and the mark. No person's name is in it.
 - Finding it takes a moment for each recording, some seconds after its end, and waits while a match is played.
 - `/recordings/compare?id=<recording>` opens one recording's autonomous.
-- Nothing on this page reaches the robot, and it opens only on the driver station PC.
+- Nothing on this page reaches the robot, and it opens only on the driver station computer.
+
+## Next
+
+- [Look at one recording again](robot/replay.md)
+- [Open a log file beside the film](log-files.md)
+- [The code journal](code-journal.md): which code ran on which evening

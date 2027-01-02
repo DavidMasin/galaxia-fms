@@ -4,8 +4,8 @@ From an ESP32 and a beam-break sensor to the audience display counting balls, in
 are on the table. You will wire the sensor, flash the board, approve it in the FMS, bind it to the score and watch
 it count in a test match.
 
-The protocol behind it is in [devices.md](devices.md); the library is in [sdk/arduino](../sdk/arduino/), and this
-is the [beam-break-counter](../examples/beam-break-counter/) example.
+The protocol behind it is in [devices.md](devices.md); the library is in [sdk/arduino](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/arduino), and this
+is the [beam-break-counter](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples/beam-break-counter) example.
 
 ## What you need
 
@@ -23,13 +23,13 @@ is the [beam-break-counter](../examples/beam-break-counter/) example.
 | Receiver black and emitter black | GND |
 | Receiver white (signal) | GPIO 27 |
 
-![Wiring](../examples/beam-break-counter/wiring.svg)
+![Wiring](https://github.com/Galaxia5987/galaxia-fms/blob/main/examples/beam-break-counter/wiring.svg)
 
 Point the emitter at the receiver. Nothing else is needed: the board's internal pull-up reads the receiver.
 
 ## 2. Set three things in the sketch
 
-Open [examples/beam-break-counter/arduino/beam_break_counter/beam_break_counter.ino](../examples/beam-break-counter/arduino/beam_break_counter/beam_break_counter.ino):
+Open [examples/beam-break-counter/arduino/beam_break_counter/beam_break_counter.ino](https://github.com/Galaxia5987/galaxia-fms/blob/main/examples/beam-break-counter/arduino/beam_break_counter/beam_break_counter.ino):
 
 ```cpp
 GalaxiaDevice dev("beam-red-1", "Red goal beam break");
@@ -125,9 +125,9 @@ and type `in count +1`. `help` lists the other commands. The manifest is the JSO
 
 ## Next
 
-- The other [examples](../examples/): a start button, a stack light, an LED strip, an E-stop box, a match timer,
+- The other [examples](https://github.com/Galaxia5987/galaxia-fms/tree/main/examples): a start button, a stack light, an LED strip, an E-stop box, a match timer,
   a scale and an RFID reader.
-- A Raspberry Pi Pico W instead of an ESP32: [sdk/micropython](../sdk/micropython/), with the same example in
+- A Raspberry Pi Pico W instead of an ESP32: [sdk/micropython](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/micropython), with the same example in
   `examples/beam-break-counter/micropython/main.py`.
-- A vision program instead of a sensor: [sdk/python](../sdk/python/), where `balls.increment(conf=0.93)` sends a
+- A vision program instead of a sensor: [sdk/python](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/python), where `balls.increment(conf=0.93)` sends a
   detection with its confidence.

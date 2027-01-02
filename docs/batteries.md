@@ -1,10 +1,18 @@
+---
+title: The robot's batteries
+description: Which battery is in the robot, how tired each one is, which to take next, and when to change it.
+---
+
 # The robot's batteries
 
 **Run > Batteries** in Galaxia FMS keeps the robot's batteries: which one is in the robot, how tired each one is, and which to
 take next. It goes by what the robot says of its voltage ([the Robot page](robot-data.md)) and by what you enter. It **only
 advises**: nothing on it can stop or enable the robot.
 
-![The Batteries page](images/batteries/batteries.jpg)
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot and real batteries, and the limits below are from general knowledge, not measured yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+![The Batteries page: a question whether the battery was changed, which to take next, and how tired each one is](images/batteries/batteries.jpg)
 
 ## The first time
 
@@ -37,13 +45,14 @@ and nobody answered, what was driven between them is listed under **Recordings w
   it off the charger, and it counts as full.
 - **Change the battery**, soon or now:
 
-  | | Soon | Now |
-  |---|---|---|
-  | Robot disabled for half a minute | below 12.2 V | below 11.9 V |
-  | In the last minute of driving | below 9.5 V for 5 seconds | below 8 V for 2 seconds |
-  | In this recording | | below 6.8 V once, near where a robot cuts its motors |
+    | | Soon | Now |
+    |---|---|---|
+    | Robot disabled for half a minute | below 12.2 V | below 11.9 V |
+    | In the last minute of driving | below 9.5 V for 5 seconds | below 8 V for 2 seconds |
+    | In this recording | | below 6.8 V once, near where a robot cuts its motors |
 
-  It stays until the battery is changed, or until you press **Leave it in**.
+    It stays until the battery is changed, or until you press **Leave it in**.
+
 - **How tired it is**, from the last five recordings that began with a full battery (12.2 V or more) and in which the robot was driven
   for at least 20 seconds. Galaxia compares how far the voltage goes down under load with the best battery this robot had: from 35% more it
   says **Tired**, from 70% more **Test or retire**. Before three such recordings it says **Not known yet**.
@@ -71,6 +80,11 @@ and **Retire it**, after which it is not suggested any more.
 
 Seeing and changing the batteries needs the permission to reach the robot; deleting one needs the permission to put code on it.
 A team's account sees only its own batteries, while its own robot is read. The activity log says who changed what.
+
+## Next
+
+- [Check the robot before you drive](robot/check-the-robot.md), the battery too
+- [The code journal](code-journal.md): what changed on the robot, and when
 
 ## For programs
 

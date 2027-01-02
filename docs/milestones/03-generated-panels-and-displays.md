@@ -1,7 +1,7 @@
 # Milestone 3: matches, panels and displays run from the game
 
 Finished 2026-11-13. Generic alliances and stations, first planned as the end of this milestone, moved to after
-the device work (see [WORKLOG.md](../../WORKLOG.md)).
+the device work (see [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md)).
 
 ## What works
 

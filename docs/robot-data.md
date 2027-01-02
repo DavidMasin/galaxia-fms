@@ -1,12 +1,21 @@
+---
+title: The Robot page
+description: Run > Robot in Galaxia FMS - live values and graphs of the robot, a check before you drive, and a recording of every enable.
+---
+
 # The robot page
 
 **Run > Robot** in Galaxia FMS is for the people who work on the robot's code. It shows what the robot says of itself
 now, and it keeps a recording of every time the robot is enabled, so that a change in the code can be compared with how
 it was before.
 
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
 It works in normal mode and in FMS mode. It **only reads**: Galaxia has no way to write to the robot from here, so
-nothing on the page can enable or stop it. In normal mode the robot is stopped at its own Driver Station (Enter disables,
-the space bar is the emergency stop). In a match the field's stops work as always.
+nothing on the page can enable or stop it. In normal mode, and in FMS mode with the driver stations in control, the robot is
+stopped at its own Driver Station: Enter disables, the space bar is the E-stop. In a match in FMS mode use the field's stops
+([Stopping a robot](run/stops.md)).
 
 ## The first time
 
@@ -16,9 +25,11 @@ the space bar is the emergency stop). In a match the field's stops work as alway
 2. Turn the robot on. The page says **Disabled, says the robot** when it is connected.
 3. In **All values** press **Pin** beside the values you work on. They are drawn as graphs.
 
+[A programmer's evening](robot/index.md) goes through a whole evening with this page.
+
 If it says **Not connected** in normal mode while the robot is on, the field computer probably has no address on the robot's
 network. On the field computer, open Galaxia Field and press **Reach the robot**, on the Field tab under **This computer**
-([field-modes.md](field-modes.md)). It takes the address off by itself before FMS mode, where it would do harm.
+([how it works](network/reach-the-robot.md)). It takes the address off by itself before FMS mode, where it would do harm.
 
 For a robot that is not at its team's address,
 or a simulated one, enter its address in **Settings**, such as `localhost` or `10.0.100.20:5810`. It has
@@ -31,12 +42,12 @@ to be on a local network; names and addresses on the internet are refused.
 - **Enabled or disabled**, the mode and the battery, as the robot says it, a fraction of a second late. After two seconds
   without a word from the robot the page says **Not known**. Never go near a robot because of this page.
 - **Code**: the Git commit and branch that run, and whether they were built with changes that were not committed. The
-  program has to publish them under `Metadata` (`GitSHA`, `GitBranch`, `GitDirty` and so on), as AdvantageKit's templates
-  do with the file that the gversion plugin makes.
+  program has to publish them: with [two files to copy](robot/field-in-code.md#which-code-is-on-the-robot), or under `Metadata`
+  (`GitSHA`, `GitBranch`, `GitDirty` and so on), as AdvantageKit's templates do with the file that the gversion plugin makes.
 - **Warnings**: WPILib's `Alert`s, and your own limits. A limit is set in **Settings**: a value, above or below a number,
   or on or off. It is for watching only and stops nothing.
-- **Pinned values**: graphs of the last 30 seconds. Lists and poses are taken apart: `/Robot/Pose#x`, `/Robot/Pose#degrees`,
-  `/Robot/Currents#0`.
+- **Pinned values**: graphs of the last 30 seconds. Lists and poses are taken apart: `/Telemetry/Pose#x`, `/Telemetry/Pose#degrees`,
+  `/Telemetry/Currents#0`.
 - **Who has it**: a note, so that two people do not put code on the robot at once. It stops nobody, and goes after three
   hours.
 - **What the program prints**: topics named `Console`, as logging libraries make them.
@@ -67,6 +78,8 @@ not mean that the robot is safe to be near**.
 | Robot controller | 80 °C, or 90% busy | |
 | The program's own warnings | Warnings and limits | Errors |
 
+What to do about each line: [Check the robot](robot/check-the-robot.md).
+
 What nobody tells is **not known** and never counts as well. The radio's line comes from the field's own radio, through Galaxia
 Field on the same computer. The delay is the robot program's: there, through its loop, and back.
 
@@ -74,6 +87,7 @@ Field on the same computer. The delay is the robot program's: there, through its
 
 **Why does my robot lag?** draws the delay, the radio's signal, what the robot sends and the battery over the evening, and says what
 the bad moments have in common. That is a hint of where to look and no proof. It is kept for a day.
+[What each sentence means](robot/why-it-lags.md).
 
 ### What the program has to publish
 
@@ -151,7 +165,7 @@ recording gets **Download the robot's own log**.
 ## Good to know
 
 - Values that a program does not publish cannot be shown. **DogLog** publishes them under `/Telemetry/`, also with a field
-  attached; [Logging with DogLog](programming.md#logging-with-doglog) has the lines. Up to 2026 it used `/Robot/`, and stopped with a
+  attached; [Log with DogLog](robot/doglog.md) has the lines. Up to 2026 it used `/Robot/`, and stopped with a
   field unless its options had `withNtPublish(true)`. **AdvantageKit** needs an `NT4Publisher`.
 - In a qualification or playoff match the robots are left alone, so nothing is read or recorded. Practice and test matches
   are recorded.
@@ -174,6 +188,12 @@ A team's account sees only its own team's robot and recordings. The activity log
 `robot.connected`, `robot.enabled`, `robot.disabled`, `robot.alert`, `robot.limit`, `robot.check` and `robot.recording_saved`
 go to [webhooks](webhooks.md) and [automations](automation.md). They are what the robot said a moment ago: never take one as
 proof that a robot cannot move, and never let one move a part of the field.
+
+## Next
+
+- [Check the robot before you drive](robot/check-the-robot.md), every line and what to do
+- [Why does my robot lag?](robot/why-it-lags.md)
+- [Look at a recording again](robot/replay.md), with its film
 
 ## Try it without a robot
 

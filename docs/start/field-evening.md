@@ -30,7 +30,7 @@ flowchart TB
 2. **Choose the mode.** In Galaxia Field, press and hold **Normal mode** for one robot that its own Driver Station enables, or **FMS mode** for practice
    runs and matches that Galaxia enables.
 3. **Say how a robot is stopped.** Everybody who drives should know it before a robot is enabled, and it is not the same in the two modes:
-   see the table below. Then try each stop once.
+   see [below](#how-a-robot-is-stopped). Then try each stop once.
 4. **Do what you came for.** Often more than one of these:
     - **Programming**, in either mode: [work on the robot's code](../handbook.md#work-on-the-robots-code)
     - **Driver practice**, with a run that starts again with one press: [practise driving](../handbook.md#4-practise-driving)
@@ -39,21 +39,16 @@ flowchart TB
    [films of what the robot did](../handbook.md#films-of-what-the-robot-did)
 6. **Close the field.** Commit the last match and switch the robots off, then follow the steps of [closing the field](../handbook.md#7-close-the-field).
 
-## Which stop works when
+## How a robot is stopped
 
-| | Normal mode | A match or a run in FMS mode |
-|---|---|---|
-| Space bar on the Driver Station | **Yes.** This is the stop | Do not count on it. The Driver Station ignores it while it is connected to an FMS |
-| **E-STOP** in Galaxia Driver Station | It presses the space bar for you | Yes, through the network |
-| **Abort match**, or **Stop** on the Practice page | No, Galaxia does not hold the robot | Yes, every robot, through the network |
-| Wired stop buttons of the field | No | Yes, through the FMS |
-| The robot's main breaker | **Yes** | **Yes** |
+- **In normal mode**, and in **FMS mode, driver stations in control**: with the space bar of its own Driver Station. **Abort match** and the
+  field's stop buttons stop no robot there.
+- **In a match or a practice run in FMS mode**: with **Abort match**, **Stop** on the Practice page, **E-STOP** in Galaxia Driver Station, or a wired
+  stop button of the field. Do not count on the space bar: WPILib says that the Driver Station ignores it there, and nobody has tried it with Galaxia.
+- **Always**: with the robot's main breaker.
 
-These are how the stops are made to work. **None of the stops through the network has been reported from a real robot yet**, so try each one
-with the robot on blocks before you count on it.
-
-There is a third mode, **FMS mode, driver stations in control**. For stops it is like normal mode: each robot is stopped at its own Driver
-Station, and **Abort match** stops nothing.
+[Stopping a robot](../run/stops.md) has every stop in each mode, and how to try them with the robot on blocks. None of the stops through the
+network has been reported from a real robot yet.
 
 > [!WARNING]
 > A stop through the network can fail with the network. Somebody sits at each Driver Station, and somebody can reach the robot's main breaker. If a robot
@@ -74,5 +69,6 @@ One person can run practice alone. For matches with several teams it helps to ha
 
 ## Next
 
+- [The cheat sheet](../run/cheat-sheet.md), one page to print for the field computer
 - [The handbook](../handbook.md)
 - [First evening on the real field](../first-try.md), for the very first time with a real robot

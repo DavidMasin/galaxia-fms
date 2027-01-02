@@ -1,0 +1,53 @@
+"""Tests of check.py: python tools/docs-site/check_test.py"""
+import unittest
+
+import check
+
+START = "---\ntitle: A page\ndescription: What it is for.\n---\n\n# A page\n"
+
+
+def problems(body, name="docs/page.md"):
+    return [text for _, text in [*check.check_page(name, body), *check.check_text(body, list(check.rules()))]]
+
+
+class CheckTest(unittest.TestCase):
+    def test_good_page(self):
+        self.assertEqual([], problems(START + """
+![The map](images/map.png) <img src="a.png" alt="A board">
+
+> [!NOTE]
+> Open http://10.0.100.5:8080, ssh pi@galaxia-pi.local, `C:\\Users\\<you>\\Documents`, AA:BB:CC:DD:EE:FF, me@example.com.
+
+```
+!!! note
+![](in-code.png)
+```
+See https://github.com/Galaxia5987/galaxia-fms/blob/main/README.md#status.
+"""))
+
+    def test_each_problem_is_found(self):
+        for body in (
+            "![](a.png)", '<img src="a.png">', '<img src="a.png" alt="">', "!!! note",
+            "![A board](https://github.com/x/y/blob/main/a.png)", '<img alt="A" src="https://example.com/a.png">',
+            "https://claude.ai/code/x", "/mnt/project-files/docs-site/plan.md",
+            "https://github.com/Galaxia5987/galaxia-fms/blob/main/no-such-file.md",
+            "someone@team.org.il", "a8-29-dc-0e-52-43", "10.10.3.7", "C:\\Users\\Somebody\\x", "/home/somebody/x",
+            "pc.tail1234.ts.net", "100.101.2.3", "ghp_abcdefghijklmnopqrstuvwx",
+        ):
+            with self.subTest(body):
+                self.assertEqual(1, len(problems(START + body)), problems(START + body))
+
+    def test_front_matter(self):
+        self.assertEqual(1, len(problems("# No front matter")))
+        self.assertEqual(1, len(problems("---\ntitle: A\n---\n")))
+        self.assertEqual(1, len(problems(f"---\ntitle: A\ndescription: {'x' * 161}\n---\n")))
+        self.assertEqual([], problems("# Handbook\n", "docs/handbook.md"))
+        self.assertEqual(2, len(problems(START + "> [!NOTE]\n> No.", "docs/handbook.md")))
+
+    def test_line_numbers(self):
+        self.assertEqual([(8, "write a note as GitHub does: > [!NOTE]")],
+                         list(check.check_page("docs/page.md", START + "\n!!! note")))
+
+
+if __name__ == "__main__":
+    unittest.main()

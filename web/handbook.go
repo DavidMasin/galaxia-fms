@@ -17,8 +17,8 @@ import (
 	"sync"
 )
 
-// guidesUrl is where the other guides are, which the program does not carry.
-const guidesUrl = "https://github.com/Galaxia5987/galaxia-fms/blob/main/docs/"
+// guidesUrl is the documentation site, built from docs/, with the other guides, which the program does not carry.
+const guidesUrl = "https://galaxia5987.github.io/galaxia-fms/"
 
 // localLink is a link or picture of the handbook that is relative to docs/.
 var localLink = regexp.MustCompile(`(href|src)="([^"#:]+)(#[^"]*)?"`)
@@ -45,7 +45,20 @@ func handbookLink(link string) string {
 	if picture, found := strings.CutPrefix(parts[2], "images/handbook/"); found && parts[1] == "src" {
 		return `src="/handbook/images/` + picture + `"`
 	}
-	return parts[1] + `="` + guidesUrl + parts[2] + parts[3] + `" target="_blank" rel="noopener"`
+	return parts[1] + `="` + guidesUrl + guidePage(parts[2]) + parts[3] + `" target="_blank" rel="noopener"`
+}
+
+// guidePage is the address on the documentation site of a file in docs/: practice.md is practice/, and run/index.md is
+// run/. Every other file has its own name there.
+func guidePage(file string) string {
+	page, found := strings.CutSuffix(file, ".md")
+	if !found {
+		return file
+	}
+	if page = strings.TrimSuffix("/"+page, "/index"); page == "" {
+		return ""
+	}
+	return page[1:] + "/"
 }
 
 // handbookHandler shows the handbook. It needs no login: it says nothing about this field.

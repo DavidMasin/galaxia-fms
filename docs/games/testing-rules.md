@@ -8,8 +8,9 @@ description: Write worked examples for a Galaxia game in tests.yaml, run them in
 This page is for whoever writes a game file. A worked example is a small match on paper: "red scored this, blue scored
 that, so the score must be this". Galaxia plays all of them in a second and tells you which ones come out differently.
 
-You need a `game.yaml` and a terminal. [Write your first game](first-game.md#before-you-start) shows how to open one. In the
-commands below, `galaxia-fms` is the program; write its whole path if the terminal does not find it.
+You need a `game.yaml` and a terminal. [Write your first game](first-game.md#before-you-start) shows how to open one in
+the folder that holds your games, and how to make `galaxia-fms` known to it. The commands below are for the game of that
+tutorial, `my-first-game`.
 
 ## Write one
 
@@ -35,7 +36,7 @@ the example only says that the program agrees with itself.
 ## Run them
 
 ```bash
-galaxia-fms game test games/my-first-game
+galaxia-fms game test my-first-game
 ```
 
 ```text
@@ -111,7 +112,7 @@ Play one whole match for these, as in the [last step of the tutorial](first-game
 `game score` shows the whole result of one state, as the final score screen would:
 
 ```bash
-galaxia-fms game score games/my-first-game state.yaml
+galaxia-fms game score my-first-game state.yaml
 ```
 
 The file has the same form, with `state:` at the top. The [tutorial](first-game.md#7-see-one-whole-score) shows its output.

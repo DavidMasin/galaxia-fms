@@ -64,10 +64,11 @@ galaxia-fms game validate my-first-game
 ```
 
 ```text
-games/my-first-game/game.yaml: error: line 1: missing properties 'alliances', 'match'
+my-first-game/game.yaml: error: line 1: missing properties 'alliances', 'match'
 ```
 
-That is right: a game needs at least its alliances and its match. Every message names the line to look at.
+That is right: a game needs at least its alliances and its match. Every message names the line to look at. On Windows the
+path has a `\` in it.
 
 > [!IMPORTANT]
 > In YAML the spaces at the start of a line have a meaning: they say what belongs to what. Use spaces, never the Tab key,
@@ -109,7 +110,7 @@ match:
 Check again with the same command:
 
 ```text
-games/my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 0 elements, 2:17)
+my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 0 elements, 2:17)
 ```
 
 Two alliances of three robots, and a match of 15 seconds, a pause of 2, and 120 seconds: 2 minutes and 17 seconds. `cues` are
@@ -143,7 +144,7 @@ fouls:
 - The foul gives its 3 points to the other alliance.
 
 ```text
-games/my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 1 elements, 2:17)
+my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 1 elements, 2:17)
 ```
 
 ## 4. The rows of the final score
@@ -158,13 +159,13 @@ breakdown:
 There is a mistake in it, on purpose. The check finds it:
 
 ```text
-games/my-first-game/game.yaml: error: line 49 (/breakdown/0/expr): in expression "own.phase_points.bals.auto": "own.phase_points" has no property "bals" (did you mean "balls"?)
+my-first-game/game.yaml: error: line 49 (/breakdown/0/expr): in expression "own.phase_points.bals.auto": "own.phase_points" has no property "bals" (did you mean "balls"?)
 ```
 
 Correct `bals` to `balls` in that line, and check again:
 
 ```text
-games/my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 1 elements, 2:17)
+my-first-game/game.yaml: ok (My First Game: 2 alliances of 3, 3 phases, 1 elements, 2:17)
 ```
 
 What stands in quotation marks after `expr:` is an **expression**, a small formula. `own` is the alliance whose score is being

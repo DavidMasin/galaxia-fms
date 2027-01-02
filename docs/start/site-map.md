@@ -45,7 +45,7 @@ A map of this site, for when you know what you want and not where it is. The sea
 | Know which code ran, or which one was better | [Code journal](../code-journal.md), [Compare an autonomous](../compare-autonomous.md) |
 | Choose the next battery | [Batteries](../batteries.md) |
 | Open a log file | [Log files](../log-files.md) |
-| Use a phone | [The phone app](../app/index.md) |
+| Use a phone | [The phone app](../app.md) |
 
 ## Field electronics
 
@@ -53,7 +53,7 @@ A map of this site, for when you know what you want and not where it is. The sea
 |---|---|
 | Choose a board, power it, build stop buttons | [Build your field's electronics](../electronics/index.md) |
 | Connect my first sensor | [The first sensor](../tutorial-first-sensor.md) |
-| Add and use devices | [Devices](../devices/index.md), and [the reference](../devices.md) |
+| Add and use devices | [Devices](../devices/overview.md), and [the reference](../devices.md) |
 | Make lights, sounds and parts work by themselves | [Automations](../automation.md) |
 | Write software for a board | [Libraries](../sdk/index.md) |
 
@@ -61,13 +61,13 @@ A map of this site, for when you know what you want and not where it is. The sea
 
 | I want to | Page |
 |---|---|
-| Set up cameras | [Cameras](../cameras/index.md), [Which page is for what](../cameras.md) |
+| Set up cameras | [Cameras](../cameras/overview.md), [Which page is for what](../cameras.md) |
 | Look at everything at once | [All cameras](../all-cameras.md) |
 | Know whether it records | [The recording light](../recording-light.md) |
 | Send somebody a moment | [Clips](../clips.md) |
 | Hide a face or a place | [Blur](../blur.md) |
 | Stream | [Streaming](../streaming/index.md) |
-| Have the recordings in DogLog Studio | [DogLog](../doglog/index.md) |
+| Have the recordings in DogLog Studio | [DogLog](../doglog/overview.md) |
 
 ## Games and reference
 

@@ -49,11 +49,11 @@ One practice field has this equipment. It is no promise for another model, or fo
 | What | What for |
 |---|---|
 | **A Wi-Fi router** with an access point mode, on 2.4 GHz and 5 GHz | Phones, tablets, TVs and field devices. ESP32 boards need the 2.4 GHz. |
-| **Tablets or phones** | Scoring and refereeing in a browser, or the [phone app](../app/index.md) |
+| **Tablets or phones** | Scoring and refereeing in a browser, or the [phone app](../app.md) |
 | **A TV or a projector** | Clock and score, in a browser |
 | **Wired stop buttons** | An extra stop beside each driver. See [Build your field's electronics](../electronics/index.md) |
 | **ESP32 boards, sensors, LED strips** | Counting and lights. See the [parts lists](../electronics/index.md) |
-| **USB cameras**, or a Raspberry Pi with a camera | Films of every run. See [Cameras](../cameras/index.md) |
+| **USB cameras**, or a Raspberry Pi with a camera | Films of every run. See [Cameras](../cameras/overview.md) |
 | **Internet** | Downloads, a livestream, DogLog. Nothing on the field needs it during a match |
 
 ## What you do not need

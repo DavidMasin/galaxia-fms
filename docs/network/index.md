@@ -119,14 +119,24 @@ It needs another address in each mode:
 
 ### If that computer also collects the cameras
 
-[The cameras](../cameras.md) send their pictures to `10.0.100.20`, the usual address of the driver station computer. That works in normal mode, where every port
-is in the field network.
+[The cameras](../cameras.md) send their pictures to `10.0.100.20`, the usual address of the driver station computer.
 
-**In FMS mode it does not fit together:** in a station's port the computer is in its team's network, with `10.TE.AM.x`, so what other
-computers send to `10.0.100.20` has no way to it. Cameras that are plugged into the driver station computer itself do not need the network. For the others, collect the pictures on a
-computer that is not a driver station, with the address `10.0.100.20`, in a port of the field network.
+**In normal mode it has both addresses.** You type in `10.0.100.20` once, and Galaxia Driver Station or [Galaxia Join](../joining.md) adds the robot's
+`10.TE.AM.x` beside it. Every port is in the field network, so the pictures arrive.
 
-This follows from how the switch is set. Nobody has tried it in FMS mode on a real field yet.
+**In FMS mode it cannot have both on one cable.** A station's port is in its team's network alone. Galaxia Driver Station says so, and **Get the address by itself** takes
+`10.0.100.20` off and keeps it for later. Cameras that are plugged into that computer itself go on. Pictures from other computers do not arrive until you are
+back in normal mode and have pressed **Put 10.0.100.20/24 back**.
+
+To have every camera during matches with the FMS, collect them on a computer that drives no robot:
+
+1. Plug it into a free port of the field network, not one of the ports 1 to 6.
+2. Give it the address `10.0.100.20`, mask `255.255.255.0`. No other computer may have that one.
+3. Set it up as the computer that collects the pictures: [Cameras](../cameras.md).
+
+> [!NOTE]
+> Both addresses on one cable in normal mode were used on one real field, in December 2026. What is said here about FMS mode follows from the
+> programs and the switch's settings. Nobody has tried it with cameras on a real field yet.
 
 ## What has run on a real field
 

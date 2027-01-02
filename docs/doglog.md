@@ -13,7 +13,7 @@ every recording there: the log and the film of each field camera together in one
 > **Tried with stand-ins only.** All of this ran against a pretended DogLog Cloud and a pretended bucket on one computer. It has
 > not run against the real DogLog Cloud, a real Cloudflare bucket or a signed-in Studio yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
-New to this? [Galaxia and DogLog](doglog/index.md) says what DogLog is and what you need.
+New to this? [Galaxia and DogLog](doglog/overview.md) says what DogLog is and what you need.
 
 Nothing leaves the driver station PC before you have set this up and turned it on. Recording, the replay page and the
 library on that PC work without any of it.

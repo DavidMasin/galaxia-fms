@@ -1,6 +1,6 @@
 ---
 title: Record and stream matches with OBS
-description: Let the FMS drive OBS Studio: a file for each match, scenes that follow the match, the score over the camera, and a stream to YouTube.
+description: Let the FMS drive OBS Studio, with a file for each match, scenes that follow the match, the score over the camera, and a stream to YouTube.
 ---
 
 # Recording and streaming matches with OBS

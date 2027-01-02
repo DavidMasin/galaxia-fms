@@ -35,7 +35,7 @@ Questions about Studio, its sign-in or your DogLog team go to DogLog. Questions 
 ## How it goes
 
 ```mermaid
-flowchart LR
+flowchart TB
   R[Robot] -->|values| F[Galaxia FMS]
   C[Field cameras] -->|video| P[Driver station computer]
   F -->|log| P

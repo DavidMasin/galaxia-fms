@@ -41,13 +41,13 @@ In both ways a person presses **Go live** and **End stream**. Nothing goes on ai
    up to 24 hours: [what YouTube asks for](../obs-and-streaming.md#5-streaming-to-youtube).
 2. **Enough upload.** It should be about one and a half times the stream's bitrate: 6 Mbit/s for 720p at 4 Mbit/s, 9 Mbit/s for
    1080p at 6 Mbit/s. Measure it at the field, on the network that the stream will use.
-3. **The people at the field know.** Tell them that they are filmed and where it is shown. Areas can be
-   [blurred](../blur.md) live, faces cannot.
+3. **The people at the field know.** Tell them that they are filmed and where it is shown. With
+   `galaxia-stream`, areas can be [blurred](../blur.md) live. Faces cannot.
 4. **A stream that nobody finds.** Make the first one **Private** or **Unlisted** on YouTube, and watch it on a phone.
 
 ## What a stream costs the recordings
 
-The computer that streams the field cameras also records them, and may send films to [DogLog](../doglog/index.md). When it
+The computer that streams the field cameras also records them, and may send films to [DogLog](../doglog/overview.md). When it
 cannot do everything at once, this is the order:
 
 1. **Recording** never waits.

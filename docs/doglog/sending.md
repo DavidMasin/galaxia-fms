@@ -76,13 +76,14 @@ Mending deletes no file, neither here nor in the bucket. It leaves alone everyth
 
 ![Under "In step?": everything that was sent is in step, and the button to send older recordings](../images/stream-doglog/compare-and-older.png)
 
-The same works from a terminal, in the folder of the camera program:
+The same works from a terminal. On Windows open PowerShell and go to the camera program's folder first:
 
 ```
-galaxia-camera doglog check              # compare, and change nothing
-galaxia-camera doglog repair             # compare, show what can be mended, and ask first
-galaxia-camera doglog push -days 7       # send the recordings of the last 7 days that were never sent
-galaxia-camera doglog push -stop         # stop that
+cd "$env:LOCALAPPDATA\Galaxia cameras\program"
+.\galaxia-camera.exe doglog check              # compare, and change nothing
+.\galaxia-camera.exe doglog repair             # compare, show what can be mended, and ask first
+.\galaxia-camera.exe doglog push -days 7       # send the recordings of the last 7 days that were never sent
+.\galaxia-camera.exe doglog push -stop         # stop that
 ```
 
 It asks the camera program that is running, so that one has to run.

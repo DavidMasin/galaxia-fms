@@ -71,7 +71,7 @@ nav:
       - live-stream.md
       - obs-and-streaming.md
     - DogLog:
-      - doglog/index.md
+      - doglog/overview.md
       - doglog.md
       - doglog-room.md
       - doglog/sending.md

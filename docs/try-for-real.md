@@ -10,7 +10,7 @@ description: A step list for the first evening with real cameras, a real robot a
 > pretended DogLog. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 This page is for whoever has the cameras and the robot and tries the films and DogLog for the first time. You need
-[the cameras set up](cameras.md), a robot, and for part C the accounts that [Galaxia and DogLog](doglog/index.md) names. These steps are in the order that finds the largest mistakes first. Each part works without the ones after it.
+[the cameras set up](cameras.md), a robot, and for part C the accounts that [Galaxia and DogLog](doglog/overview.md) names. These steps are in the order that finds the largest mistakes first. Each part works without the ones after it.
 
 > [!WARNING]
 > The robot moves in many of these steps. Keep people away from it, and keep the Driver Station's own stop and the robot's

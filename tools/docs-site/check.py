@@ -25,7 +25,15 @@ MAX_PICTURE = 400 * 1024
 MAX_DESCRIPTION = 160
 PICTURES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
 TEXTS = {".md", ".yaml", ".yml", ".html", ".css", ".js", ".svg", ".json", ".txt"}
+SITE = "https://galaxia5987.github.io/galaxia-fms/"
 REPOSITORY = "https://github.com/Galaxia5987/galaxia-fms/"
+
+# Drawings that the site has as copies of the repository's own, and where the original is.
+COPIES = {
+    "docs/images/build-electronics/first-try-wiring.svg": "field-devices/kits/devices/all-rounder-devkit.svg",
+    "docs/images/build-electronics/team-stop-wiring.svg": "field-devices/kits/devices/team-stop-eth.svg",
+    "docs/images/build-electronics/goal-lights-wiring.svg": "field-devices/kits/devices/goal-lights-devkit.svg",
+}
 
 # These pages carry no front matter: the FMS shows the handbook itself, and a release's notes are also the text of the
 # release on GitHub. hooks.py gives them their title and description.
@@ -154,10 +162,45 @@ def files_to_check(only):
     return sorted(files)
 
 
+def address_on_site(page):
+    """The address of a page in docs/: app.md and app/index.md both are app/."""
+    path = page.relative_to(DOCS).with_suffix("")
+    return (path.parent if path.name.lower() in ("index", "readme") else path).as_posix()
+
+
+def check_whole(files):
+    """What shows only when files are looked at together."""
+    places = {}
+    for page in files_to_check([DOCS]):
+        if page.suffix == ".md" and page.parent != DOCS / "assets/site":
+            places.setdefault(address_on_site(page), []).append(page)
+    for address, pages in places.items():
+        if len(pages) > 1 and any(page in files for page in pages):
+            names = " and ".join(page.relative_to(ROOT).as_posix() for page in pages)
+            yield f"{names}: both become /{address}/ on the site, and only one of them is shown"
+    for copy, original in COPIES.items():
+        if ROOT / copy in files and (ROOT / copy).read_bytes() != (ROOT / original).read_bytes():
+            yield f"{copy}: is no longer the same as {original}: copy it again"
+
+
 def unused_pictures():
     """Pictures in docs/ that no page names. MkDocs puts them on the site all the same."""
     texts = "\n".join(read(f) for f in files_to_check([]) if f.suffix in (".md", ".html", ".css", ".js", ".yml"))
     return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts]
+
+
+def check_own_links(folder):
+    """Links that carry the site's whole address, which MkDocs takes for a link to somebody else."""
+    found = {}
+    for file in sorted(folder.rglob("*.html")):
+        for link in re.finditer(r"""<a\b[^>]*\bhref=["']?""" + re.escape(SITE) + r"""([^\s"'>#?]*)#?([^\s"'>]*)""", read(file)):
+            page = folder / link[1]
+            page = page / "index.html" if page.is_dir() else page
+            if not page.is_file() or link[2] and not re.search(rf"""\bid=["']?{re.escape(link[2])}[\s"'>]""", read(page)):
+                found.setdefault(link[0].split(SITE)[1], file.relative_to(folder).as_posix())
+    for address, place in found.items():
+        print(f"{place} on the site: links to {SITE}{address}, which is not there")
+    return len(found)
 
 
 def check_built(folder):
@@ -172,7 +215,7 @@ def check_built(folder):
                 found.setdefault(outside[1], file.relative_to(folder).as_posix())
     for address, place in found.items():
         print(f"{place} on the site: fetches {address}, but nothing may come from another server")
-    return len(found)
+    return len(found) + check_own_links(folder)
 
 
 def check(files):
@@ -191,6 +234,9 @@ def check(files):
         for line, problem in sorted(problems):
             print(f"{name}:{line}: {problem}")
         count += len(problems)
+    for problem in check_whole(files):
+        print(problem)
+        count += 1
     for file in unused_pictures():
         if file in files:
             print(f"Warning: {file.relative_to(ROOT).as_posix()}: no page uses this picture, but it is on the site")

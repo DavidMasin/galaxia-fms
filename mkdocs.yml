@@ -8,7 +8,6 @@ repo_name: Galaxia5987/galaxia-fms
 edit_uri: edit/main/docs/
 docs_dir: docs
 site_dir: site
-copyright: Galaxia FMS is built on Cheesy Arena by Team 254. See the licence and notice in the repository.
 
 # Files in docs/ that are not pages of the site.
 exclude_docs: |

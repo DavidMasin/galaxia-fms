@@ -5,7 +5,7 @@
     check.py docs/app.md docs/app check only these files and folders
     check.py --outside            ask every address outside the site whether it still answers (slow, needs internet)
 
-It prints file:line and what is wrong, and ends with 1 when it found something.
+It prints file:line and what is wrong, and ends with 1 when it found something. A warning does not count.
 """
 import argparse
 import concurrent.futures
@@ -154,6 +154,12 @@ def files_to_check(only):
     return sorted(files)
 
 
+def unused_pictures():
+    """Pictures in docs/ that no page names. MkDocs puts them on the site all the same."""
+    texts = "\n".join(read(f) for f in files_to_check([]) if f.suffix in (".md", ".html", ".css", ".js", ".yml"))
+    return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts]
+
+
 def check(files):
     forbidden = list(rules())
     count = 0
@@ -170,6 +176,9 @@ def check(files):
         for line, problem in sorted(problems):
             print(f"{name}:{line}: {problem}")
         count += len(problems)
+    for file in unused_pictures():
+        if file in files:
+            print(f"Warning: {file.relative_to(ROOT).as_posix()}: no page uses this picture, but it is on the site")
     print(f"Checked {len(files)} files: " + (f"{count} things to put right." if count else "all well."))
     return count
 

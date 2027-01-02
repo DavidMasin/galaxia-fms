@@ -57,7 +57,7 @@ locked after a restore.
 | Accounts, their roles, and who may open which pages | Yes | Yes, but they need a new password |
 | Accounts' passwords and the admin password | Yes, locked | No |
 | Devices, with their names and places on the map | Yes | Yes, but each is let in again |
-| Field profiles, bindings, lights, automations, moving parts, practice drills | Yes | Yes |
+| [Field profiles](help/glossary.md#field-profile), [bindings](help/glossary.md#binding), lights, automations, moving parts, practice drills | Yes | Yes |
 | Settings, the field's name and what its setup guide remembers | Yes | Yes |
 | Passwords and keys in the settings (access point, switch, OBS, The Blue Alliance, Nexus) | Yes, locked | No |
 | Webhooks: an address can be a secret by itself | Yes, locked | Their names only |

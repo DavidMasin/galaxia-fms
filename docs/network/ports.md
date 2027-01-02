@@ -39,7 +39,9 @@ Galaxia sends to driver stations on UDP 1121 (1120 for older ones).
 |---|---|---|
 | TCP 8780 | driver station computer, only for itself | the driver station app's page |
 | TCP 8775 | a laptop with Galaxia Join, only for itself | Galaxia Join's page |
-| TCP 8791 | the cameras' computer | [the camera program's page](../cameras.md) |
+| TCP and UDP 8791 | the cameras' computer | [the camera program's page](../cameras.md) and pictures |
+| TCP 8796 | the cameras' computer | a phone as a camera |
+| TCP 8792 | the computer that streams | [the livestream program's page](../live-stream.md) |
 | TCP 8774 | a computer with galaxia-guard | tries of [who can open what](../computers.md) |
 
 ## On the equipment

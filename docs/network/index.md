@@ -132,7 +132,9 @@ To have every camera during matches with the FMS, collect them on a computer tha
 
 1. Plug it into a free port of the field network, not one of the ports 1 to 6.
 2. Give it the address `10.0.100.20`, mask `255.255.255.0`. No other computer may have that one.
-3. Set it up as the computer that collects the pictures: [Cameras](../cameras.md).
+3. Run `galaxia-cameras-setup.exe` there and choose **Driver station computer**, although it drives no robot. See [Cameras](../cameras.md).
+
+The cameras' page and the films are then only on that computer, and not under **Recordings** on the one that drives.
 
 > [!NOTE]
 > Both addresses on one cable in normal mode were used on one real field, in December 2026. What is said here about FMS mode follows from the

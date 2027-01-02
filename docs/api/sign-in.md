@@ -33,7 +33,8 @@ is no person, such as a scoreboard, needs none of this: it uses an [API token](i
     The answer has the `token`, the `account` with its `permissions`, and the `field`. The token is given this once. Keep it
     where the system keeps passwords, and do not keep the password.
 
-3. Send the token with every request, as `Authorization: Bearer <your token>`. The WebSockets take the same header.
+3. Send the token with every request, as `Authorization: Bearer <your token>`. The WebSockets take the same header. A browser
+   cannot set it on a WebSocket, so this is for an app and not for a web page.
 
 4. Show only what the account may do. `permissions` lists it, and `/api/v1/roles` has a name for each permission. The FMS
    checks every request itself, so hiding a button is for the person and not for safety.

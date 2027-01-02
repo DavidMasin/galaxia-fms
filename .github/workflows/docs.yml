@@ -40,11 +40,12 @@ jobs:
         uses: actions/upload-pages-artifact@v5
         with:
           path: site
+      # Also when the check found something, so that the pages can be looked at.
       - name: Build a copy that opens without a server
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         run: tools/docs-site/build.sh offline
       - name: Keep the copy
-        if: github.event_name == 'pull_request'
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: actions/upload-artifact@v7
         with:
           name: docs-site

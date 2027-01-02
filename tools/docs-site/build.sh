@@ -17,12 +17,12 @@ export NO_MKDOCS_2_WARNING=1
 case "${1:-}" in
   "") ;;
   serve) exec "$venv/bin/mkdocs" serve --strict ;;
-  offline) export DOCS_OFFLINE=true ;;
+  offline) DOCS_OFFLINE=true exec "$venv/bin/mkdocs" build --strict ;;
   outside) exec "$venv/bin/python" tools/docs-site/check.py --outside ;;
   *) echo "Unknown: $1 (serve, offline or outside)" >&2; exit 2 ;;
 esac
 # Both run before it stops, so that one try shows everything there is to put right.
 result=0
 "$venv/bin/mkdocs" build --strict || result=1
-"$venv/bin/python" tools/docs-site/check.py || result=1
+"$venv/bin/python" tools/docs-site/check.py --built site || result=1
 exit $result

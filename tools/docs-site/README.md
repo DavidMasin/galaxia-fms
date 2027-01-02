@@ -57,5 +57,49 @@ into a file of your own in the same form and run `DOCS_PRIVATE_WORDS=<that file>
   `docs/handbook.md` is also shown by the FMS itself, which does not know this form: use a plain `>` quote there.
 - Pictures go into `docs/images/<section>/`, at most 1600 pixels wide and 400 KB, with a text that says what is on them.
 
+## Building blocks
+
+They are plain HTML classes, so on GitHub the list or the word reads as usual. Not in `docs/handbook.md`. The blank lines
+inside a `<div>` are needed.
+
+**Cards**, for a section's first page. Each point starts with a bold link, and the whole card opens it:
+
+```
+<div class="cards" markdown>
+
+- **[Run the field](../handbook.md)**<br>
+  From two empty computers to the last run of the evening.
+- **[Devices](../devices.md)** <span class="badge badge-sim">Tried in simulation only</span><br>
+  Buttons, lights and counters.
+
+</div>
+```
+
+**Steps**, a numbered list with a line down the side. What belongs to a step is indented by four spaces:
+
+```
+<div class="steps" markdown>
+
+1. **Start the program.** Open `galaxia-fms`.
+
+    You see the first page.
+
+2. **Press Setup.** The menu opens.
+
+</div>
+```
+
+**Badges**, in a list, a table or a card, never inside a `#` heading, where they would become part of its address:
+
+```
+<span class="badge badge-sim">Tried in simulation only</span>
+<span class="badge badge-real">Tried on a real field</span>
+<span class="badge">Needs internet</span>
+```
+
+**Keys**: `<kbd>Ctrl</kbd> + <kbd>P</kbd>`. Pictures open large on a press by themselves; `{ .no-zoom }` after a picture
+stops that. Tables scroll sideways by themselves on a phone. Diagrams are `mermaid` fences: flowchart, sequence, state,
+class and Gantt diagrams work, mind maps, architecture diagrams and maths do not.
+
 Material for MkDocs gets fixes until May 2027. [Zensical](https://zensical.org), by the same people, reads the same
 `mkdocs.yml`, and is where the site goes when it can do what the site needs.

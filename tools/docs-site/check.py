@@ -160,6 +160,21 @@ def unused_pictures():
     return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts]
 
 
+def check_built(folder):
+    """What the built pages would fetch from another server as soon as somebody opens them."""
+    found = {}
+    for file in sorted(folder.rglob("*.html")):
+        for tag in re.finditer(r"<(script|img|iframe|video|audio|source|link)\b[^>]*>", read(file)):
+            if tag[1] == "link" and re.search(r"""\brel=["']?(?:canonical|next|prev|alternate|edit)\b""", tag[0]):
+                continue
+            outside = re.search(r"""\b(?:src|href)=["']?((?:https?:)?//[^\s"'>]+)""", tag[0])
+            if outside:
+                found.setdefault(outside[1], file.relative_to(folder).as_posix())
+    for address, place in found.items():
+        print(f"{place} on the site: fetches {address}, but nothing may come from another server")
+    return len(found)
+
+
 def check(files):
     forbidden = list(rules())
     count = 0
@@ -233,10 +248,14 @@ def check_outside(files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--outside", action="store_true", help="check the links that leave the site instead")
+    parser.add_argument("--built", type=Path, help="the folder of the built site, to check that too")
     parser.add_argument("paths", nargs="*", help="files or folders to check, instead of everything")
     options = parser.parse_args()
     files = files_to_check(options.paths)
-    sys.exit(1 if (check_outside if options.outside else check)(files) else 0)
+    count = (check_outside if options.outside else check)(files)
+    if options.built:
+        count += check_built(options.built)
+    sys.exit(1 if count else 0)
 
 
 if __name__ == "__main__":

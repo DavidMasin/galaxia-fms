@@ -20,9 +20,11 @@ nav:
       - joining.md
       - network/*
     - People and access:
+      - people/index.md
       - accounts.md
       - access.md
-      - people/*
+      - people/security.md
+      - people/privacy.md
   - Use the field:
     - Run the field:
       - handbook.md

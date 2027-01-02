@@ -60,7 +60,8 @@ What it says about your robot and its key is on [the robot's page](robot.md#the-
 **The button is grey.** The reason is under it:
 
 - **A match is running in Galaxia**: wait for its end, or abort it on **Match play**.
-- **No firmware for ...**: put the file from Vivid-Hosting into the `firmware` folder beside the program, or choose it on the **Radio** tab. See
+- **No firmware for ...**: put the file from Vivid-Hosting into the folder `C:\ProgramData\Galaxia\firmware` of an installed Galaxia, or
+  choose it on the **Radio** tab. A Galaxia that was unpacked from a zip has the `firmware` folder beside the program. See
   [radio firmware files](../field-modes.md#radio-firmware-files).
 - **A mode change is already under way**: wait.
 

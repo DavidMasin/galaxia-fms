@@ -9,6 +9,8 @@ For anybody with a phone or a tablet at the field. The Galaxia app and the pages
 
 > [!WARNING]
 > A phone is never the only stop. Without Wi-Fi its stop button does nothing. When the app says **NOT STOPPED**, use the stop at the field.
+> The field's stops reach a robot only in FMS mode with the FMS in control. In Normal mode, and while the driver stations are in control, use the
+> Driver Station's space bar or the robot's main breaker.
 
 ## The app does not find the field
 

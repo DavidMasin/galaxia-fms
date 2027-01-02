@@ -92,7 +92,7 @@ No. It can watch the traffic and show who is over the limit. It cannot hold anyb
 
 No. A stop that goes through the network, a phone or the FMS is an extra stop. Somebody sits at each Driver Station, and the robot's main breaker stays in reach. In a
 match in FMS mode the Driver Station ignores its space bar, says
-[WPILib's guide](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html), so a real match needs stops that were tried
+[WPILib's guide](https://docs.wpilib.org/en/latest/docs/software/firstdriverstation/first-driver-station-introduction.html). Nobody has tried that with Galaxia. So a real match needs stops that were tried
 that day. See [Stopping a robot](../handbook.md#stopping-a-robot).
 
 ## Where do I get the phone app?

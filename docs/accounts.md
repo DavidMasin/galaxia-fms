@@ -1,19 +1,30 @@
+---
+title: Accounts
+description: Make the first account of a field, invite people with a QR code, choose roles, sign in encrypted, and what to do when a password is lost.
+---
+
 # Accounts
 
-Each field has its own accounts. They are kept in the database of the field's own computer, so they work without
-internet, and an account of one field means nothing on another. The app signs in with them, and so do the FMS's pages.
+This guide is for whoever decides who may use the field. Each field has its own accounts. They are kept in the database of the field's own
+computer, so they work without internet, and an account of one field means nothing on another. The app signs in with them, and so do the
+FMS's pages. In a hurry: [People and access](people/index.md) is the short version.
+
+> [!NOTE]
+> **Tried in simulation only.** Accounts have not been used on a real field yet, as far as we know. Tell us how it went:
+> <https://github.com/Galaxia5987/galaxia-fms/issues>.
 
 ## The first account
 
 Until there is one, every page is open to everybody on the field's network, and the home page says so.
 
-1. On the field's own computer, open http://localhost:8080/setup/users (Setup → Accounts).
+1. On the field's own computer, open `http://localhost:8080/setup/users` (**Setup → Accounts**).
 1. Make the account there, or scan the code beside the form with the app. The setup code in it is only shown on that
    computer and changes when the FMS starts again: being on the field's Wi-Fi is not enough to take the field.
-1. Choose whether control needs a login. It does unless you turn that off: Match Play, the panels and Setup then ask for
+1. Choose whether control needs a login. It does unless you turn that off: Match play, the panels and Setup then ask for
    an account, while displays, overlays, cameras and results stay open. The app asks who you are either way.
+   What stays open is listed under [What is open without a login](people/security.md#what-is-open-without-a-login).
 
-![The first account, on the field's computer](images/accounts-first.png)
+![The page for the first account: the form on the left, and on the right the setup code to scan with a phone](images/people/first-account.png)
 
 The field app on the same computer keeps working: the FMS leaves it an API token in this user's own folder
 (`%LOCALAPPDATA%\Galaxia\private` on Windows), where no shared folder reaches. If the FMS's database is not
@@ -31,7 +42,7 @@ beside its program, put a token in the field app's Setup instead.
 - **They ask**: in the app somebody can ask for an account. It can do nothing until an admin lets it in.
 - **By hand**: with a username and a first password.
 
-![An invite](images/accounts-invite.png)
+![An invite: the QR code, and beside it the address, the code to type and the field's check code](images/people/invite.png)
 
 ## Roles
 
@@ -41,8 +52,8 @@ beside its program, put a token in the field app's Setup instead.
 | Mentor | Run an evening of the team: practice and matches, devices, lights, displays and the field's mode; the robot and its code; let computers in to it; stop robots |
 | Programmer | Work on the robot's code: the robot, its code, the field's sensors; run driver practice; stop robots |
 | Driver | Run driver practice; watch the robot; stop robots |
-| Field operator | Run matches, the practice queue and the displays; stop robots |
-| Field technician | Devices, lights and the field's mode; stop robots |
+| Field operator | Run matches, driver practice, the practice queue and the displays; stop robots |
+| Field technician | Devices, lights and the field's mode; reach the robot; stop robots |
 | Scorer | Score matches and correct results; stop robots |
 | Referee | Fouls and cards; stop robots |
 | Team | Join the practice queue; stop and reach its own robot |
@@ -53,7 +64,7 @@ A programmer uses the lamps and sensors on the Programming page, and cannot move
 accounts or change settings, since whoever makes accounts could make themselves an admin.
 
 An admin can add single permissions to one account, or take single ones of its role away, on Setup → Who can reach what
-([access.md](access.md)). `model/permission.go` is the list that decides. The internet, the shared folder and the field's
+([access.md](access.md)). [`model/permission.go`](https://github.com/Galaxia5987/galaxia-fms/blob/main/model/permission.go) is the list that decides. The internet, the shared folder and the field's
 computers are decided for each device instead.
 
 **Let computers in to the robot** is an admin's and a mentor's, until you tick it for somebody else. A team's account cannot
@@ -66,7 +77,11 @@ A quarter of an hour before, a line on top of Galaxia's pages says so, to that p
 gives one more hour with one press. An account that ends stays in the list. A laptop that was let in as that person's own
 then has a quarter of an hour left, with [a warning of its own](access.md#when-a-computers-time-ends).
 
-A phone on Wi-Fi is never the only emergency stop: keep a wired button or the driver stations' own stop at hand.
+> [!WARNING]
+> A phone on Wi-Fi is never the only emergency stop. Keep a wired button and the robot's main breaker within reach. The Driver Station's
+> own stop (Enter disables, the space bar E-stops) is the first one in normal mode and in **FMS mode, driver stations in control**, where
+> Galaxia's stops do nothing to a robot. In a match connected to the FMS, WPILib's guide says, the Driver Station ignores those keys; that
+> was not tried with Galaxia.
 
 ## Finding the field
 
@@ -143,3 +158,9 @@ somebody on the network could make the cameras page list a camera that is not th
 [openapi.yaml](openapi.yaml) describes the routes under `/api/v1/auth`, `/api/v1/accounts`, `/api/v1/invites`,
 `/api/v1/audit` and `/api/v1/field`. `/api/v1/field-app/…` passes a written list of the field app's routes on to it
 (`web/field_app_proxy.go`). A program that is not a person uses an API token.
+
+## Where to go next
+
+- [Who can reach what](access.md): rules for computers and phones, and the sign-in page on the Wi-Fi.
+- [What Galaxia protects and what it does not](people/security.md)
+- [What leaves the field](people/privacy.md)

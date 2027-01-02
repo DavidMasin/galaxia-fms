@@ -1,17 +1,25 @@
+---
+title: Game definition reference
+description: Everything a Galaxia game.yaml can say - alliances, phases, elements, points, fouls, rankings and expressions.
+---
+
 # Game definition reference
 
 A game is one YAML file, `games/<id>/game.yaml`. It describes the alliances, the phases of a match, what can be
 scored, the fouls, the rules that turn raw scoring into points and ranking points, and how teams are ranked.
 Nothing about a game lives in Go code.
 
+This is the page to look things up in. To learn it, start with [Write your first game](games/first-game.md). For a quick look at
+one key, use the table of [every key](games/keys.md).
+
 Four examples ship with Galaxia FMS:
 
 | Game | Read it for |
 |------|-------------|
-| [`games/ball-count`](../games/ball-count/game.yaml) | The smallest useful game. Start here. |
-| [`games/orbital-rush`](../games/orbital-rush/game.yaml) | Every feature of the schema, each with a comment. |
-| [`games/rebuilt-style`](../games/rebuilt-style/game.yaml) | A real FRC game (2026) expressed as data. |
-| [`games/reefscape`](../games/reefscape/game.yaml) | A real FRC game (2025) written from its manual alone: places scored one by one, a latch at the end of autonomous, fouls that move ranking points. |
+| [`games/ball-count`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/ball-count/game.yaml) | The smallest useful game. Start here. |
+| [`games/orbital-rush`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/orbital-rush/game.yaml) | Every feature of the schema, each with a comment. |
+| [`games/rebuilt-style`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/rebuilt-style/game.yaml) | A real FRC game (2026) expressed as data. |
+| [`games/reefscape`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/game.yaml) | A real FRC game (2025) written from its manual alone: places scored one by one, a latch at the end of autonomous, fouls that move ranking points. |
 
 ## Working on a game from the terminal
 
@@ -32,7 +40,7 @@ galaxia-fms game score games/my-game state.yaml
 - `score` prints the breakdown, score and ranking points for one raw state. Add `-json` for everything.
 - `game schema` prints the JSON Schema, for editors that validate YAML as you type.
 
-A file is checked in two passes. The JSON Schema ([`gamedef/game.schema.json`](../gamedef/game.schema.json))
+A file is checked in two passes. The JSON Schema ([`gamedef/game.schema.json`](https://github.com/Galaxia5987/galaxia-fms/blob/main/gamedef/game.schema.json))
 checks the structure. Then every expression is compiled and every name it reads is checked against the game, so
 `own.bals.total` is reported as `"own" has no property "bals" (did you mean "balls"?)` when the file is loaded,
 not discovered during a match.
@@ -61,9 +69,11 @@ alliances:
     - { id: blue, name: Blue, short: B, color: "#1565c0", ds: blue }
 ```
 
+- A file may describe one to four alliances, but only a game with **exactly two alliances of at most three robots** can be
+    chosen for the field for now. Others can be checked, tested and played on Setup → Games, Test match.
 - `short` is one capital letter. Station ids are built from it: `R1`, `R2`, `B1`.
 - `ds` is the colour the driver station and robot are told, `red` or `blue`. The driver station protocol has
-  no other colours. If you leave it out, alliances alternate red, blue, red, blue.
+    no other colours. If you leave it out, alliances alternate red, blue, red, blue.
 
 ### params
 
@@ -75,7 +85,7 @@ params:
   overdrive: { type: bool, default: true }
 ```
 
-`type` is `int`, `number` or `bool`; it is inferred from `default` if omitted. Read them as
+The settings page refuses a value below `min` or above `max`, and a decimal for an `int`. `type` is `int`, `number` or `bool`; it is inferred from `default` if omitted. Read them as
 `params.bonus_threshold`.
 
 ### match
@@ -102,26 +112,36 @@ match:
 ```
 
 - `countdown` is what is counted between Start being pressed and the match starting. Robots are enabled at
-  the end of it, never before.
-  - `enabled: false`, or leaving it out, starts matches the moment Start is pressed.
-  - `beats` (3 if not given) is how many are counted, one a second, before the start.
-  - `voice` names the line spoken, and shown, before the first beat: a sound of
-    `static/audio/countdown/countdown.json`, and its `intro` if it has none of that name. Leave it out for a
-    count with nothing said first.
-  - `quick_beats` (1 if not given) is the count of the quick countdown, which an event can choose on Setup →
-    Settings and which has nothing said first.
+    the end of it, never before.
 
-  From Start to the match is 0.4 s, then 2.6 s for the line or 0.4 s without one, then a second for each beat:
-  6.0 s for three beats after a line. An abort or an emergency stop during the countdown calls the start off.
-  The start itself has a sound of its own, so a first phase whose `at: start` cue also plays one is heard
-  together with it.
+    - `enabled: false`, or leaving it out, starts matches the moment Start is pressed.
+    - `beats` (3 if not given) is how many are counted, one a second, before the start.
+    - `voice` names the line spoken, and shown, before the first beat: a sound of
+        `static/audio/countdown/countdown.json`, and its `intro` if it has none of that name. Leave it out for a
+        count with nothing said first.
+    - `quick_beats` (1 if not given) is the count of the quick countdown, which an event can choose on Setup →
+        Settings and which has nothing said first.
+
+    From Start to the match is 0.4 s, then 2.6 s for the line or 0.4 s without one, then a second for each beat:
+    6.0 s for three beats after a line. An abort or an emergency stop during the countdown calls the start off.
+    The start itself has a sound of its own, so a first phase whose `at: start` cue also plays one is heard
+    together with it.
+
 - Any number of phases in any order. A `disabled` phase is a pause.
 - A cue fires at `at: start`, `at: end`, `remaining: <seconds>` or `elapsed: <seconds>`. It can play a `sound`.
-  Give it an `id` to let triggers and device outputs react to it.
+    Give it an `id` to let triggers and device outputs react to it.
+- The sounds for a match that come with Galaxia are `match_start`, `phase_end`, `match_end`, `resume`, `warning` and `shift_change`. A
+    name is that of a `.wav` file in `static/audio`. It is not checked: a name without a file plays nothing.
 - `score_grace` is how many seconds after a phase ends an input is still credited to that phase. It covers a
-  ball that was in the air at the buzzer.
+    ball that was in the air at the buzzer. A pause after the phase does not end it early.
+
+    - What a **sensor** reports in that time always counts for the phase that ended, if the element accepts it.
+    - What a **person** enters counts for the phase that ended only if the element does not accept the phase that runs now.
+        So give a counter `phases: [auto, teleop]`: a ball entered in the pause between them is then an autonomous ball. Without
+        `phases` it belongs to the pause, and earns nothing there if `points` does not list the pause.
+
 - `ds_game_data` is an expression giving the game-specific string sent to each driver station. It can read
-  `station.id`, `station.alliance`, `station.position` and `station.team`.
+    `station.id`, `station.alliance`, `station.position` and `station.team`.
 - Phase ids `total`, `expr`, `post`, `idle` and `countdown` are reserved.
 
 ### elements
@@ -177,14 +197,16 @@ An `enum` puts points on its options instead, as a number or a by-phase map:
 Other keys:
 
 - `edit`: who may change the element while the match is running: `device`, `scorer`, `referee`. Default: all.
-  A scorer can always edit every element after the match.
-- `phases`: the phases in which live changes are accepted. Default: all.
+    A scorer can always edit every element after the match.
+- `phases`: the phases in which live changes are accepted. Default: all, pauses too. See `score_grace` [above](#match).
 - `initial`: starting value for a boolean, enum or number. An enum otherwise starts at its first option.
-- `min`, `max`: limits for a counter's total, a number, or a timer (`max` only).
+- `max`: the highest total of a counter, seconds of a timer, or value of a number. A counter and a number refuse what goes
+    above it; a timer stays at it.
+- `min`: the lowest value of a number. A counter never goes below 0, whatever its `min` is.
 - `step`, `unit`: hints for number inputs.
 - `cycle: true`: a change to this element marks the end of a scoring cycle in practice statistics.
 - `ui`: `group`, `widget` (`stepper`, `toggle`, `buttons`, `select`, `timer`, `slider`, `input`), `order`,
-  `hidden`, `row` and `column`. Hints for the generated scoring panel.
+    `hidden`, `row` and `column`. Hints for the generated scoring panel.
 
 A game with many places to score, each of them filled or empty, gives each place a boolean and puts them in a
 grid:
@@ -197,11 +219,11 @@ grid:
 ```
 
 - The booleans of one group that name a `row` and a `column` are drawn together: one compact button for each,
-  carrying the name of its column, with the name of the row at the left. Rows and columns appear in the order
-  the file first names them. Match review edits the same grid as a table of tick boxes.
+    carrying the name of its column, with the name of the row at the left. Rows and columns appear in the order
+    the file first names them. Match review edits the same grid as a table of tick boxes.
 - `row` and `column` are given together, on a boolean of alliance or field scope, and a cell holds one element.
 - Each place is still an element of its own: it has an id, a sensor can be bound to it, and expressions read it
-  by name. Count a row with `count([own.shelf_top_a, own.shelf_top_b], #)`.
+    by name. Count a row with `count([own.shelf_top_a, own.shelf_top_b], #)`.
 
 A field element cannot have `points`, because it belongs to no alliance. Use a derived value.
 
@@ -221,13 +243,13 @@ cards:
 ```
 
 - `to: opponents` (the default) credits the points to every other alliance. `to: none` is a penalty with no
-  points that rules can still read.
+    points that rules can still read.
 - A rule whose violation does more than give points, such as handing the opponent a ranking point, gets a foul
-  type of its own. Calling the rule is then enough, and the ranking point reads
-  `opp.fouls.<that type>.count > 0`.
+    type of its own. Calling the rule is then enough, and the ranking point reads
+    `opp.fouls.<that type>.count > 0`.
 - `rules` is the catalogue the referee panel offers. The same rule id may appear once per foul type.
 - Read fouls as `own.fouls.count`, `own.fouls.major.count`, `own.fouls.major.points`. `own.foul_points` is
-  what an alliance received from the others.
+    what an alliance received from the others.
 - `own.cards` is the list of card ids held by the alliance's robots.
 
 ### derived
@@ -267,10 +289,10 @@ triggers:
 ```
 
 - The target is a boolean, enum or number element of field or alliance scope. For an alliance element the
-  expression runs once per alliance, with `own` set.
+    expression runs once per alliance, with `own` set.
 - `pick(a, b, ...)` returns one argument at random. It is only allowed here.
 - The result is recorded like any other score change, with the rule as its source, so it appears in the audit
-  log and a scorer can override it.
+    log and a scorer can override it.
 - A trigger that would leave the value exactly as it is records nothing.
 
 **A latch.** Some rules depend on what was true at one moment: a game piece scored in autonomous keeps its
@@ -290,7 +312,7 @@ derived:
 ```
 
 `phases: [teleop]` keeps scorers away from the latch until it has been taken, and lets them correct it
-afterwards. [`games/reefscape`](../games/reefscape/game.yaml) does this for 36 places and a counter.
+afterwards. [`games/reefscape`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/game.yaml) does this for 36 places and a counter.
 
 ### live
 
@@ -337,12 +359,12 @@ ranking:
 ```
 
 - `result` is `win`, `loss` or `tie`. With more than two alliances, the single highest score wins and everyone
-  else loses; alliances sharing the highest score tie.
+    else loses; alliances sharing the highest score tie.
 - `order` expressions read a team's totals: `rp`, `played`, `wins`, `losses`, `ties`, `disqualifications`, and
-  each stat by id. Higher is better unless `dir: asc`. `random: true` is a coin flip stored per team.
+    each stat by id. Higher is better unless `dir: asc`. `random: true` is a coin flip stored per team.
 - A team with no matches played sorts last.
 - A team disqualified from a match (a card with `disqualifies: true`) has it counted as played and earns
-  nothing from it.
+    nothing from it.
 - If `order` is left out, teams are ranked by ranking points per match, then at random.
 
 ### playoff
@@ -439,8 +461,8 @@ Things to know:
 - `/` always gives a decimal. Use `floor()` when you want whole points.
 - A condition used as a number counts as 1 when true.
 - Element, derived and live ids share one namespace and cannot be `id`, `name`, `robots`, `points`,
-  `phase_points`, `fouls`, `foul_points`, `cards`, `disqualified`, `breakdown`, `score`, `rp`, `position`,
-  `team`, `bypassed`, `total`, `seconds`, `running` or `count`.
+    `phase_points`, `fouls`, `foul_points`, `cards`, `disqualified`, `breakdown`, `score`, `rp`, `position`,
+    `team`, `bypassed`, `total`, `seconds`, `running` or `count`.
 
 ## Worked examples
 
@@ -483,6 +505,9 @@ cases:
         rp_total: 3
         stats: { match_points: 44 }
 ```
+
+Parameters are numbers here: write `1` and `0` for a `bool`. [Test a rule](games/testing-rules.md) says which examples to
+write and how to read a failed one.
 
 Only what you list under `expect` is checked. The `state` form is the same one `game score` reads: its file
 has `state:`, and optionally `params:` and `playoff:`, at the top level.

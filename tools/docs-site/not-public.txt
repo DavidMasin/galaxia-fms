@@ -1,0 +1,20 @@
+# What must not stand on the public site. check.py reads it.
+# One line each: a regular expression (capitals do not matter), a tab, and what it is.
+# This file is public too. A real name, network name or address does not go here but into a file of your own, in the
+# same form, that DOCS_PRIVATE_WORDS points to.
+\b(?!git@github\.com)[\w.%+-]+@(?!(?:[\w-]+\.)*(?:example\.(?:com|org|net)|local)\b)(?:[\w-]+\.)+[a-z]{2,}\b	an e-mail address
+\b(?!(?:00[:-]){3}|aa[:-]bb[:-]cc[:-]|02[:-])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b	a MAC address (write AA:BB:CC:DD:EE:FF)
+\b10\.10\.\d{1,3}\.\d{1,3}\b	an address of a network that is not the field's
+\b10\.59\.87\.	a real robot (write 10.TE.AM.2)
+\bC:\\+Users\\+(?!<|%|Public\b|you\b)[^\\\s`]+	a folder of a real Windows user (write C:\Users\<you>)
+/(?:home|Users)/(?!<|you\b|pi\b|systemcore\b|runner\b)[a-z][\w.-]*/	a folder of a real user
+\b[\w-]+\.ts\.net\b	a Tailscale name
+\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}\b	a Tailscale address
+\b(?!0123456789abcdef)[0-9a-f]{32}\.r2\.cloudflarestorage\.com	a Cloudflare account
+\b(?:ghp|gho|ghs|github_pat|sk|xox[bp]|tskey)[-_][\w-]{16,}	a key or token
+\bAKIA[0-9A-Z]{16}\b	an Amazon key
+-----BEGIN [A-Z ]*PRIVATE KEY	a private key
+\bgfms_[A-Za-z0-9]{12}	an API token of Galaxia
+\bdavid\b	a person's name
+blob/main/WORKLOG\.md	a diary for the builders: say the fact in the page
+\bcmsg_\w+	an id from our own workplace

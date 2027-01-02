@@ -1,0 +1,12 @@
+{% extends "main.html" %}
+{% block content %}
+  <h1>This page is not here</h1>
+  <p>The address may have a typing mistake, or the page has a new place. Nothing is wrong with your field.</p>
+  <ul>
+    <li>Search for it with the magnifying glass at the top.</li>
+    <li><a href="{{ 'start/' | url }}">Start here</a> if you are new to Galaxia.</li>
+    <li><a href="{{ 'handbook/' | url }}">The handbook</a> if you are at the field now.</li>
+    <li><a href="{{ 'help/' | url }}">Help</a> if something does not work.</li>
+  </ul>
+  <p>If a link brought you here, <a href="{{ config.repo_url }}/issues">tell us which one</a>.</p>
+{% endblock %}

@@ -4,63 +4,67 @@ Galaxia FMS [![CI](https://github.com/Galaxia5987/galaxia-fms/actions/workflows/
 A field management system for an FRC practice field that can run any game from a definition file and treats
 field electronics as plug-and-play devices.
 
+**[Documentation](https://fms.galaxia5987.com/)**: what Galaxia is, setting up a field, running it, and
+building its electronics. It is built from [docs/](docs/); how, is in
+[tools/docs-site/](tools/docs-site/README.md).
+
 Galaxia FMS is built on [Cheesy Arena](https://github.com/Team254/cheesy-arena) by Team 254. It keeps Cheesy
 Arena's match control, driver station communication, network configuration, scheduling and publishing, and
 replaces the parts written for one specific game. See [NOTICE.md](NOTICE.md).
 
 ## Status
 
-Work in progress. The plan, the design and the milestone list are in [docs/PLAN.md](docs/PLAN.md); a report
+Work in progress. The design and the milestone list are in [the plan](https://fms.galaxia5987.com/PLAN/); a report
 for each finished milestone is in [docs/milestones/](docs/milestones/), and a running record of the work is in
 [WORKLOG.md](WORKLOG.md).
 
 Matches, scoring panels, the referee panel, match review, rankings and every display run from a game definition
 file. Four example games ship in [games/](games/), two of them real FRC games. The 2025 game was written from its
 game manual alone, as on a kickoff day; what that took is in
-[docs/milestones/kickoff-2025.md](docs/milestones/kickoff-2025.md).
-[docs/game-definition.md](docs/game-definition.md) explains how to write your own.
+[the kickoff exercise](https://fms.galaxia5987.com/milestones/kickoff-2025/).
+[The game definition reference](https://fms.galaxia5987.com/game-definition/) explains how to write your own.
 
 **Practice** is the page for a driver of your own: a whole match, one part of it or free driving, without a schedule
-([docs/practice.md](docs/practice.md)).
+([Driver practice](https://fms.galaxia5987.com/practice/)).
 
-**[The handbook](docs/handbook.md)** goes from installing to an evening of matches and closing up, in simple words with
+**[The handbook](https://fms.galaxia5987.com/handbook/)** goes from installing to an evening of matches and closing up, in simple words with
 pictures. In the FMS it is under **Handbook**, also without internet.
 
 A new field starts at Setup → Set up step by step: its name, the first account, a phone, a device, an automation and a match
-without robots. See [docs/new-field.md](docs/new-field.md). For the first try on real equipment there is
-[First evening](docs/first-try.md), with an answer for each step and a report.
+without robots. See [Setting up a new field](https://fms.galaxia5987.com/new-field/). For the first try on real equipment there is
+[First evening](https://fms.galaxia5987.com/first-try/), with an answer for each step and a report.
 
 For a programming team, mostly without a match:
-- [docs/robot-data.md](docs/robot-data.md): the Robot page: a check before driving, live values, graphs, and a recording of every
+- [The Robot page](https://fms.galaxia5987.com/robot-data/): a check before driving, live values, graphs, and a recording of every
   time the robot is enabled.
-- [docs/code-journal.md](docs/code-journal.md): which code ran when, and the whole evening on one page.
-- [docs/compare-autonomous.md](docs/compare-autonomous.md): one autonomous over the code versions, with films and values.
-- [docs/doglog.md](docs/doglog.md): each recording in DogLog Studio, its log with its films.
-- [docs/all-cameras.md](docs/all-cameras.md), [docs/log-files.md](docs/log-files.md): all cameras at once on one clock, and a robot's
+- [The code journal](https://fms.galaxia5987.com/code-journal/): which code ran when, and the whole evening on one page.
+- [Compare autonomous](https://fms.galaxia5987.com/compare-autonomous/): one autonomous over the code versions, with films and values.
+- [DogLog](https://fms.galaxia5987.com/doglog/): each recording in DogLog Studio, its log with its films.
+- [All cameras](https://fms.galaxia5987.com/all-cameras/), [Log files](https://fms.galaxia5987.com/log-files/): all cameras at once on one clock, and a robot's
   log file beside the films of its time.
-- [docs/batteries.md](docs/batteries.md): which battery is in, how tired each is, which to take next, and labels.
-- [docs/programming.md](docs/programming.md): the field's sensors and lights for robot code, a library for it, measurements, and a
+- [Batteries](https://fms.galaxia5987.com/batteries/): which battery is in, how tired each is, which to take next, and labels.
+- [The field for the programmers](https://fms.galaxia5987.com/programming/): the field's sensors and lights for robot code, a library for it, measurements, and a
   pretend field for at home.
-- [docs/joining.md](docs/joining.md): a new Windows, Mac or Linux laptop reaches the robot after one yes.
-- [docs/workshop-screen.md](docs/workshop-screen.md): a screen for the TV in the room.
-- [docs/notices.md](docs/notices.md): the bell, one list of what needs somebody, on every page and in the app.
+- [A new computer](https://fms.galaxia5987.com/joining/): a new Windows, Mac or Linux laptop reaches the robot after one yes.
+- [The workshop screen](https://fms.galaxia5987.com/workshop-screen/): a screen for the TV in the room.
+- [Notices](https://fms.galaxia5987.com/notices/): the bell, one list of what needs somebody, on every page and in the app.
 
 Field electronics are plug-and-play:
 - Sensors, buttons, E-stops, stack lights and LED strips connect over Wi-Fi (MQTT, WebSocket or HTTP) or USB.
 - They are approved on Setup → Devices, bound to the match on Setup → Bindings, and lit on Setup → Lighting.
 - SDKs for the ESP32, the Pico W and Python, with nine example projects, are in [sdk/](sdk/) and
   [examples/](examples/).
-- [docs/automation.md](docs/automation.md) is about lights, sounds and parts that work by themselves, and how to try them.
-- [docs/tutorial-first-sensor.md](docs/tutorial-first-sensor.md) walks through the first sensor, and
-  [docs/devices.md](docs/devices.md) is the full reference.
+- [What the field does by itself](https://fms.galaxia5987.com/automation/) is about lights, sounds and parts that work by themselves, and how to try them.
+- [Add your first sensor](https://fms.galaxia5987.com/tutorial-first-sensor/) walks through the first sensor, and
+  [Field devices](https://fms.galaxia5987.com/devices/) is the full reference.
 
 Cameras around the field show the field live on one page, record every match and every time the robot is enabled, and can be streamed;
-[docs/cameras.md](docs/cameras.md) says which program is for what and how to start. Around the films:
-- [docs/recording-light.md](docs/recording-light.md): is it recording?
-- [docs/evening-strip.md](docs/evening-strip.md), [docs/log-marks.md](docs/log-marks.md): going through an evening, and marking a moment.
-- [docs/clips.md](docs/clips.md): one film to send to somebody.
-- [docs/blur.md](docs/blur.md): what is blurred before a film leaves the computer.
-- [docs/doglog-room.md](docs/doglog-room.md): what goes to the cloud, how large, and its limit.
+[The field cameras](https://fms.galaxia5987.com/cameras/) says which program is for what and how to start. Around the films:
+- [The recording light](https://fms.galaxia5987.com/recording-light/): is it recording?
+- [The evening strip](https://fms.galaxia5987.com/evening-strip/), [Marks in the log](https://fms.galaxia5987.com/log-marks/): going through an evening, and marking a moment.
+- [Clips](https://fms.galaxia5987.com/clips/): one film to send to somebody.
+- [Blur](https://fms.galaxia5987.com/blur/): what is blurred before a film leaves the computer.
+- [Room in the cloud](https://fms.galaxia5987.com/doglog-room/): what goes to the cloud, how large, and its limit.
 
 A match starts with a countdown ("Drivers, behind the lines", 3, 2, 1, GO) that the audience display, the alliance
 station displays, field devices and lighting all count down to the same moment; robots are enabled at the end of
@@ -80,23 +84,23 @@ match from the journal, and the result. "Download all" on a scheduled match give
 A read API, an event stream and data exports are under `/api/v1`, described in
 [docs/openapi.yaml](docs/openapi.yaml). Every event is also written to a file per day in a `journal` folder
 beside the database. Webhooks send the same events to a program of yours, signed and retried;
-they are set up on Setup → Webhooks and explained in [docs/webhooks.md](docs/webhooks.md).
+they are set up on Setup → Webhooks and explained in [Webhooks](https://fms.galaxia5987.com/webhooks/).
 
 Matches can be recorded and streamed with OBS Studio: Galaxia switches OBS's scenes as the match goes, records each
 match to a file named after it, puts the score bar over the camera as a transparent browser source, and starts and
 stops a YouTube stream. It is set up on Setup → OBS and Streaming and explained in
-[docs/obs-and-streaming.md](docs/obs-and-streaming.md). With the field cameras, `galaxia-stream` sets OBS up, chooses
-cameras and draws the match and the robot's values: [docs/live-stream.md](docs/live-stream.md).
+[Recording and streaming with OBS](https://fms.galaxia5987.com/obs-and-streaming/). With the field cameras, `galaxia-stream` sets OBS up, chooses
+cameras and draws the match and the robot's values: [Livestreaming the cameras](https://fms.galaxia5987.com/live-stream/).
 
 Logins are off until you want them: every page is open, as on a practice field nobody else joins.
 - They turn on with the first account (Setup → Accounts, on the field's own computer) or with an admin password (Setup →
   Settings). Displays, results and cameras stay open.
 - Each field has its own accounts, with a role each: admin, field operator, field technician, scorer, referee, team or
-  viewer. People join by scanning a QR code. The iPhone app signs in with them. See [docs/accounts.md](docs/accounts.md).
+  viewer. People join by scanning a QR code. The iPhone app signs in with them. See [Accounts](https://fms.galaxia5987.com/accounts/).
 - Programs use the API with an API token, made on the same page.
 
 Setup → Back up and move puts the whole field in one file and restores it on another computer:
-[docs/backup.md](docs/backup.md).
+[Backing up and moving](https://fms.galaxia5987.com/backup/).
 
 ## Building and running
 
@@ -105,7 +109,7 @@ Setup → Back up and move puts the whole field in one file and restores it on a
 1. Build with `go build`.
 1. Run `./galaxia-fms` (`galaxia-fms.exe` on Windows) from the repository directory.
 1. Open http://localhost:8080 in a browser (Google Chrome recommended). On Windows, `galaxia-fms.exe` opens in a window
-   of its own; see [docs/field-modes.md](docs/field-modes.md#windows-of-their-own).
+   of its own; see [Field modes](https://fms.galaxia5987.com/field-modes/#windows-of-their-own).
 
 Startup options:
 
@@ -115,16 +119,16 @@ Startup options:
 | `-server-ip` | `10.0.100.5` | The address driver stations connect to |
 | `-port` | `8080` | The web port |
 | `-db` | `./event.db` | The event database file |
-| `-forget-accounts` | off | Delete every account, for when nobody can log in ([docs/accounts.md](docs/accounts.md)) |
+| `-forget-accounts` | off | Delete every account, for when nobody can log in ([Accounts](https://fms.galaxia5987.com/accounts/)) |
 
 Driver stations look for the FMS at `10.0.100.5`, an address fixed in the FRC Driver Station software, so on the
 field the network adapter that goes to the field network needs that static address. Started on a computer that does
 not have it, the FMS stops and says so. On Windows the address only exists while that adapter's cable is plugged in
 and the switch at its other end is on. To run on a computer that is not on a field network, start with `-dev`.
 
-A second copy can run beside the first for testing, for example
-`./galaxia-fms -port 8090 -server-ip 127.0.0.2 -db test.db`. Give it its own device ports too (Setup → Settings →
-Field Devices), since both copies would otherwise want MQTT ports 1883 and 8083.
+A second copy can run beside the first for testing, when each has an address, a port and a database of its own and
+neither is started with `-dev`. The commands are in
+[Linux, a Mac, and building from source](https://fms.galaxia5987.com/setup/linux-and-mac/#a-second-copy-for-testing).
 
 Choose the game under Setup → Settings and edit games under Setup → Games. To check game files from a terminal:
 `./galaxia-fms game validate games` and `./galaxia-fms game test games`.
@@ -134,7 +138,7 @@ Run the tests with `go test ./...`.
 ## Networking
 
 Setup → Settings → Field has two settings, one for the access point and one for the switch, which make three
-setups. [docs/field-network.md](docs/field-network.md) describes each, with what the switch and the FMS computer
+setups. [The field network](https://fms.galaxia5987.com/field-network/) describes each, with what the switch and the FMS computer
 need:
 
 * **One ordinary network** (the default): nothing is configured automatically.
@@ -164,7 +168,7 @@ the light is advice.
 
 ## Field modes and the driver station app
 
-Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.md) explains both.
+Two Windows programs come with Galaxia; [Field modes](https://fms.galaxia5987.com/field-modes/) explains both.
 
 * **`galaxia-field.exe`**, on the FMS computer, switches the field between FMS mode and normal mode with one
   press: it flashes the VH-109 with the access point or the ordinary firmware through its API, sets the HP
@@ -177,16 +181,16 @@ Two Windows programs come with Galaxia; [docs/field-modes.md](docs/field-modes.m
   Connections panel shows what the field is still trying to reach (the radio, the switch, Galaxia, each robot and
   each field device) and what it is waiting for.
   Its Access tab lets people sign in on the field's Wi-Fi and reach the robot from there
-  ([docs/access.md](docs/access.md)).
-  `galaxia-guard` keeps other computers out of the one it is put on, as the map says ([docs/computers.md](docs/computers.md)).
-  A programmer's laptop reaches the robot with `galaxia-join`, once somebody let it in ([docs/joining.md](docs/joining.md)).
+  ([Who can reach what](https://fms.galaxia5987.com/access/)).
+  `galaxia-guard` keeps other computers out of the one it is put on, as the map says ([Which computers can open which](https://fms.galaxia5987.com/computers/)).
+  A programmer's laptop reaches the robot with `galaxia-join`, once somebody let it in ([A new computer](https://fms.galaxia5987.com/joining/)).
 * **`galaxia-ds.exe`**, on the driver station computer, puts the Driver Station (the FIRST Driver Station or
   the older FRC Driver Station), Elastic and an E-stop and A-stop panel on the screen you choose, with the
   station's live health under it, and shows and switches the field's mode.
 
 Each release has a setup program for the field computer and one for the driver station computer. They keep your
 settings, start the programs with Windows, and the programs then have an Update button:
-[docs/installing.md](docs/installing.md).
+[Installing and updating](https://fms.galaxia5987.com/installing/).
 
 Build them with `go build -ldflags -H=windowsgui -o galaxia-field.exe ./cmd/galaxia-field` and
 `go build -ldflags -H=windowsgui -o galaxia-ds.exe ./cmd/galaxia-ds`. `galaxia-field.exe -simulate` tries the

@@ -32,9 +32,24 @@ func TestHandbook(t *testing.T) {
 	}
 	source, err := docs.Handbook.ReadFile("handbook.md")
 	assert.Nil(t, err)
-	for _, guide := range regexp.MustCompile(`]\(([a-z-]+\.md)`).FindAllStringSubmatch(string(source), -1) {
+	for _, guide := range regexp.MustCompile(`]\(([a-z/-]+\.md)`).FindAllStringSubmatch(string(source), -1) {
 		_, err = os.Stat(filepath.Join("..", "docs", guide[1]))
 		assert.Nil(t, err, guide[1])
-		assert.Contains(t, page, guidesUrl+guide[1])
+		assert.Contains(t, page, `href="`+guidesUrl+guidePage(guide[1]))
 	}
+}
+
+// The address of the documentation site stands in mkdocs.yml, which the program does not carry.
+func TestGuidesUrl(t *testing.T) {
+	settings, err := os.ReadFile(filepath.Join("..", "mkdocs.yml"))
+	assert.Nil(t, err)
+	assert.Contains(t, string(settings), "\nsite_url: "+guidesUrl+"\n")
+}
+
+func TestGuidePage(t *testing.T) {
+	assert.Equal(t, "practice/", guidePage("practice.md"))
+	assert.Equal(t, "help/glossary/", guidePage("help/glossary.md"))
+	assert.Equal(t, "help/", guidePage("help/index.md"))
+	assert.Equal(t, "", guidePage("index.md"))
+	assert.Equal(t, "openapi.yaml", guidePage("openapi.yaml"))
 }

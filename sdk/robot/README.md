@@ -1,5 +1,7 @@
 # The field's library for robot code
 
+**The guide is on the documentation site: [Robot code](https://fms.galaxia5987.com/sdk/robot-code/).**
+
 Reads the practice field's sensors from robot code, and asks for its lamps, displays and sounds, over the NetworkTables of the
 robot. Galaxia's side is Run → Programming; the guide is [docs/programming.md](../../docs/programming.md#robot-code). MIT licence.
 

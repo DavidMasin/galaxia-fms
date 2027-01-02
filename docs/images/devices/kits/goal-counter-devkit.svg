@@ -1,0 +1,101 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 728" role="img" aria-label="Wiring of Goal counter">
+<style>text{font-family:Rubik,"Segoe UI",system-ui,sans-serif;fill:#0b1013}.t{font-size:13px}.b{font-size:14px;font-weight:700}.h{font-size:14px;font-weight:600}.s{font-size:12px;fill:#4b5d66}.c{fill:#f3f6f7;stroke:#738690;stroke-width:1.5}</style>
+<rect width="960" height="728" fill="#fff"/>
+<rect x="20" y="20" width="170" height="688" rx="8" class="c"/>
+<text x="30" y="39" class="h">ESP32 DevKit</text>
+<path d="M214 60V690" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M234 84V544" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M254 108V666" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M190 60H214" stroke="#fff" stroke-width="7"/><path d="M190 60H214" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M190 84H234" stroke="#fff" stroke-width="7"/><path d="M190 84H234" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M190 108H254" stroke="#fff" stroke-width="7"/><path d="M190 108H254" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M234 202H340" stroke="#fff" stroke-width="7"/><path d="M234 202H340" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M190 226H340" stroke="#fff" stroke-width="7"/><path d="M190 226H340" stroke="#1f6fd1" stroke-width="2.5"/>
+<path d="M214 250H340" stroke="#fff" stroke-width="7"/><path d="M214 250H340" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="162" width="262" height="106" rx="8" class="c"/>
+<path d="M234 324H340" stroke="#fff" stroke-width="7"/><path d="M234 324H340" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M214 348H340" stroke="#fff" stroke-width="7"/><path d="M214 348H340" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="284" width="262" height="82" rx="8" class="c"/>
+<path d="M234 422H340" stroke="#fff" stroke-width="7"/><path d="M234 422H340" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M190 446H340" stroke="#fff" stroke-width="7"/><path d="M190 446H340" stroke="#138a4b" stroke-width="2.5"/>
+<path d="M214 470H340" stroke="#fff" stroke-width="7"/><path d="M214 470H340" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="382" width="262" height="106" rx="8" class="c"/>
+<path d="M234 544H340" stroke="#fff" stroke-width="7"/><path d="M234 544H340" stroke="#c2570c" stroke-width="2.5"/>
+<path d="M214 568H340" stroke="#fff" stroke-width="7"/><path d="M214 568H340" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="504" width="262" height="82" rx="8" class="c"/>
+<path d="M190 642H340" stroke="#fff" stroke-width="7"/><path d="M190 642H340" stroke="#8a6d00" stroke-width="2.5"/>
+<path d="M602 642H700" stroke="#fff" stroke-width="7"/><path d="M602 642H700" stroke="#8a6d00" stroke-width="2.5"/>
+<path d="M254 666H340" stroke="#fff" stroke-width="7"/><path d="M254 666H340" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M674 666H700" stroke="#fff" stroke-width="7"/><path d="M674 666H700" stroke="#cf2a2a" stroke-width="2.5"/>
+<path d="M214 690H340" stroke="#fff" stroke-width="7"/><path d="M214 690H340" stroke="#1b1f23" stroke-width="2.5"/>
+<path d="M674 690H700" stroke="#fff" stroke-width="7"/><path d="M674 690H700" stroke="#1b1f23" stroke-width="2.5"/>
+<rect x="340" y="602" width="262" height="106" rx="8" class="c"/>
+<rect x="700" y="602" width="240" height="106" rx="8" class="c"/>
+<text x="180" y="65" text-anchor="end" class="t">GND</text>
+<circle cx="190" cy="60" r="4" fill="#1b1f23"/>
+<text x="180" y="89" text-anchor="end" class="t">3V3</text>
+<circle cx="190" cy="84" r="4" fill="#c2570c"/>
+<text x="180" y="113" text-anchor="end" class="t">5V (VIN)</text>
+<circle cx="190" cy="108" r="4" fill="#cf2a2a"/>
+<text x="30" y="137" text-anchor="start" class="s">USB charger, 5 V 2 A</text>
+<text x="350" y="181" text-anchor="start" class="h">Goal (receiver)</text>
+<text x="352" y="207" text-anchor="start" class="t">Red</text>
+<text x="352" y="231" text-anchor="start" class="t">White (signal)</text>
+<text x="180" y="231" text-anchor="end" class="b">27</text>
+<text x="352" y="255" text-anchor="start" class="t">Black</text>
+<text x="350" y="303" text-anchor="start" class="h">Goal (sender)</text>
+<text x="352" y="329" text-anchor="start" class="t">Red</text>
+<text x="352" y="353" text-anchor="start" class="t">Black</text>
+<text x="350" y="401" text-anchor="start" class="h">Second goal (receiver)</text>
+<text x="352" y="427" text-anchor="start" class="t">Red</text>
+<text x="352" y="451" text-anchor="start" class="t">White (signal)</text>
+<text x="180" y="451" text-anchor="end" class="b">32</text>
+<text x="352" y="475" text-anchor="start" class="t">Black</text>
+<text x="350" y="523" text-anchor="start" class="h">Second goal (sender)</text>
+<text x="352" y="549" text-anchor="start" class="t">Red</text>
+<text x="352" y="573" text-anchor="start" class="t">Black</text>
+<text x="350" y="621" text-anchor="start" class="h">74AHCT125 level shifter</text>
+<text x="352" y="647" text-anchor="start" class="t">1A in</text>
+<text x="180" y="647" text-anchor="end" class="b">4</text>
+<text x="590" y="647" text-anchor="end" class="t">1Y out</text>
+<text x="712" y="647" text-anchor="start" class="t">DIN</text>
+<text x="352" y="671" text-anchor="start" class="t">VCC</text>
+<text x="712" y="671" text-anchor="start" class="t">5 V</text>
+<text x="670" y="671" text-anchor="end" class="s">5 V</text>
+<text x="352" y="695" text-anchor="start" class="t">GND and 1OE</text>
+<text x="712" y="695" text-anchor="start" class="t">GND</text>
+<text x="670" y="695" text-anchor="end" class="s">GND</text>
+<text x="710" y="621" text-anchor="start" class="h">LED strip, 30 LEDs</text>
+<circle cx="234" cy="202" r="4" fill="#c2570c"/>
+<circle cx="340" cy="202" r="4" fill="#c2570c"/>
+<circle cx="190" cy="226" r="4" fill="#1f6fd1"/>
+<circle cx="340" cy="226" r="4" fill="#1f6fd1"/>
+<circle cx="214" cy="250" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="250" r="4" fill="#1b1f23"/>
+<circle cx="234" cy="324" r="4" fill="#c2570c"/>
+<circle cx="340" cy="324" r="4" fill="#c2570c"/>
+<circle cx="214" cy="348" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="348" r="4" fill="#1b1f23"/>
+<circle cx="234" cy="422" r="4" fill="#c2570c"/>
+<circle cx="340" cy="422" r="4" fill="#c2570c"/>
+<circle cx="190" cy="446" r="4" fill="#138a4b"/>
+<circle cx="340" cy="446" r="4" fill="#138a4b"/>
+<circle cx="214" cy="470" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="470" r="4" fill="#1b1f23"/>
+<circle cx="234" cy="544" r="4" fill="#c2570c"/>
+<circle cx="340" cy="544" r="4" fill="#c2570c"/>
+<circle cx="214" cy="568" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="568" r="4" fill="#1b1f23"/>
+<circle cx="190" cy="642" r="4" fill="#8a6d00"/>
+<circle cx="340" cy="642" r="4" fill="#8a6d00"/>
+<circle cx="602" cy="642" r="4" fill="#8a6d00"/>
+<circle cx="700" cy="642" r="4" fill="#8a6d00"/>
+<rect x="620" y="633" width="62" height="18" rx="4" class="c"/>
+<text x="651" y="646" text-anchor="middle" class="s">330 ohm</text>
+<circle cx="254" cy="666" r="4" fill="#cf2a2a"/>
+<circle cx="340" cy="666" r="4" fill="#cf2a2a"/>
+<circle cx="700" cy="666" r="4" fill="#cf2a2a"/>
+<circle cx="214" cy="690" r="4" fill="#1b1f23"/>
+<circle cx="340" cy="690" r="4" fill="#1b1f23"/>
+<circle cx="700" cy="690" r="4" fill="#1b1f23"/>
+</svg>

@@ -1,8 +1,16 @@
+---
+title: Which computers can open which
+description: Choose which computers on the field may open another one, with galaxia-guard and its firewall rules.
+---
+
 # Which computers can open which
 
 By default every computer on the field network can reach every other one. `galaxia-guard` lets you choose, for one
 computer, which others may: nobody, or only the ones you tick. It is off until you set it up on that computer and
-choose a rule.
+choose a rule. This page is for whoever looks after the field's computers.
+
+> [!NOTE]
+> Tried on test computers with Windows and Linux. Not tried on a real field yet.
 
 ## Setting it up
 
@@ -96,6 +104,8 @@ have keys of their own, and ping.
 | Another field computer answers | The field computer was replaced, or its private folder was lost. Double-click `galaxia-guard.exe`, answer Yes, let it in and confirm the code again |
 | Windows' firewall is switched off | Switch it on in Windows Security on that computer |
 | Not let in yet, because the field has not seen its address | Open any Galaxia page on the chosen computer once |
+
+Next: [The network map](network/network-map.md), [Who can reach the robot](network/reach-the-robot.md#who-can-reach-the-robot).
 
 ## For developers
 

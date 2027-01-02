@@ -1,5 +1,7 @@
 # Galaxia library for ESP32 (Arduino and PlatformIO)
 
+**The guide is on the documentation site: [ESP32](https://fms.galaxia5987.com/sdk/arduino/).**
+
 Connects an ESP32 to Galaxia FMS: wire a sensor, button or light, add a few lines, approve the device on the FMS
 and bind it to the match. The library handles the connection and reconnection, the manifest, status, heartbeat,
 field clock, scheduled outputs and LED strip patterns. The protocol is in [docs/devices.md](../../docs/devices.md);

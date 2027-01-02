@@ -32,9 +32,11 @@ find "$here/positions" -maxdepth 1 -type f ! -name 'test_*' -exec cp {} "$home/p
 for guide in cameras live-stream doglog doglog-room blur all-cameras evening-strip log-files log-marks clips \
   recording-light compare-autonomous; do
   cp "docs/$guide.md" "$home/docs/"
-  # The pictures that the guide shows.
-  { grep -o -E 'images/[A-Za-z0-9._-]+' "docs/$guide.md" || true; } | sort -u | while read -r picture; do
-    [ ! -f "docs/$picture" ] || cp "docs/$picture" "$home/docs/images/"
+  # The pictures that the guide shows, in the same folders.
+  { grep -o -E 'images/[A-Za-z0-9._/-]+' "docs/$guide.md" || true; } | sort -u | while read -r picture; do
+    [ -f "docs/$picture" ] || continue
+    mkdir -p "$home/docs/$(dirname "$picture")"
+    cp "docs/$picture" "$home/docs/$picture"
   done
 done
 (cd "$home" && sha256sum galaxia-camera.exe galaxia-stream.exe pi/galaxia-camera-*)

@@ -1,8 +1,17 @@
+---
+title: Room in the cloud
+description: Choose which films go to your DogLog storage, how large they are, and what happens when the bucket is full.
+---
+
 # Room in the cloud: which films go to DogLog, and how large
 
 Films are large: three cameras make about 5.5 GB an hour. The storage in the cloud is small, or costs money, and the
-school's line also carries the live stream. This page says what Galaxia does about it. You choose all of it on the
-DogLog page of the driver station PC, under "Room in the cloud".
+field's internet line also carries the live stream. This page says what Galaxia does about it. You choose all of it on the
+DogLog page of the driver station PC (`http://localhost:8791/doglog`), under **Room in the cloud**.
+
+> [!NOTE]
+> **Tried in simulation only**, with a pretended bucket. It has not run against a real bucket yet, and the sizes were not
+> measured with real field cameras. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 **The film on the driver station PC always stays as it was recorded.** Only copies go to the cloud, and only copies
 leave it.
@@ -28,7 +37,7 @@ next to nothing. "Only what I marked Keep" sends nothing else.
 
 A camera that stands still and sees little move takes less than the most: 0.6 Mbit/s with Smaller, in our test with
 one still picture and a camera's noise. This was measured on 28 seconds of a real FRC match filmed by a person (a film
-of the US Navy that anybody may use), 7 seconds of a whole arena, and that still picture, each first sent through what
+that anybody may use), 7 seconds of a whole arena, and that still picture, each first sent through what
 the camera program does to a camera's video. With Smaller, an arm's joints, its wheels and the pieces near it look the
 same as in the film. With Smallest the robot is plain to see, but thin parts and small pieces far away blur. **It was
 not tried with the field's own cameras.**
@@ -52,9 +61,9 @@ You choose the most room to use, 9 GB at first, as Cloudflare R2 gives 10 GB for
 up:
 
 1. The oldest films that nobody marked Keep leave the cloud and DogLog. Their logs stay, so the graphs of every enable
-   stay in DogLog.
+    stay in DogLog.
 2. Films marked Keep never leave by themselves, and neither does anything that Galaxia did not put there. Both count
-   as used.
+    as used.
 3. If that is not enough, nothing leaves, the new film stays on the PC, and the page says why and what to do.
 
 Sending old recordings later never pushes out newer ones, unless the old one is marked Keep. If you choose less room,
@@ -62,7 +71,7 @@ the page first says how many films would leave, and how many of those the PC doe
 
 ## What it costs
 
-Cloudflare R2, read on 29 December 2026 at [its price page](https://developers.cloudflare.com/r2/pricing/): 10 GB are
+Cloudflare R2's standard storage, read on 2 January 2027 at [its price page](https://developers.cloudflare.com/r2/pricing/): 10 GB are
 free, then $0.0185 for each GB and month from 1 January 2027 ($0.015 before that, and until 15 March 2027 for who
 subscribed before). Watching and downloading are free. Requests are too, up to a million a month; an evening makes
 some hundreds.

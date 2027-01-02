@@ -1,11 +1,63 @@
+---
+title: Webhooks
+description: Have Galaxia FMS send each event of the field to a program of yours, with a signature, retries and a delivery log.
+---
+
 # Webhooks
 
 A webhook sends what happens on the field to a program of yours, as one HTTP POST per event: a stream overlay, a
-scoreboard, a chat bot. This page is for the person writing that program. Webhooks are set up on **Setup →
-Webhooks**, or through `/api/v1/webhooks` ([openapi.yaml](openapi.yaml)).
+scoreboard, a chat bot. This page is for the person writing that program.
 
-If your program would rather ask than be told, use the event stream instead: `/api/v1/events`,
-`/api/v1/events/stream` or `/api/v1/events/ws`. The events are the same.
+> [!NOTE]
+> **Tried in simulation only.** The programs on this page received the events of simulated matches, not of a real field.
+> Tell us how it went: [open an issue](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+If your program would rather ask than be told, use the [event stream](api/events.md) instead. The events are the same.
+
+## Setting one up
+
+You need an address of your program that the FMS's computer can reach, such as `http://10.0.100.50:9000/`, and an account
+that is an admin, if the field has accounts.
+
+1. Save the program below as `receiver.py` on the computer that should receive.
+2. On the FMS open **Setup → Webhooks** and press **Add webhook**. Write the address, choose the events and press **Save**.
+3. Press **Edit** beside the webhook, then **Show** beside the secret and copy it.
+4. Start the program with the secret:
+
+    ```bash
+    GALAXIA_WEBHOOK_SECRET="<your secret>" python3 receiver.py
+    ```
+
+    In Windows PowerShell:
+
+    ```powershell
+    $env:GALAXIA_WEBHOOK_SECRET = "<your secret>"; python receiver.py
+    ```
+
+5. Press **Send a test event**. Your program prints a line with `webhook.test`, and **Deliveries** shows the answer `204`.
+
+The smallest receiver needs Python and nothing else. It checks the signature and prints each event:
+
+```python
+import hashlib, hmac, os
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class Receiver(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        signed = self.headers.get("X-Galaxia-Timestamp", "").encode() + b"." + body
+        good = "sha256=" + hmac.new(os.environ["GALAXIA_WEBHOOK_SECRET"].encode(), signed, hashlib.sha256).hexdigest()
+        genuine = hmac.compare_digest(good, self.headers.get("X-Galaxia-Signature", ""))
+        if genuine: print(body.decode(), flush=True)
+        self.send_response(204 if genuine else 401); self.end_headers()
+
+HTTPServer(("", 9000), Receiver).serve_forever()
+```
+
+For more than a try, use one of the [longer programs](#checking-the-signature): they also refuse an old delivery that somebody
+sends again, and handle each delivery once.
+
+A program can add and change webhooks too, through [`/api/v1/webhooks`](api/reference/webhooks.md), with an admin's token.
 
 ## What arrives
 
@@ -35,8 +87,9 @@ The body is the event, in the same envelope the event stream uses:
 
 - `seq` grows by one with every event the FMS publishes, so a gap means your webhook was not subscribed to the
   events in between. It starts again from 1 when the FMS restarts.
-- `match` is the short name of the match on the field, when there is one.
-- `data` depends on the event type.
+- `match` is the short name of the match, from its countdown until its result is committed.
+- `run` is the number of the practice run that is going on.
+- `data` depends on the event type: [Every event](api/events.md#every-event) lists them.
 
 Answer with any 2xx status within 10 seconds. Do slow work after answering. Redirects are not followed.
 
@@ -55,8 +108,8 @@ webhook's secret:
 The secret is shown on the Webhooks page when a webhook is added, and under Edit afterwards. It is used as text,
 as it is written. "New secret" replaces it at once, including for deliveries already waiting.
 
-Both programs below were run against the FMS on 2026-11-21. Each accepted a test event and the events of a match,
-and refused a delivery with a wrong signature and one with none.
+Both programs below were run against the FMS on 2027-01-02. Each accepted a test event and the events of a match that was
+stopped early, and refused a delivery with a wrong signature and one with none.
 
 **Python** (standard library only):
 
@@ -186,32 +239,12 @@ A webhook lists event types or prefixes. A prefix selects everything beneath it:
 and `match.committed`. `*` selects every event. A new webhook starts with the match from loading to its committed
 result.
 
-| Type | When | Chosen by default |
-|------|------|-------------------|
-| `match.loaded` | A match was loaded onto the field, with its teams | yes |
-| `match.started` | The match started | yes |
-| `match.phase_changed` | A new phase of the match began | yes |
-| `match.cue` | A timed cue of the game fired | |
-| `match.marked` | A referee marked a moment, to look at it again in the cameras' film | |
-| `match.ended` | The match ran to its end | yes |
-| `match.aborted` | The match was stopped early | yes |
-| `match.committed` | The score was committed: the official result | yes |
-| `match.result_edited` | A committed result was edited | yes |
-| `score.changed` | One change to the live score. Many a second in a busy match. | |
-| `score.undone` | A score change was undone | |
-| `station.status` | A driver station, robot, radio, stop or bypass changed at a station | |
-| `station.bandwidth` | A team went over the per-team bandwidth limit, or came back under it | |
-| `station.stop_command` | A team E-stop display asked for an E-stop or an A-stop, carried out or refused | |
-| `field.reset`, `field.volunteers` | The field was signalled safe | |
-| `camera.offline`, `camera.online` | A field camera went away, or came back; also when the camera program on the driver station PC goes silent for 10 seconds | |
-| `device.online`, `device.offline`, `device.pending`, `device.manifest` | A field device came, went, or described itself | |
-| `device.fault`, `device.fault_cleared`, `device.refused` | Safety faults and refused inputs | |
-| `device.checking`, `device.checked` | Somebody is trying a device's parts on the Field electronics page; `ok` says whether it worked | |
-| `automation.started`, `automation.failed` and the like | What the automations did ([automation.md](automation.md)); the kinds are `started`, `step`, `done`, `ended`, `failed`, `skipped` and `person` | |
-| `motion.stopped`, `motion.allowed`, `motion.limit`, `outputs.off` | Moving parts or outputs were stopped or let go again | |
-| `device.input`, `device.output` | A device input or output changed. Many a second. | |
-| `system.started` | The FMS started; `seq` begins again from here | |
-| `system.game_changed`, `system.game_reloaded` | The game was changed or its file reloaded | |
+These are chosen for a new webhook: `match.loaded`, `match.started`, `match.phase_changed`, `match.ended`, `match.aborted`,
+`match.committed` and `match.result_edited`.
+
+[Every event](api/events.md#every-event) lists all of them with what is in their `data`. The Webhooks page shows most of
+them to tick. Write any other, such as `practice` or `match.countdown`, under **Other event types or prefixes**. `score.changed`,
+`device.input` and `device.output` can come many times a second in a busy match.
 
 The page also lists `schedule.changed`, `alliance_selection.updated`, `alliance_selection.finalized` and
 `rankings.updated`. The FMS does not publish these yet; a webhook subscribed to them receives them once it does.
@@ -221,3 +254,18 @@ Two types are sent whatever a webhook's filters say:
 - `webhook.test`: a test delivery, from the "Send a test event" button or the API.
 - `webhook.gap`: events were lost before they could be queued, which can only happen if the FMS is overwhelmed.
   Its `data` says after which `seq` and before which. Reload what you keep from the API when you receive one.
+
+## If it does not work
+
+Press **Deliveries** beside the webhook on **Setup → Webhooks**. The log shows each attempt and the answer.
+
+| The log says | What to do |
+|---|---|
+| No answer within the time limit | Answer first and do slow work afterwards. Check the address and the firewall of the receiving computer |
+| Connection refused | Your program does not run, or listens on another port |
+| The receiver answered 401 | The secret is another one. Copy it again, without spaces. With the longer programs also check both clocks |
+| The receiver answered 301 or 302 | Redirects are not followed. Write the last address into the webhook |
+
+Nothing in the log at all: the webhook is disabled, or none of its events has happened. Press **Send a test event**.
+
+Next: [events and the journal](api/events.md), or [the API](api/index.md).

@@ -147,3 +147,10 @@ Found while writing the 2025 game, and still so:
 
 If the new game needs something else that the file cannot say, [open an issue](https://github.com/Galaxia5987/galaxia-fms/issues).
 Write what the rule is. Until then, let the scorer enter the result of that rule by hand, as an element of its own.
+
+## Where to go next
+
+- Run the first matches with your drivers: [Driver practice](../practice.md).
+- Run matches with other teams: [Running matches](../running-matches.md).
+- Count with sensors instead of people: [Your first sensor](../tutorial-first-sensor.md).
+- Look up what a game file can say: [the reference](../game-definition.md).

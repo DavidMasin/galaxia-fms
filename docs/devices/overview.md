@@ -21,9 +21,7 @@ flowchart TD
   B --> C["<b>You give each part a job</b><br>count balls for red, follow the match"]
   C --> D["<b>You try it once</b><br>the page ticks it off"]
   D --> E["The match uses it"]
-  C -. "finer rules" .-> F["Setup → Bindings"]
-  C -. "how lights look" .-> G["Setup → Lighting"]
-  C -. "several things in a row" .-> H["Setup → Automation"]
+  C -. "finer rules" .-> F["Setup → Bindings,<br>Lighting, Automation"]
 ```
 
 - **Nothing is let in by itself.** Until you do it, what a new device sends counts for nothing.

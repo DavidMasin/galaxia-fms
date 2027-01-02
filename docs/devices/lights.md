@@ -6,7 +6,8 @@ description: Make LED strips and lamps follow the match in Galaxia FMS, choose t
 # Lights and LED strips
 
 How to make LED strips, stack lights and lamps follow the match: countdown, each period, safe to enter, stops. It is for whoever
-decides how the field looks. Nothing is programmed: you choose a look for each moment.
+decides how the field looks. Nothing is programmed: you choose a look for each
+moment, which is a state of the match such as autonomous, the end game or an E-stop.
 
 > [!NOTE]
 > **Tried in simulation only.** This has not run on a real board yet. Tell us how it went:

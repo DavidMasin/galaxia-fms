@@ -43,6 +43,7 @@ guide does not offer.
 | A scale or distance sensor | It to act as a switch | the same rules as a button, with a **Threshold** |
 | A tag reader (`text`) | The tag to choose a result | **set**, on an element with several results. The tag's text must be the id of the result |
 
+A `counter` here is an input that counts on the board; a counter of the game is what earns points.
 Use a `counter` for game pieces if you can. The board counts by itself and sends its total, and the FMS adds the
 difference, so a lost message loses no piece.
 

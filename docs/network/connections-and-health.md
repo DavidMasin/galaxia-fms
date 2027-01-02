@@ -25,7 +25,7 @@ stand apart, under **The field also waits for**.
 
 **Nothing is changed until you press a button.** A button that could cut robots off is refused during a match.
 
-Every message, with what to do, is on [Network problems](../help/network.md).
+More help: [Help](../help/index.md).
 
 ## What is connected now
 

@@ -56,4 +56,4 @@ The pages use plain HTTP, and devices plain MQTT. Somebody on the same network c
 
 - Use a good password for the devices' Wi-Fi, and [accounts](../accounts.md) for people.
 - Never forward any of these ports from the internet.
-- For a phone app that signs in over an encrypted connection, see [Encrypted sign-in](../encrypted-sign-in.md).
+- For a phone app that signs in over an encrypted connection, see [Encrypted sign-in](../accounts.md#encrypted-sign-in).

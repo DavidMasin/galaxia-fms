@@ -57,7 +57,6 @@ the switch has it, the change goes on by itself.
 | The switch does not answer at `10.0.100.3` | Is the field computer in a port of VLAN 1? Galaxia Field also looks for it at the factory address, and says so on the **Field** tab |
 | **The switch did not take the password** | The password of the switch's page, in **Setup → Switch** |
 | The map shows computers without their ports | SNMP is off, or its read community is not `public`: type yours in **SNMP read community** |
-| The factory address and another device's are the same | Set up one switch at a time |
 
 For how the web page works inside, see `fieldctl/hp1700web.go` in
 [the repository](https://github.com/Galaxia5987/galaxia-fms/blob/main/fieldctl/hp1700web.go).

@@ -14,11 +14,32 @@ nav:
       - backup.md
       - setup/*
     - Network and computers:
+      - network/index.md
       - field-network.md
+      - network/one-network.md
+      - network/layer-2-switch.md
+      - network/layer-3-cisco.md
       - field-modes.md
-      - computers.md
-      - joining.md
-      - network/*
+      - network/modes.md
+      - Equipment:
+        - network/switches.md
+        - network/procurve-1700.md
+        - network/procurve-command-line.md
+        - network/switch-by-hand.md
+        - network/radios.md
+        - network/wifi.md
+        - network/internet.md
+      - Computers and the robot:
+        - computers.md
+        - joining.md
+        - network/reach-the-robot.md
+        - network/driver-station-app.md
+      - Look after it:
+        - network/network-map.md
+        - network/connections-and-health.md
+        - network/field-app-recipes.md
+        - network/try-without-a-field.md
+        - network/ports.md
     - People and access:
       - accounts.md
       - access.md

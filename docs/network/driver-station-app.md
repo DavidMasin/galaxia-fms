@@ -11,7 +11,7 @@ whether everything is ready, and switches the field's mode. This page is for the
 > [!NOTE]
 > The stops and the checks were tried in simulation and on Windows test computers. Try both stop buttons with your own robot on blocks before you rely on them.
 
-![The driver station app: the checks, the station, the screens and the stops](../images/network/driver-station-app.png)
+![The driver station app: what is not ready yet, the field's mode, the station and the stops](../images/network/driver-station-app.png)
 
 > [!WARNING]
 > **These stops are an extra, over the network.** Keep the Driver Station's own stop, the space bar, and the robot's main breaker within reach.
@@ -56,7 +56,7 @@ They stand along the right edge of the screen. Nothing covers them, and a press 
 
 Galaxia Field links the stops to your station the first time the field is in FMS mode, and again when you change station.
 
-After a press, the button says what became of the robot: **The robot is E-stopped**, **The robot is disabled**, **STILL ENABLED: press the space bar**, or
+After a press, the button says what became of the robot: **The robot is E-stopped**, **The robot is disabled**, **STILL ENABLED** with what to use instead (the space bar, or in a match the field's E-stop), or
 that Galaxia does not know.
 
 > [!IMPORTANT]

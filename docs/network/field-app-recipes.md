@@ -46,7 +46,7 @@ inputs:
     action: { score: "{{.element}}", op: increment, alliance: "{{.alliance}}" }
 ```
 
-`needs` are the questions, and `inputs` the [binding](../bindings.md), with the answers put in.
+`needs` are the questions, and `inputs` the [binding](../devices.md#bindings), with the answers put in.
 
 | Kind of question | What it gives |
 |---|---|

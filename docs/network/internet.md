@@ -10,13 +10,13 @@ to bring a building's internet to the field computer and the field's Wi-Fi witho
 runs the field computer.
 
 > [!NOTE]
-> **Used on one real field** since December 2026: an HP ProCurve 1700-24 with a TP-Link Archer C80 on a school's network. Other routers have not
+> **Used on one real field** since December 2026: an HP ProCurve 1700-24 with a TP-Link Archer C80 on a building's network. Other routers have not
 > been tried. With 1.6.0 and older, **Turn on** could fail with "already in the list" on Windows. Update to 1.6.1 or newer.
 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TB
   WALL["The building's<br>wall socket"] -->|port 23| V["Switch: VLAN 900<br>these two ports alone"]
   V -->|port 22| WAN["Wi-Fi router, WAN port"]
   WAN --- LAN["Wi-Fi router, LAN port<br>10.0.100.9"]
@@ -87,7 +87,7 @@ router's WAN cable.
 | Uses addresses that begin with `10.` | The internet works, and the building's own pages do not open from the field computer | Open those from a phone |
 | Uses `10.0.100.x` itself | The router changes its own address | The two cannot work together. Ask for another network |
 
-Do not go around a school's filter. Ask.
+Do not go around a building's filter. Ask.
 
 ## If it does not work
 

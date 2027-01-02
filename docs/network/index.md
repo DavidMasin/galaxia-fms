@@ -53,8 +53,8 @@ flowchart TB
   DS ---|ports 1 to 6| SW
   SW ---|port 7| AP
   SW ---|port 9| WIFI
-  AP -. 6 GHz Wi-Fi .- R
-  WIFI -. 2.4 GHz Wi-Fi .- DEV
+  AP -.-|"6 GHz Wi-Fi"| R
+  WIFI -.-|"2.4 GHz Wi-Fi"| DEV
 ```
 
 A line is a cable, a dotted line is Wi-Fi. Robots and field devices use **different** Wi-Fi: the field radio is for
@@ -128,4 +128,4 @@ Something behaves differently on yours? [Tell us](https://github.com/Galaxia5987
 - Choose equipment: [Switches](switches.md), [Radios](radios.md), [Wi-Fi for devices](wifi.md)
 - Change between the modes: [FMS mode and normal mode](modes.md)
 - Bring a laptop to the robot: [A new computer to the robot](../joining.md)
-- It does not work: [Connections and health](connections-and-health.md) and [Network problems](../help/network.md)
+- It does not work: [Connections and health](connections-and-health.md) and [Help](../help/index.md)

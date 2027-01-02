@@ -45,14 +45,14 @@ galaxia-field -simulate -simulate-fault radio
 | Word | The fault |
 |---|---|
 | `cable` | the field's cable is out |
-| `adapter` | the wrong network adapter |
+| `adapter` | another network adapter is chosen |
 | `address` | this computer has no field address |
 | `other-network` | the cable goes to another network |
 | `switch-address` | the switch has another address |
 | `vlans` | the switch is set for another mode |
 | `radio` | the field radio does not answer as it should |
 | `second-app` | a second Galaxia Field is on the network |
-| `other-vlan` | the field is in another VLAN |
+| `other-vlan` | two ports are in a VLAN that somebody set by hand |
 
 The buttons on the **Field** tab put the pretend field right.
 

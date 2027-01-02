@@ -15,6 +15,7 @@ import pathlib
 import re
 import sys
 
+sys.dont_write_bytecode = True  # words.py is read from this folder
 import words
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]

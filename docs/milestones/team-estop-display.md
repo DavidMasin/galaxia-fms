@@ -1,3 +1,10 @@
+---
+title: The team E-stop display
+description: Report on the touch screen at each station with which a team stops its own robot.
+search:
+  boost: 0.5
+---
+
 # The team E-stop display
 
 Finished 2026-12-01. Ported from Cheesy Arena pull request
@@ -91,6 +98,6 @@ detector on `field` and `web` (no data race).
 
 - The display offers "release" for a pre-match A-stop while a button also holds it; the server refuses, and the
   display shows why. It cannot tell, because whether a button holds the A-stop is not sent to it.
-- Not tried on David's field: no touch screen at a station, and no PLC or device button pressed together with the
+- Not tried on a real field: no touch screen at a station, and no PLC or device button pressed together with the
   display.
 - The display shows no countdown animation and plays no sounds.

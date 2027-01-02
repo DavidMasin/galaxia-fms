@@ -1,3 +1,10 @@
+---
+title: "Milestone 6: device SDKs"
+description: "Report of milestone 6: libraries for the ESP32, the Pico W and Python, with examples and a tutorial."
+search:
+  boost: 0.5
+---
+
 # Milestone 6: device SDKs, examples and the first-sensor tutorial
 
 Finished 2026-11-13. The SDKs are MIT licensed, so teams can reuse them in their own robots and fixtures; the FMS

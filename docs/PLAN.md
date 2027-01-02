@@ -1,7 +1,23 @@
+---
+title: The implementation plan
+description: "The plan of November 2026 that Galaxia FMS was built from: decisions, design, milestones, and what came out differently."
+search:
+  boost: 0.5
+---
+
 # Galaxia FMS: implementation plan
 
 Status: **approved on 2026-11-12.** The decisions are recorded in section 1. Progress is tracked milestone by
 milestone in [docs/milestones/](https://github.com/Galaxia5987/galaxia-fms/tree/main/docs/milestones).
+
+> [!IMPORTANT]
+> **Read this first.** This is the plan as it was approved in November 2026, before the work began. It says what was
+> intended, not what the program does today. Where the work came out differently, some sections have a note "As built", but
+> not all of them. "I" is the author of the plan, "you" is the owner of the project.
+>
+> - What is done of each milestone, and what is not: [the table on the milestones page](milestones/index.md#how-far-the-plan-is).
+> - How the program works now: [architecture.md](architecture.md) and [the map of the code](develop/code-map.md).
+> - Setting up and running a field: [the handbook](handbook.md).
 
 Contents
 
@@ -27,24 +43,24 @@ Contents
 
 ## 1. Decisions
 
-Settled with David on 2026-11-12.
+Settled with the project's owner on 2026-11-12.
 
 | # | Question | Decision |
 |---|----------|----------|
-| D1 | Licence and publishing | The work is published on David's GitHub fork of Cheesy Arena. `LICENSE` and every Team 254 notice are kept unchanged. The licence's limit on redistributing modifications still applies ([2.4](#24-licence)); asking Team 254 for their blessing remains worth doing. |
-| D2 | Fork sync | `main` was reset to upstream `main` and Galaxia is built there. The previous `main` is preserved as the branch `legacy/community-2026`. One behaviour is carried over from it: David's radio change, which configures the field radio without configuring a managed switch ([section 12](#12-diagnostics-and-networking-modes)). |
+| D1 | Licence and publishing | The work is published on the owner's GitHub fork of Cheesy Arena. `LICENSE` and every Team 254 notice are kept unchanged. The licence's limit on redistributing modifications still applies ([2.4](#24-licence)); asking Team 254 for their blessing remains worth doing. |
+| D2 | Fork sync | `main` was reset to upstream `main` and Galaxia is built there. The previous `main` is preserved as the branch `legacy/community-2026`. One behaviour is carried over from it: the owner's radio change, which configures the field radio without configuring a managed switch ([section 12](#12-diagnostics-and-networking-modes)). |
 | D3 | Game definition schema | Approved as drafted in [section 6](#6-draft-game-definition-schema-v1). |
 | D4 | Device protocol | Approved as drafted in [section 7](#7-draft-device-protocol-v1). |
 | D5 | Expression language | `expr-lang/expr` ([6.9](#69-expression-language)). |
 | D6 | Alliance shapes | Both. The official format (two alliances of three, with alliance selection and bracket playoffs) and the general one (1 to 4 alliances of 1 to 4 robots, without brackets). See [5.2](#52-alliances-and-stations). |
 | D7 | Names | Repository `galaxia-fms`, Go module `github.com/DavidMasin/galaxia-fms`. |
 | D8 | Fork-only features | Fortinet switch support and the Jetson Modbus script are dropped. A Jetson or Raspberry Pi with GPIO becomes an ordinary device through the Python client. |
-| D9 | Smart App Control on the development laptop | Left as it is; operating-system security settings are David's to change. Formatting uses a `gofmt` built from the Go source tree (`go run cmd/gofmt`), which runs. Blocked test binaries are re-run, and GitHub Actions is the authority on test results. |
-| D10 | LED configuration (added by David, "very important") | A dedicated Lighting page: [7.8](#78-lighting-page). |
+| D9 | Smart App Control on the development laptop | Left as it is; operating-system security settings are the owner's to change. Formatting uses a `gofmt` built from the Go source tree (`go run cmd/gofmt`), which runs. Blocked test binaries are re-run, and GitHub Actions is the authority on test results. |
+| D10 | LED configuration (added by the owner, "very important") | A dedicated Lighting page: [7.8](#78-lighting-page). |
 
 Still useful to know, but not blocking: which microcontroller boards are on hand (ESP32 variant, Pico W or
-Pico 2 W). Answered on 2026-11-30: the tent has a Layer 2 managed switch and a VH-109 running Vivid-Hosting's
-field firmware, and the field PC runs Windows ([field-network.md](field-network.md)).
+Pico 2 W). Answered later: which switch and which radio firmware a practice field uses, and the setups that came out
+of it ([field-network.md](field-network.md)).
 
 ---
 
@@ -52,7 +68,7 @@ field firmware, and the field PC runs Windows ([field-network.md](field-network.
 
 ### 2.1 Your fork
 
-- `origin` is `DavidMasin/cheesy-arena`, a fork of `Team254/cheesy-arena`.
+- `origin` is the owner's `cheesy-arena`, a fork of `Team254/cheesy-arena`.
 - Fork `main` and upstream `main` split on 2026-02-07 (`bc660ae`). Since then:
   - Fork: 126 commits. 125 are by other authors, mostly from the `Li-Kai-Huang/cheesy-arena` `2026frcgame`
     branch (a community implementation of the 2026 game, Fortinet switch support, a Jetson Modbus PLC
@@ -1068,14 +1084,13 @@ practice statistics, from the UI and from `/api/v1/exports/`.
     flag plus "network security" off); this makes them one setting with no command-line flag.
   - **Radio only**: the field radio is configured for each match's teams, but no managed switch is touched
     and the station mismatch check (which depends on the switch's per-team addressing) is off. This is the
-    behaviour carried over from David's old `main`. It is available from milestone 1 as a "Configure the
+    behaviour carried over from the owner's old `main`. It is available from milestone 1 as a "Configure the
     managed switch" checkbox beside the existing network security setting.
   - **Isolated**: Cheesy Arena's full setup with a managed switch, per-team VLANs and the field access
     point.
 
-  > **As built (2026-11-30).** David's field has a Layer 2 switch, a VH-109 running Vivid-Hosting's field
-  > firmware, and a Windows field computer. With the practice-field variant of that firmware the access point
-  > routes and gives out the teams' addresses, so a Layer 2 switch only carries fixed VLANs. "Radio only" became
+  > **As built (2026-11-30).** With the practice-field variant of Vivid-Hosting's firmware, a VH-109 access
+  > point routes and gives out the teams' addresses, so a Layer 2 switch only carries fixed VLANs. "Radio only" became
   > two independent settings, as upstream made them on 2026-11-17: configure the access point, and configure the
   > Layer 3 switch. The wrong-station check stays with the Layer 3 switch, as it was; upstream also makes it when
   > only the access point is configured. The setups are in [field-network.md](field-network.md).
@@ -1268,10 +1283,10 @@ facing. Likewise the game editor's first working version (raw YAML with live val
 lands with milestone 3, because it is the fastest way to test generated panels; milestone 11 adds the
 form-based editor and polish.
 
-**Order change, 2026-11-13.** At David's request the device framework (milestone 5) and firmware (milestone 6)
+**Order change, 2026-11-13.** At the owner's request the device framework (milestone 5) and firmware (milestone 6)
 come straight after milestone 3, before the API (milestone 4). Running three- and four-alliance games on the field
 (generic alliances and stations, first planned as the end of milestone 3) moves to after milestone 6. The
-reasoning is in [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md).
+field's electronics were wanted first.
 
 ---
 

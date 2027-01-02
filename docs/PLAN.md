@@ -1,7 +1,7 @@
 # Galaxia FMS: implementation plan
 
 Status: **approved on 2026-11-12.** The decisions are recorded in section 1. Progress is tracked milestone by
-milestone in [docs/milestones/](milestones/).
+milestone in [docs/milestones/](https://github.com/Galaxia5987/galaxia-fms/tree/main/docs/milestones).
 
 Contents
 
@@ -1271,7 +1271,7 @@ form-based editor and polish.
 **Order change, 2026-11-13.** At David's request the device framework (milestone 5) and firmware (milestone 6)
 come straight after milestone 3, before the API (milestone 4). Running three- and four-alliance games on the field
 (generic alliances and stations, first planned as the end of milestone 3) moves to after milestone 6. The
-reasoning is in [WORKLOG.md](../WORKLOG.md).
+reasoning is in [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md).
 
 ---
 

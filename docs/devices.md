@@ -430,7 +430,7 @@ whatever is set up here can be refined there.
 place, choose what each part does, then try each part. Nothing is let in by itself. A device that has just been let in
 does nothing until one of its parts has a job.
 
-For **a new, empty board** the guide lists the ready-made devices of [field-devices/kits](../field-devices/kits/README.md)
+For **a new, empty board** the guide lists the ready-made devices of [field-devices/kits](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/kits/README.md)
 with what they need. `galaxia-device-setup` then loads the board, on the computer it is plugged into. Such a board names
 its place and jobs, so the guide has them chosen already.
 

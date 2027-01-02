@@ -8,10 +8,10 @@ Four examples ship with Galaxia FMS:
 
 | Game | Read it for |
 |------|-------------|
-| [`games/ball-count`](../games/ball-count/game.yaml) | The smallest useful game. Start here. |
-| [`games/orbital-rush`](../games/orbital-rush/game.yaml) | Every feature of the schema, each with a comment. |
-| [`games/rebuilt-style`](../games/rebuilt-style/game.yaml) | A real FRC game (2026) expressed as data. |
-| [`games/reefscape`](../games/reefscape/game.yaml) | A real FRC game (2025) written from its manual alone: places scored one by one, a latch at the end of autonomous, fouls that move ranking points. |
+| [`games/ball-count`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/ball-count/game.yaml) | The smallest useful game. Start here. |
+| [`games/orbital-rush`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/orbital-rush/game.yaml) | Every feature of the schema, each with a comment. |
+| [`games/rebuilt-style`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/rebuilt-style/game.yaml) | A real FRC game (2026) expressed as data. |
+| [`games/reefscape`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/game.yaml) | A real FRC game (2025) written from its manual alone: places scored one by one, a latch at the end of autonomous, fouls that move ranking points. |
 
 ## Working on a game from the terminal
 
@@ -32,7 +32,7 @@ galaxia-fms game score games/my-game state.yaml
 - `score` prints the breakdown, score and ranking points for one raw state. Add `-json` for everything.
 - `game schema` prints the JSON Schema, for editors that validate YAML as you type.
 
-A file is checked in two passes. The JSON Schema ([`gamedef/game.schema.json`](../gamedef/game.schema.json))
+A file is checked in two passes. The JSON Schema ([`gamedef/game.schema.json`](https://github.com/Galaxia5987/galaxia-fms/blob/main/gamedef/game.schema.json))
 checks the structure. Then every expression is compiled and every name it reads is checked against the game, so
 `own.bals.total` is reported as `"own" has no property "bals" (did you mean "balls"?)` when the file is loaded,
 not discovered during a match.
@@ -290,7 +290,7 @@ derived:
 ```
 
 `phases: [teleop]` keeps scorers away from the latch until it has been taken, and lets them correct it
-afterwards. [`games/reefscape`](../games/reefscape/game.yaml) does this for 36 places and a counter.
+afterwards. [`games/reefscape`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/game.yaml) does this for 36 places and a counter.
 
 ### live
 

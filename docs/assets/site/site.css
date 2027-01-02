@@ -1,0 +1,28 @@
+/* The look of the documentation site: the colours and the font of Galaxia's own pages (look/tokens.css).
+   The thread "look" owns this file. */
+@font-face {
+  font-family: "Rubik"; src: url("rubik.woff2") format("woff2"); font-weight: 300 900; font-display: swap;
+}
+:root {
+  --md-text-font: "Rubik", "Segoe UI", system-ui, sans-serif;
+  --md-code-font: "Cascadia Code", Consolas, ui-monospace, monospace;
+}
+[data-md-color-scheme="slate"] {
+  --md-default-bg-color: #0b1013;
+  --md-default-fg-color: #edf3f5;
+  --md-default-fg-color--light: #a3b4bc;
+  --md-primary-fg-color: #10171b;
+  --md-primary-bg-color: #edf3f5;
+  --md-accent-fg-color: #4fb9d8;
+  --md-typeset-a-color: #4fb9d8;
+  --md-code-bg-color: #151e23;
+  --md-footer-bg-color: #10171b;
+}
+[data-md-color-scheme="default"] {
+  --md-default-bg-color: #ffffff;
+  --md-default-fg-color: #0b1013;
+  --md-primary-fg-color: #0b1013;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #14677f;
+  --md-typeset-a-color: #14677f;
+}

@@ -91,7 +91,7 @@ robot. This only reads the follow program's status, and never sends it anything.
 - **The match**: the FMS's own audience display, or a small score strip, or nothing. In the field's normal mode, where
   the FMS runs no matches, the strip shows the field app's practice timer, and a practice run is recorded like a match.
   When the FMS wants a sign-in also for watching, its display cannot be shown, and the strip stands in for it. The camera
-  program needs an API token then ([how](../field-devices/camera/README.md#recordings-and-the-fms)).
+  program needs an API token then ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#recordings-and-the-fms)).
 - **The robot**: up to 8 values as a number, a bar, a graph, a word or a yes/no. They come from the robot's
   NetworkTables, which this program only reads; it never writes to the robot. Any published value works. With DogLog
   the names begin with `/Telemetry/` (`/Robot/` up to 2026), and a unit given in the robot's code is taken over. A value that has not arrived, or a

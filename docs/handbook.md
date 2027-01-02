@@ -431,7 +431,7 @@ None of these stops a robot. That is done at its Driver Station.
 
 Somebody at home can drive the robot with their own Driver Station, over a private connection. It works in Normal mode, for a robot with a
 SystemCore that has internet. Setting it up is once, beside the robot and at home:
-[Driving the robot from home](../mock-systemcore/README.md#driving-the-robot-from-home) has the steps.
+[Driving the robot from home](https://github.com/Galaxia5987/galaxia-fms/blob/main/mock-systemcore/README.md#driving-the-robot-from-home) has the steps.
 
 - **Somebody stands beside the robot the whole time**, with a hand near its main breaker. The space bar, the wired buttons and Galaxia's stops at
   the field do not reach a Driver Station at home.

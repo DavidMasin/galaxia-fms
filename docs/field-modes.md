@@ -532,7 +532,7 @@ beside the app), and Start, Pause and Reset. The phases count down with their co
 `static/audio` beside the app; a beep without it). Every screen that opens it shows the same timer, so a phone, the
 driver station and a TV agree; starting and stopping it from another computer takes the same as changing the mode
 (see [access.md](access.md)). It does not
-enable robots: the Driver Station does. Where the [field cameras](../field-devices/camera/) run, they record each run of
+enable robots: the Driver Station does. Where the [field cameras](https://github.com/Galaxia5987/galaxia-fms/tree/main/field-devices/camera) run, they record each run of
 the timer.
 
 ## Wireless field devices
@@ -544,10 +544,10 @@ Nothing else on the field VLAN hands out addresses (in normal mode the station p
 Setup's cable table says to give a driver station a static address there if it cannot reach its robot), so name its network `galaxia-devices` with the password `galaxia-field` (what that
 code expects), and let the access point's DHCP give out `10.0.100.100` to `10.0.100.199`, or set the devices'
 addresses by hand. Devices connect to the FMS at `10.0.100.5`, MQTT port 1883 (allow it in the FMS computer's
-firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](../field-devices/). A board with
+firewall). Ready-to-run code for an ESP32 and a Raspberry Pi is in [field-devices/](https://github.com/Galaxia5987/galaxia-fms/tree/main/field-devices). A board with
 no Wi-Fi, such as an Arduino Uno, plugs into the FMS computer's USB instead ([USB serial](devices.md#usb-serial)).
-The kits: [ESP32 / Arduino](../sdk/arduino/), [Pico W](../sdk/micropython/), [Raspberry Pi /
-Python](../sdk/python/).
+The kits: [ESP32 / Arduino](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/arduino), [Pico W](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/micropython), [Raspberry Pi /
+Python](https://github.com/Galaxia5987/galaxia-fms/tree/main/sdk/python).
 
 Phones and tablets on the same Wi-Fi open Galaxia at `http://10.0.100.5:8080`: scoring and referee panels,
 displays, and `/panels/element`, which makes the phone a field element of its own (a +1 button, a hold button and
@@ -775,7 +775,7 @@ In normal mode every device on the field network can reach the robot: drive it, 
 **Who can reach the robot** at the top of the Network tab limits that to devices you choose. It shows the ones on the
 list and the ones nearby; **Allow** and **Remove** move a device between them, and **Switch the list on** puts it in
 force. The robot itself holds the list, by MAC address, in its firewall, so it also holds after a restart and while
-this app is closed (see [Who can reach the robot](../mock-systemcore/README.md#who-can-reach-the-robot)).
+this app is closed (see [Who can reach the robot](https://github.com/Galaxia5987/galaxia-fms/blob/main/mock-systemcore/README.md#who-can-reach-the-robot)).
 
 - A computer that was let in to work on the robot ([joining.md](joining.md)) is put on the list by itself, and taken off with it.
 - A device's own panel (click it on the map) has the same choice under **The robot**, for that device alone.
@@ -799,7 +799,7 @@ can open the panel.
 ## A mock SystemCore as the robot
 
 A Raspberry Pi 5 with the FIRST SystemCore image stands in for a SystemCore in every mode once it has the kit in
-[mock-systemcore/](../mock-systemcore/README.md): it answers at 10.TE.AM.2 behind the robot radio and reports a
+[mock-systemcore/](https://github.com/Galaxia5987/galaxia-fms/blob/main/mock-systemcore/README.md): it answers at 10.TE.AM.2 behind the robot radio and reports a
 battery voltage through its Driver Station, so the field, the FMS and both apps need no setting for it. When a
 linked robot's Driver Station reports 0 V, Galaxia reads the voltage from the robot itself (`/sys/battery` on port
 6810), which covers a mock SystemCore whose Driver Station link does not pass it on.

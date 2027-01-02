@@ -4,8 +4,8 @@ Done 2026-11-22. The task was to make Galaxia FMS run a game it had never seen, 
 way a field crew gets a new game on kickoff day. The game is the 2025 FRC game. Nothing was taken from any other
 source: not from Cheesy Arena's own 2025 code, not from the web, not from memory of the season.
 
-The result is one game file, [`games/reefscape/game.yaml`](../../games/reefscape/game.yaml), its worked examples in
-[`games/reefscape/tests.yaml`](../../games/reefscape/tests.yaml), and five additions to the engine that the game
+The result is one game file, [`games/reefscape/game.yaml`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/game.yaml), its worked examples in
+[`games/reefscape/tests.yaml`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/tests.yaml), and five additions to the engine that the game
 needed and that are not about this game.
 
 ## What works
@@ -115,7 +115,7 @@ Each of these is general. None names anything of this game.
 
 - **Worked examples**: 31 cases, each worked out by hand from the manual's point table before it was run. All of
   them passed the first time they ran, which says the file and the hand calculation agree, not that both are
-  right; read [`tests.yaml`](../../games/reefscape/tests.yaml) against the manual to check.
+  right; read [`tests.yaml`](https://github.com/Galaxia5987/galaxia-fms/blob/main/games/reefscape/tests.yaml) against the manual to check.
 - **Go tests**, new ones: the latch through a played match with the real example game
   (`TestReefscapeLatchInAMatch`), bypassed teams and the autonomous ranking point (`TestBypassedTeamsAreRecorded`),
   removal reaching an earlier phase, `bypassed` in the engine, triggers that change nothing, the grid's

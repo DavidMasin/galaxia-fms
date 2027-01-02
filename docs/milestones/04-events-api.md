@@ -1,6 +1,6 @@
 # Milestone 4: events, API, logins and webhooks
 
-Finished 2026-11-21. It came after milestones 5 and 6, at David's request (see [WORKLOG.md](../../WORKLOG.md)).
+Finished 2026-11-21. It came after milestones 5 and 6, at David's request (see [WORKLOG.md](https://github.com/Galaxia5987/galaxia-fms/blob/main/WORKLOG.md)).
 
 ## What works
 

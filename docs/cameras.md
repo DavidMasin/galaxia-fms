@@ -39,12 +39,12 @@ it is for one PC at home, with pretend cameras, and must not run on the driver s
 3. **Field PC:** run `start-camera.bat`. The cameras page asks about it once: *Let it in*. Its cameras show up within half a minute.
    The camera setup page on each computer says at its top the one thing to do next, until it says **Everything works**.
 4. **Raspberry Pi:** turn it on. One that was set up before keeps working; put the new version on it later
-   ([how](../field-devices/camera/README.md#set-up)).
+   ([how](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#set-up)).
 5. **On the cameras page**, look at each camera: is it the one its name says? The measured places hang on the names
    `field-pc`, `field-pc-2` and `pi`. *Settings* on a camera gives it a label for people without changing that name.
 6. Restart one computer and sign in. Its cameras have to come back without a click.
 7. If you want the map: run `start-looking.bat`. Walk around: your dot has to be where you are. Then the rest of the
-   [follow guide](../field-devices/follow/README.md).
+   [follow guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/follow/README.md).
 8. If you want to stream: the [live stream guide](live-stream.md). *Check everything* on its page tries each part without
    going live.
 
@@ -58,7 +58,7 @@ Later, turning the computers on and signing in is enough for the cameras. Start 
 - **Network camera:** on the camera setup page, *Look for network cameras*, then its name and password.
 - **Raspberry Pi:** *Add a Raspberry Pi with a camera* on the camera setup page makes its card.
 
-Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](../field-devices/camera/README.md#more-cameras).
+Up to 12 are advised; the program takes 16. How each works is in the [cameras guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#more-cameras).
 
 ## The field in 3D
 
@@ -75,7 +75,7 @@ cannot drive.
    **Live cameras**.
 
 It was tried with pretend cameras only. What it can and cannot see, and how to change to a new game, is in its
-[guide](../field-devices/tracker/README.md).
+[guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/tracker/README.md).
 
 ## Tilt the cameras to see the most of the field
 
@@ -98,7 +98,7 @@ If it says **I cannot tell how it is turned now**, the picture is too dark, too 
 | What | Where |
 |------|-------|
 | **Lock exposure and focus**, so that the picture does not change when somebody walks by. USB cameras only | *Settings* on a camera, or the camera setup page |
-| **Protect the card** of a Raspberry Pi, so that a pulled plug cannot damage it | In the form that makes its card, or [on the Pi](../field-devices/camera/README.md#set-up) |
+| **Protect the card** of a Raspberry Pi, so that a pulled plug cannot damage it | In the form that makes its card, or [on the Pi](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#set-up) |
 | **A short film of each match**, up to 90 seconds | The live stream page, under *Match* |
 | **Going live** | The live stream page. It asks a second time |
 
@@ -186,7 +186,7 @@ On the driver station PC, *Replay with data* at a recording opens `http://localh
 
 The robot's values come from the FMS's own recordings of the robot (Run, Robot) some seconds after the end, and are then kept beside
 the film. The robot has to be known there: without that a recording has the film and the match only. Nothing on this page reaches the robot.
-How exact the two fit is in the [cameras guide](../field-devices/camera/README.md#the-film-and-what-the-robots-did-together).
+How exact the two fit is in the [cameras guide](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md#the-film-and-what-the-robots-did-together).
 
 **Who sees it:** the page opens only on the driver station PC, and the films never leave it by themselves. The driver's name
 of a run is kept beside its film: *Clear Practice Data* in the FMS does not delete it here, so delete the recording too.
@@ -208,9 +208,9 @@ Below the title it says how sure the program is, and why when it is a guess.
 ## More
 
 - [Blur](blur.md): areas and faces that nobody is to see in a recording
-- [Cameras](../field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
-- [Measuring the places](../field-devices/camera/positions/README.md)
-- [The field in 3D](../field-devices/tracker/README.md)
-- [Robot follow](../field-devices/follow/README.md): what it does, and its limits. It is not a safety device
+- [Cameras](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/README.md): adding cameras, Raspberry Pis, phones, who may look
+- [Measuring the places](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/camera/positions/README.md)
+- [The field in 3D](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/tracker/README.md)
+- [Robot follow](https://github.com/Galaxia5987/galaxia-fms/blob/main/field-devices/follow/README.md): what it does, and its limits. It is not a safety device
 - [Live stream](live-stream.md)
 - [What the FMS computer does](field-modes.md)

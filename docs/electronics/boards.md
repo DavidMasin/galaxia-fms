@@ -44,7 +44,7 @@ If you write your own program, the [Arduino library](https://github.com/Galaxia5
 
 ## Rules for the pins
 
-- **The pins take 3.3 V. Never connect 5 V to one.** Only the pin marked 5V (or VIN) takes 5 V.
+- **The pins take [3.3 V](https://www.espressif.com/sites/default/files/documentation/esp32_datasheet_en.pdf). Never connect 5 V to one.** Only the pin marked 5V (or VIN) takes 5 V.
 - **Use the pins in the drawing.** Some others are used by the board itself or decide how it starts. If you
   choose pins yourself in the program, it says when one cannot do the job.
 - **Power the board in one way at a time**: USB, or the 5V pin, or the 3V3 pin. Two at once

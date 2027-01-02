@@ -61,6 +61,7 @@ There are also parts for a clock and for a sign: see [the full list](https://git
 ## Put it together
 
 - **Screws:** M3 x 8 button head, into M3 heat-set inserts of 4.6 mm outside and about 5 mm long. Each lid takes 4, each `board_clamp` 2, each `beam_holder` 2.
+- `field_clamp` also takes 2 of the M3 screws and inserts.
 - `beam_holder` and `field_clamp` each take one M5 x 25 screw with a nut, and a rubber foot.
 - **Board:** slide its front end into the groove at the opening, push `board_clamp` against the other end and tighten it. The pins point down.
 - **Cables:** PG7 cable glands. Without one, tie the cable to the bridge beside the hole, so that a pull never reaches the wires.

@@ -33,7 +33,7 @@ Three things are useful in almost every game: a button, a counter and a light. S
 |---|---|
 | Pieces that go through an opening | Goal counter: [Counting game pieces](counting.md) |
 | Levers, doors or plates that are pushed | "Switches and touch sensors" |
-| A robot or a lift at a certain height or place | "Distance sensor", good to about 1.2 m |
+| A robot or a lift at a certain height or place | "Distance sensor", good to [about 1.2 m](https://learn.adafruit.com/adafruit-vl53l0x-micro-lidar-distance-sensor-breakout) |
 | Pieces collected in a basket | "Scale" |
 | Gates or other moving parts | "Small gate or latch" and "Motor gate with end switches", on a board with a cable. Read [Power on the field](power.md#motors-horns-and-other-heavy-loads) first |
 

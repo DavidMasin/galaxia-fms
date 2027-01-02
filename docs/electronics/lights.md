@@ -11,7 +11,7 @@ A strip of LEDs around a goal or along the field, in the colours and patterns th
 > **Tried in simulation only.** No real strip has been connected to a board with this program yet. Tell us how it went: [open an issue](https://github.com/Galaxia5987/galaxia-fms/issues).
 
 > [!WARNING]
-> A strip of 5 m can take 18 A. That heats a thin wire until it burns. Read [Power: LED strips](power.md#led-strips) first, use a fuse, and do not leave a new strip alone in its first hour.
+> A strip of 5 m can take 18 A, so split it. That heats a thin wire until it burns. Read [Power: LED strips](power.md#led-strips) first, use a fuse, and do not leave a new strip alone in its first hour.
 > Fast blinking can hurt people with epilepsy: keep patterns slow in a hall with an audience.
 
 ## What to buy
@@ -20,9 +20,9 @@ A strip of LEDs around a goal or along the field, in the colours and patterns th
 |---|---|---|
 | LED strip | **WS2812B**, **5 V**, 60 LEDs a metre, 3 wires | 12 V strips, and plain RGB strips with 4 wires: the program does not drive them |
 | Level shifter | **74AHCT125** | 74**HC**125 or 74**AHC**125: they do not understand 3.3 V well enough |
-| Resistor | 330 ohm | |
-| Capacitor | 1000 µF, 10 V or more | One for less than 6.3 V |
-| Supply and fuse | From the [table of supplies](power.md#led-strips) | A phone charger for more than a few LEDs |
+| Resistor | 330 ohm ([300 to 500](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices) is right) | |
+| Capacitor | 1000 µF, 10 V or more ([why](https://learn.adafruit.com/adafruit-neopixel-uberguide/best-practices)) | One for less than 6.3 V |
+| Supply and fuse, 10 A at most | From the [table of supplies](power.md#led-strips) | A phone charger for more than a few LEDs |
 | Wire | 1.5 mm², red and black | Thin jumper wires for the 5 V |
 
 **Why the level shifter?** At 5 V a WS2812B wants a signal of [at least 3.5 V](https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf), and the board gives 3.3 V. The
@@ -38,7 +38,9 @@ The drawing is for 150 LEDs at brightness 0.4, which take 3.6 A. For another str
 [table](power.md#led-strips).
 
 1. **Ground first.** Join the supply's **-**, the board's **GND**, the level shifter's GND and the strip's GND.
-2. Supply **+**, then the **fuse**, then the strip's **5 V** with thick wire. From behind the fuse, a thin wire to the board's **5V** pin and to the level shifter.
+2. Supply **+**, then the **fuse**, then the strip's **5 V** with thick wire, 1.5 mm². Solder it to the strip, because the strip's own thin leads are often made for only a few amps.
+    From behind the fuse, a second wire goes to the board's **5V** pin and to the level shifter. With a fuse of up to 5 A, this wire is 0.75 mm² or thicker. With a bigger fuse, take 0.5 mm² or thicker and give it
+    a small fuse of its own, 2 A, where it branches off: [Fuses](power.md#fuses).
 3. The level shifter, as a chip with 14 legs:
 
     | Leg | Name | To |
@@ -56,7 +58,7 @@ The drawing is for 150 LEDs at brightness 0.4, which take 3.6 A. For another str
 
 4. Put the **resistor** close to the strip, and the **capacitor** across 5 V and GND where the strip starts. Its striped side goes to GND. Backwards, it can burst.
 5. Connect the end of the strip that says **DIN**. The arrows point away from it.
-6. For more than 2.5 m, run another pair of thick wires from the supply to the far end.
+6. For a strip of more than 1 m, run more pairs of thick wires from behind the fuse and from GND: to every second metre, and to the far end.
 
 Keep the board and the level shifter near the start of the strip. Make the 5 V wires long if you must, not the data wire.
 

@@ -24,7 +24,7 @@ It needs Python 3.10 or newer and makes its own environment in `.docs-venv/` the
 | `tools/docs-site/requirements.txt` | The exact versions the site is built with |
 | `tools/docs-site/check.py` | What the build checks beyond links: front matter, pictures, notes, links into the repository, and what is not for a public site. `check.py <file or folder>` checks only that |
 | `tools/docs-site/not-public.txt` | What must not stand on the site: e-mail addresses, MAC addresses, keys and so on |
-| `tools/docs-site/hooks.py` | The title and description of the handbook and the release notes, which can have no front matter |
+| `tools/docs-site/hooks.py` | The title and description of the handbook and the release notes, which can have no front matter, the order of the search, and `robots.txt` |
 
 ## How it is published
 

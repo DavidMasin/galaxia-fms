@@ -23,7 +23,7 @@ team's account for its own robot. To try the screens without any of that, use [t
 1. Press **Side screen**, then **Choose what is shown**. Switch on up to 6 values, and go back.
 1. Put the phone where you can see it. It shows enabled or disabled, the battery with its last minute, and your values in big digits. It stays awake.
 1. Press **Mark this moment** when something happens. The mark goes into the recording that is going on, or into one that ended up to 2 minutes
-   ago. You see **Marked at** and the time; words can be added later in the recording.
+    ago. You see **Marked at** and the time; words can be added later in the recording.
 
 What you choose is kept on this phone. It starts with the values pinned on the FMS's [Robot page](robot-data.md) and does not change that page. The
 field's sensors can be chosen too.
@@ -56,21 +56,21 @@ field's sensors can be chosen too.
 
 - **No film plays on the phone.** Films stay on the computer that made them. What the robot said during the film opens here.
 - **Mark this moment** works while the robot is enabled and recorded. The mark is shown with the film and in the robot's recording. In a qualification or
-  playoff match the referee marks moments instead.
+    playoff match the referee marks moments instead.
 - **Open in DogLog Studio** is there for a film that was sent to [DogLog](doglog.md). You have to be signed in there, and in the team.
 
 ## Good to know
 
 - What the robot said more than two seconds ago is shown as "Not known". No state of the robot is ever green: a disabled
-  robot can be enabled by its driver at any moment.
+    robot can be enabled by its driver at any moment.
 - When a computer begins to wait, the app says so on every screen to those who may let one in. The alert only opens the
-  screen. **Compare the code there with the one on the computer's own screen** before you let it in: its name and address
-  say nothing about whose it is. Without a code there is no button.
-  A driver station that wants the robot too is let in there as well, and **Who can reach what** leads there.
+    screen. **Compare the code there with the one on the computer's own screen** before you let it in: its name and address
+    say nothing about whose it is. Without a code there is no button.
+    A driver station that wants the robot too is let in there as well, and **Who can reach what** leads there.
 - A chart holds each value until the robot says another one, and ends where the robot was last heard.
 - An output that was switched on goes off by itself soon after the screen is closed. Parts that move are not there.
-  A relay, a plain output or a servo output could drive a motor, so it has no switch until somebody who may set up devices says that nothing
-  on it moves.
+    A relay, a plain output or a servo output could drive a motor, so it has no switch until somebody who may set up devices says that nothing
+    on it moves.
 - While the driver stations are in control, the screen and the stop bar say that only the robot's own driver station stops it.
 - A row is there only when the field's Galaxia has it.
 - The label of a battery holds an address. The app never opens it: only the name of a battery that the field knows counts.
@@ -78,7 +78,7 @@ field's sensors can be chosen too.
 
 ## If it does not work
 
-- **There is no Programming tab.** For an event it is a row under **More**. Otherwise the Galaxia on the field's computer is older than 1.3.0.
+- **There is no Programming tab.** For an event it is a row under **More**. Otherwise the Galaxia on the field computer is older than 1.3.0.
 - **Not connected**, or **Not known**. The field does not hear the robot. [The Robot page](robot-data.md) says what it needs.
 - **A moment can be marked while the robot is enabled.** It is disabled now, or the field does not know.
 

@@ -28,13 +28,13 @@ An admin, a mentor or a field operator can run practice in the app.
 1. Open **Practice**. For an event it is **Driver practice** on the **Field** tab.
 1. The first time, press **Choose the robot** and type its team number at a station. No schedule and no committing is needed.
 1. Choose who drives and what: a drill, the whole match, a part of it, or free driving. The field remembers it.
-   If the robot is not ready, the screen says what is missing.
+    If the robot is not ready, the screen says what is missing.
 1. Hold **Start** for a second, or **Start the clock** when the driver stations enable the robots. In that case the clock says so too:
-   only the driver can stop the robot.
+    only the driver can stop the robot.
 1. Press the big button, **Scored**, each time the robot scores. It shows the last cycle and the average. **Undo** takes the last press back. The phone
-   sounds and shakes at the start, at each change, in the last three seconds and at the end, all by the field's clock.
+    sounds and shakes at the start, at each change, in the last three seconds and at the end, all by the field's clock.
 1. After the run you see the result, whether it is the driver's best, the lowest battery and the time without a connection. Press **Add a note** if something
-   is worth keeping. Hold **Start again** for the next one: nothing starts by itself.
+    is worth keeping. Hold **Start again** for the next one: nothing starts by itself.
 
 **Practice runs** lists the runs and shows each driver's progress as a chart. Slide over it to read a run. Open a run to give it to the right
 driver, change its note or remove it.
@@ -76,7 +76,7 @@ To speak a note, use the microphone on the iPhone's own keyboard. The app never 
 - **"Not ready yet".** The line below it names what is missing, such as a driver station that is not connected.
 - **"Another match is on the field".** Press **Go to the match** and finish it, or **Get the field ready** to take a match that has not begun off.
 - **The clock stands still.** The field does not answer. Press **Use the stopwatch** to go on. Its runs stay on the phone.
-- **There is no Practice.** The Galaxia on the field's computer is older than 1.3.0.
+- **There is no Practice.** The Galaxia on the field computer is older than 1.3.0.
 
 ## Where next
 

@@ -33,7 +33,7 @@ There are two ways to change that, both for iPhones. Both are switched off in th
 | **What leaves the field** | Nothing | One line, "Something at the field needs you", and the phone's push token. No names |
 | **What you need from Apple** | Its yes to a request for your app's id | A push key of your developer account |
 | **In the app's build** | `local` set to true in `app/app.json`, under `extra.push` | `apple` set to true in the same place |
-| **On the field's computer** | The name of the field's Wi-Fi, on **Setup → Notices on phones** | The push key, on the same page |
+| **On the field computer** | The name of the field's Wi-Fi, on **Setup → Notices on phones** | The push key, on the same page |
 | **On each phone** | **More → Notices → Notices on this phone**, then **Tell me while this phone is locked** | The same switch |
 
 Setting `local` to true before Apple has agreed makes the build fail. If you build the app under a name of your own, the way through Apple
@@ -50,7 +50,7 @@ also needs your app's id in place of ours in [`push/push.go`](https://github.com
 - **There is no switch on "Notices on this phone".** This build of the app has neither way in it.
 - **"This field is not set up to tell a locked phone."** Do the field's part on **Setup → Notices on phones**.
 - **"The phone does not allow Galaxia to show notifications."** Press **Open the settings** and allow them.
-- **There is no row "Notices" under More.** The Galaxia on the field's computer is older than 1.4.0.
+- **There is no row "Notices" under More.** The Galaxia on the field computer is older than 1.4.0.
 
 ## Where next
 

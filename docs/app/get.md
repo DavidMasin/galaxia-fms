@@ -1,6 +1,6 @@
 ---
 title: Get the app
-description: How a team gets the Galaxia app today - building the iPhone app with your own accounts, or giving out the Android app from the field's computer.
+description: How a team gets the Galaxia app today - building the iPhone app with your own accounts, or giving out the Android app from the field computer.
 ---
 
 # Get the app
@@ -11,7 +11,7 @@ Google Play has the app.
 | Phone | How your team gets it |
 |---|---|
 | iPhone, iPad | You build it from the source with your own Apple and Expo accounts, and give it out with Apple's TestFlight |
-| Android | You build one file, and your field's computer gives it to the phones on its Wi-Fi. No account at Google is needed to try it |
+| Android | You build one file, and your field computer gives it to the phones on its Wi-Fi. No account at Google is needed to try it |
 | Neither | Use Galaxia's own pages in the phone's browser. Many of them, such as Practice, fit a phone |
 
 ## You may not need it
@@ -32,9 +32,9 @@ invitation, so you cannot install that one.** Where Galaxia's pages say "from Te
 **What you need**
 
 - A membership of the [Apple Developer Program](https://developer.apple.com/programs/enroll/), 99 US dollars a year. A school or a
-  non-profit can ask Apple for [a fee waiver](https://developer.apple.com/help/account/membership/fee-waivers/).
+    non-profit can ask Apple for [a fee waiver](https://developer.apple.com/help/account/membership/fee-waivers/).
 - An account at [Expo](https://expo.dev), whose computers build the app. [Its prices](https://expo.dev/pricing) include a free plan.
-  You do not need a Mac.
+    You do not need a Mac.
 - A computer with [Node.js](https://nodejs.org) 22 and Git.
 - iPhones and iPads with iOS 16.4 or newer.
 
@@ -52,8 +52,8 @@ It is the same app, for Android 8 and newer. The file is not among Galaxia's dow
 1. Fork the repository on GitHub, open **Actions** in your fork and switch the workflows on.
 1. Choose **Android app**, then **Run workflow**. The build takes about half an hour.
 1. Open the finished run and download `galaxia-android` under **Artifacts**. GitHub keeps it for 30 days. Unpack it: inside is
-   `galaxia-android.apk`.
-1. Put it on the field's computer, and let the phones scan the code there: [The app on Android phones](../app-android.md).
+    `galaxia-android.apk`.
+1. Put it on the field computer, and let the phones scan the code there: [The app on Android phones](../app-android.md).
 
 > [!WARNING]
 > A file built this way is signed with a key that everybody has. It is good for trying. Before the whole team gets it,
@@ -61,7 +61,7 @@ It is the same app, for Android 8 and newer. The file is not among Galaxia's dow
 
 ## Which Galaxia it needs
 
-The app needs Galaxia 1.2.0 or newer on the field's computer. With an older one it says that it is too old. Screens that an older Galaxia does
+The app needs Galaxia 1.2.0 or newer on the field computer. With an older one it says that it is too old. Screens that an older Galaxia does
 not have are left out, so build the app and run the field from the same release, and update both together.
 
 ## Where next

@@ -22,6 +22,7 @@ see [What is left](#what-is-left).
     GO and are enabled in the same pass of the arena loop that starts the match.
 - **Everything counts down to one moment.** The arena fixes the moment of the start when Start is pressed and
     tells everything at once. Each display and device counts down to it on its own clock, set against the server's.
+
     - Audience display: the full animation, with sound. GO shrinks into the match timer.
     - Alliance station displays: the same animation, without sound.
     - Field devices: `field/state` says `countdown`, with the moment of the start and when each beat falls.
@@ -29,15 +30,18 @@ see [What is left](#what-is-left).
     - Lighting has three new moments, `countdown`, `countdown_beat` and `countdown_go`. A new fixture starts with
         looks for them: off during the countdown, a white flash on each beat, green for a second at GO.
     - The event bus and webhooks get `match.countdown` and `match.countdown_cancelled`.
+
 - **A start can be called off.** Abort, a field stop, or a team's E-stop during the countdown puts the field back
     to before the match. Nothing was played, so there is nothing to commit, and Start works again.
 - **An event chooses its countdown** on Setup → Settings → Game: as the game says, the game's quick countdown
     (one beat for the example games, nothing said first, 1.8 seconds), or off. A game can also have none.
 - **Each display has its own options**, set on Setup → Displays:
+
     - `countdown=overlay` (drawn over what is on screen; the audience display starts with this), `full` (the
         screen is dimmed behind it; the alliance station display starts with this), `light` (no particles or
         trailing copies, for slow hardware) or `off`;
     - `sound=false` to keep an audience display silent, and `audioLatencyMs` to shift its sound.
+
 - **A display that connects late joins in on the beat**, and one that was disconnected when a start was called
     off stops when it reconnects.
 
@@ -55,6 +59,7 @@ see [What is left](#what-is-left).
 All measured on this laptop (Intel Core i7-1185G7, Iris Xe graphics, Windows 11) on 2026-11-22.
 
 **The start.**
+
 - In the tests, with the loop run as the server runs it, the match started 0.25 to 0.55 ms after its moment, and
     a driver station on the same computer heard "enabled" 0.5 to 1.1 ms after it and never before
     (`TestArenaLoopWakesForTheStart`, `TestRobotsAreEnabledAtTheStart`).
@@ -66,6 +71,7 @@ All measured on this laptop (Intel Core i7-1185G7, Iris Xe graphics, Windows 11)
 
 **The displays**, in headless Chrome 158 at 1920×1080 using the graphics card, showing the real audience display
 of a test copy on the same computer:
+
 - With two audience displays and an alliance station display open at once, the second countdown drew 411 frames
     in each window: median 17.7 ms, 99% within 18.8 ms, the longest 19.3 ms, none over 20 ms.
 - Headless Chrome paces an empty page at a median 17.9 ms a frame, about 56 a second, so the countdown ran at
@@ -79,6 +85,7 @@ of a test copy on the same computer:
 
 **What the measurements changed.** The first runs showed the countdown holding frames, and the cause in each
 case was the browser drawing something afresh in the middle of the animation:
+
 - the large glowing numerals were drawn again whenever they changed or changed size; "GO!" held a frame for
     about 0.22 s on every countdown. They are now drawn once into bitmaps and only moved, scaled and faded;
 - the first countdown after a page load stalled for about 0.6 s in all during its first beat, on work a browser
@@ -87,6 +94,7 @@ case was the browser drawing something afresh in the middle of the animation:
     audience display, which has much else on it. The layers now stay in place, faded out.
 
 **Tests.**
+
 - Go: the plan of the countdown for each setting, a run to the start, calling it off by abort, by a team's
     E-stop and by the field stop, a match without a countdown, the loop waking for the start, the enable packet,
     what devices are told, the lighting moments, the display and API messages, and the setting.

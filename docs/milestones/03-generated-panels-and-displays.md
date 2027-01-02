@@ -62,6 +62,7 @@ go build
     E-stop test that used to fail on Windows.
 - **Game examples.** All 29 worked examples in the three games pass.
 - **Browser check, with the 2026-style game:**
+
     - a test match with scoring and undo on the scoring panel, and the autonomous winner rule firing;
     - a major foul from the referee panel crediting the other alliance;
     - commit, and the final-score screen;
@@ -88,6 +89,7 @@ go build
 - The audience overlay shows points scored after the buzzer immediately; the old overlay held them back until the
     score was posted. There is no "progress towards a threshold" readout yet.
 - Not checked in a browser yet:
+
     - sound playback;
     - animations at full speed on a real 1080p display;
     - the bracket, alliance selection, sponsor and lower-third screens with a game other than `rebuilt-style`;

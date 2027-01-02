@@ -13,17 +13,17 @@ Finished 2026-11-12.
 
 - The plan was written, reviewed and approved: [docs/PLAN.md](../PLAN.md).
 - `main` was reset to Team254's `main` (`248d9de`). The previous `main` is kept on the branch
-      `legacy/community-2026`.
+    `legacy/community-2026`.
 - The repository was renamed to `galaxia-fms` and the Go module to
-      `github.com/DavidMasin/galaxia-fms`. The binary is now `galaxia-fms`.
+    `github.com/DavidMasin/galaxia-fms`. The binary is now `galaxia-fms`.
 - `NOTICE.md` describes the relationship to Cheesy Arena. `LICENSE` is unchanged.
 - The one behaviour carried over from the old `main`: a **radio only** network setting. With network security
-      on and "Radio only" ticked, the access point is configured for each match's teams, the managed switch is not
-      touched, and the wrong-station check is off. It is in Settings beside "Enable advanced network security".
+    on and "Radio only" ticked, the access point is configured for each match's teams, the managed switch is not
+    touched, and the wrong-station check is off. It is in Settings beside "Enable advanced network security".
 - `.gitattributes` pins LF line endings, which `gofmt` requires.
 - The GitHub Actions workflow was modernised: current action versions, the Go version taken from `go.mod`, a
-      format check, `go vet`, build, test, and cross-compilation for linux/amd64, linux/arm64, windows/amd64 and
-      darwin/arm64.
+    format check, `go vet`, build, test, and cross-compilation for linux/amd64, linux/arm64, windows/amd64 and
+    darwin/arm64.
 
 ## How to try it
 

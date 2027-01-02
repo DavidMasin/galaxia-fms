@@ -25,11 +25,13 @@ Choose **Reefscape** on Setup → Settings → Game and everything follows from 
     the trough as a counter under it. Below is the same grid for what was on the reef when autonomous ended. Leave,
     algae and the barge are on a second panel, and there is a panel with everything for a single scorer.
 - **The rules that are easy to get wrong** (section 6.5.1):
+
     - coral scored in autonomous keeps its autonomous value while it stays;
     - knocked off, it loses its points and still counts for the autonomous ranking point;
     - scored on the same branch again, it gets its autonomous value back;
     - coral leaving the trough is taken from the teleop coral first, and coral coming back counts as the autonomous
         coral first.
+
 - **Ranking points**: win and tie, autonomous (every robot that was not bypassed left, and a coral was scored in
     autonomous), coral (enough on all four levels, or on three once both alliances have two algae in their
     processors), barge. The two thresholds the manual says may be raised are event parameters.
@@ -144,6 +146,7 @@ Each of these is general. None names anything of this game.
 
     The final score screen showed 9, 23, 0, 16, 20 and 6, total 74. The start of teleop recorded 74 changes in
     that match. In a second match, after the trigger change, it recorded 3.
+
 - **One computation of the score** takes 0.46 ms for this game, against 0.03 ms for the smallest example and
     0.09 ms for the 2026 one (`BenchmarkCompute`, on the development laptop).
 

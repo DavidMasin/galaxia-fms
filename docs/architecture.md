@@ -147,6 +147,7 @@ the same instant however long the news took to arrive.
     | Off, or a game with `enabled: false` | none | no | the loop's next pass, as before |
 
     The first 0.4 s is notice: time for the news to reach every display and device before anything is due.
+
 - **At the start of the countdown** the arena does what belongs to "nobody on the field any more": the audience
     and alliance station displays go to the match screen, the PLC's match outputs are reset, field reset and
     volunteers are cleared, and Blackmagic recording starts. `Match.StartedAt` is set to the moment the match will
@@ -180,6 +181,7 @@ the same instant however long the news took to arrive.
         that has not come, which is how a display that was disconnected learns a start was called off. When the
         game arrives it draws the numerals and plays one countdown invisibly, so that the first real one does not
         pay for the browser's first-time work.
+
 - **Displays.** The audience display (`countdown=overlay|full|light|off`, `sound=true|false`,
     `audioLatencyMs=<n>`) and the alliance station display (`countdown=`, no sound). `overlay` draws over whatever
     is on screen and suits a keyed or transparent display, and is what the audience display starts with; `full`
@@ -776,6 +778,7 @@ must be escaped where it is shown: `{{html .Value}}` in a template, `.text()` in
     - at most one request per webhook at a time, so a receiver that is down cannot hold up the others;
     - at most four requests at once over all webhooks;
     - requests have a 10-second limit and do not follow redirects.
+
 - **Retries.** A failed delivery's next attempt is scheduled by `DefaultBackoff` until its deadline, 24 hours
     after it was queued or resent. The clock, the backoff and the HTTP client are options, which the tests replace.
 - **Falling behind.** If the bus drops events for the dispatcher, it reads them back from the bus's memory with

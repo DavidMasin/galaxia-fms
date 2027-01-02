@@ -13,6 +13,7 @@ itself stays under Team 254's licence.
 ## What works
 
 - **Three SDKs** speak the protocol in [docs/devices.md](../devices.md):
+
     - **`sdk/arduino`**, for the ESP32 over Wi-Fi or Ethernet, as a PlatformIO library. It is built on
         arduino-mqtt 2.5.3, ArduinoJson 7.4.3 and Adafruit NeoPixel 1.15.5.
     - **`sdk/micropython`**, for the Pico W and Pico 2 W, on mqtt_as 0.8.5 and MicroPython 1.29.
@@ -20,22 +21,27 @@ itself stays under Team 254's licence.
 
     Each handles approval, reconnection, heartbeats for safety channels, counters that survive restarts, and
     outputs.
+
 - **LED strips draw like the FMS.** Strips draw every pattern exactly as the Lighting page and the virtual
     devices draw it, from the shared field clock, so strips on different boards stay in step.
 - **Nine examples**, each with a wiring diagram, a parts list and the binding to make:
+
     - a beam-break counter, an arcade button and a limit switch;
     - a stack light and an LED strip;
     - an E-stop box and a match timer;
     - a load cell and an RFID reader.
+
 - **[The first-sensor tutorial](../tutorial-first-sensor.md)** goes from an ESP32 and a beam-break sensor to a
     counting score. It also shows how to try the same thing with no hardware.
 
 ## Verification
 
 - **SDK tests**, all passing (run again on 2026-11-13 at 19:30):
+
     - Python SDK: 85 tests, including 3 with the real paho-mqtt over a local socket.
     - MicroPython SDK: 15 tests, run under CPython with stand-ins for the hardware.
     - Arduino library: 151 checks on a PC.
+
 - **LED drawing** matches `static/js/led_patterns.js` on all 87 shared reference cases in every SDK.
 - **Example builds.** All 12 sketches (the examples plus the library's own) build for the ESP32 with strict
     warnings, using `examples/build_all.py --strict`.

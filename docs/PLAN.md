@@ -70,6 +70,7 @@ of it ([field-network.md](field-network.md)).
 
 - `origin` is the owner's `cheesy-arena`, a fork of `Team254/cheesy-arena`.
 - Fork `main` and upstream `main` split on 2026-02-07 (`bc660ae`). Since then:
+
     - Fork: 126 commits. 125 are by other authors, mostly from the `Li-Kai-Huang/cheesy-arena` `2026frcgame`
         branch (a community implementation of the 2026 game, Fortinet switch support, a Jetson Modbus PLC
         script, extra images and videos). One is yours (`f270f56`, "Changes"): per-station game data, a
@@ -77,6 +78,7 @@ of it ([field-network.md](field-network.md)).
     - Upstream: 100 commits. The official 2026 game, DMX hub lighting, a four-alliance double-elimination
         bracket, the 2027 driver station protocol, Nexus AutoQueue, an FMS-style field monitor, better logging,
         and Go 1.26.
+
 - Upstream now covers all four of your changes in its own way: game data is sent to driver stations; a
     `-dev` flag binds the listeners to every address; and with "network security" switched off in settings it
     skips both the station-mismatch check and the switch configuration. Nothing of yours needs porting.
@@ -947,6 +949,7 @@ publishes `match.countdown_cancelled` and returns to `Idle`.
 **As built (2026-11-22).** The countdown on the field is in; how it works is in
 [architecture.md](architecture.md#the-countdown-m9) and what was measured in
 [milestones/09-countdown.md](milestones/09-countdown.md). Differences from the text of this section:
+
 - The state is called `Countdown` in the code and `countdown` in the API, replacing the transitional `StartMatch`.
 - Displays measure their clock offset with `GET /api/v1/time`, not over their WebSocket: display sockets only
     send, and a plain request is simpler to time. Six samples at once, then one every 5 s, keeping the fastest.
@@ -1047,6 +1050,7 @@ practice statistics, from the UI and from `/api/v1/exports/`.
 - **Theme.** `data/theme/theme.yaml`: logo, colours, fonts, sound replacements. Applied as CSS variables.
     Every audio file is replaceable from the settings page.
 - **Countdown.** A dedicated module shared by the audience display, field timer and OBS overlay.
+
     - Rendering: one WebGL canvas for the ring, glow, shockwave and particles, with DOM numerals animated only
         through `transform` and `opacity`. Motion blur on the numeral slam is done with layered trailing copies.
         Custom cubic-bezier and spring curves per element, three depth layers with slight parallax, and a
@@ -1058,6 +1062,7 @@ practice statistics, from the UI and from `/api/v1/exports/`.
         display setting.
     - Measured, not assumed: a test page records frame times during the countdown and reports the worst
         frame. The milestone report will state the numbers and the hardware they were measured on.
+
 - **Audio.** Voice lines generated offline with a text-to-speech voice whose licence allows redistribution
     (see [14.2](#142-external-services)). Whooshes, impacts and the "GO!" hit are synthesised by a script in
     `tools/audio/` so they are original and reproducible. Sources and the script are committed.
@@ -1079,6 +1084,7 @@ practice statistics, from the UI and from `/api/v1/exports/`.
 - **Field health dashboard**: access point, switch, PLC, every device, disk space, clock sync, database
     backup age, outbox depth.
 - **Networking modes**, chosen in settings:
+
     - **Flat**: one ordinary network. No access point or switch configuration, driver stations accepted from
         any address, station mismatch check off. For everyday practice. Upstream has the pieces (the `-dev`
         flag plus "network security" off); this makes them one setting with no command-line flag.

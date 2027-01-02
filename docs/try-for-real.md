@@ -1,6 +1,20 @@
+---
+title: Try films and DogLog for real
+description: A step list for the first evening with real cameras, a real robot and the real DogLog, in the order that finds big mistakes first.
+---
+
 # Try for real: films and DogLog
 
-Everything so far was tried with a pretended robot, pretended cameras and a pretended DogLog. These steps are in the order that finds the largest mistakes first. Each part works without the ones after it.
+> [!NOTE]
+> **This is the list for the first real try.** Everything so far was tried with a pretended robot, pretended cameras and a
+> pretended DogLog. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+This page is for whoever has the cameras and the robot and tries the films and DogLog for the first time. You need
+[the cameras set up](cameras.md), a robot, and for part C the accounts that [Galaxia and DogLog](doglog/overview.md) names. These steps are in the order that finds the largest mistakes first. Each part works without the ones after it.
+
+> [!WARNING]
+> The robot moves in many of these steps. Keep people away from it, and keep the Driver Station's own stop and the robot's
+> main breaker within reach. Recording and DogLog stop nothing.
 
 Tell the people at the field that they are filmed. Write down what differs from what stands here.
 

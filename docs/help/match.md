@@ -5,8 +5,8 @@ description: Every reason Galaxia FMS gives for not starting a match or a practi
 
 # The match does not start
 
-For the [field operator](glossary.md#role). **Start match** works only when nothing is missing, and **Match play** says what is. Here is every reason, in
-the words of the screen.
+For the [field operator](glossary.md#role). **Start match** works only when nothing is missing, and **Match play** says what is. It is in
+Galaxia FMS under **Tournament → Match play**. Here is every reason, in the words of the screen.
 
 ## Not ready to start
 

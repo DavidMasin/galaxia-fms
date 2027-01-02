@@ -8,9 +8,13 @@ description: Pick what you see at the field, such as a robot that does not conne
 For whoever stands at the field now and something does not work. Find the line that says what you see, and press it.
 
 > [!WARNING]
-> **A robot moves and should not?** Use its stop button, or press **Abort match**. In a match in FMS mode do not count on the
-> space bar. If it still moves, pull the network cable out of its driver station computer: a robot that hears nothing stops by itself.
-> Every stop is in [Stopping a robot](../handbook.md#stopping-a-robot).
+> **A robot moves and should not?** You do not need to know the mode. At its driver station computer:
+>
+> 1. Press the **space bar**, and press **E-STOP** in Galaxia Driver Station. Do both: in each mode only one of them may work.
+> 2. Is a match running in FMS mode? Press the robot's wired E-stop button, if the field has one, and **Abort match** on Match play.
+> 3. Still moving? Pull the network cable out of its driver station computer. A robot that hears nothing stops by itself.
+>
+> Every stop, and what it does in each mode, is in [Stopping a robot](../handbook.md#stopping-a-robot).
 
 ## First look at what the programs say
 
@@ -20,7 +24,7 @@ They look at most of this themselves, name the first thing to put right, and oft
 |---|---|
 | Field computer, **Galaxia Field** | The top of the **Field** tab. Start with the line that says **Start here** |
 | Driver station computer, **Galaxia Driver Station** | **Not ready to drive yet**, at the top. The first line that is not right says what to do |
-| **Match play** in Galaxia FMS | The line **Not ready to start: ...** |
+| **Tournament → Match play** in Galaxia FMS | The line **Not ready to start: ...** |
 | Cameras page on the driver station computer | The words of the amber [recording light](../recording-light.md). Press them |
 | **Setup → Field electronics** | One sentence for each device, and what to do about it |
 

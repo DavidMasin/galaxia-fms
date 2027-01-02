@@ -13,6 +13,8 @@ site_dir: site
 exclude_docs: |
   docs.go
   *.py
+  /images/*/pr/
+  /images/fms-look-*
   /assets/site/README.md
 
 theme:
@@ -64,6 +66,7 @@ hooks:
   - tools/docs-site/hooks.py
 
 markdown_extensions:
+  - sane_lists     # As on GitHub: a list that goes on at 4 after a paragraph starts at 4.
   - tables
   - attr_list
   - md_in_html

@@ -56,7 +56,7 @@ those of devices at that station.
 
 ## Add one
 
-1. Build it: [Build your field's electronics](../electronics/index.md) has the wiring, and **Team stop buttons** and **Field stop
+1. Build it: [Build your field's electronics](../electronics/stop-buttons.md) has the wiring, and **Team stop buttons** and **Field stop
     button** are in [the list](ready-made-list.md#stops-and-buttons). Use a board with a network cable.
 2. [Add the device](add-a-device.md). For its stop, choose one of the three jobs and the station.
     ![Choosing Emergency stop of one station, for station R1](../images/devices/stop-job.png)

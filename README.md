@@ -126,9 +126,9 @@ field the network adapter that goes to the field network needs that static addre
 not have it, the FMS stops and says so. On Windows the address only exists while that adapter's cable is plugged in
 and the switch at its other end is on. To run on a computer that is not on a field network, start with `-dev`.
 
-A second copy can run beside the first for testing, for example
-`./galaxia-fms -port 8090 -server-ip 127.0.0.2 -db test.db`. Give it its own device ports too (Setup → Settings →
-Field Devices), since both copies would otherwise want MQTT ports 1883 and 8083.
+A second copy can run beside the first for testing, when each has an address, a port and a database of its own and
+neither is started with `-dev`. The commands are in
+[Linux, a Mac, and building from source](https://galaxia5987.github.io/galaxia-fms/setup/linux-and-mac/#a-second-copy-for-testing).
 
 Choose the game under Setup → Settings and edit games under Setup → Games. To check game files from a terminal:
 `./galaxia-fms game validate games` and `./galaxia-fms game test games`.

@@ -14,6 +14,9 @@ on:
       - .github/workflows/docs.yml
       # What pages are generated or copied from.
       - tools/docs-gen/**
+      - tools/docs-sdk/**
+      - sdk/**
+      - examples/**
       - gamedef/game.schema.json
       - field-devices/kits/**
       - main.go
@@ -49,6 +52,8 @@ jobs:
         run: python docs/games/.make-keys.py --check
       - name: Is the list of ready-made devices as new as the kits?
         run: .docs-venv/bin/python docs/devices/list_kits.py --check
+      - name: Are the libraries' reference pages as new as the libraries?
+        run: python tools/docs-sdk/reference.py --check
       - name: Keep the site for publishing
         if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v5

@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import pathspec
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -214,7 +215,10 @@ def check_whole(files):
 def unused_pictures():
     """Pictures in docs/ that no page names. MkDocs puts them on the site all the same."""
     texts = "\n".join(read(f) for f in files_to_check([]) if f.suffix in (".md", ".html", ".css", ".js", ".yml"))
-    return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts]
+    settings = re.search(r"^exclude_docs: \|\n((?:  .*\n)+)", read(ROOT / "mkdocs.yml"), re.M)
+    left_out = pathspec.GitIgnoreSpec.from_lines(line.strip() for line in settings[1].splitlines())
+    return [f for f in files_to_check([DOCS]) if f.suffix.lower() in PICTURES and f.name not in texts
+            and not left_out.match_file(f.relative_to(DOCS).as_posix())]
 
 
 def check_own_links(folder):

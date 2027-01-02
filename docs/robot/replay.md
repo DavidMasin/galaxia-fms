@@ -62,3 +62,8 @@ recordings of that run.
 | Old recordings are gone | They take at most 5 GB, and the oldest without a star go first. Star what you want to keep, or change it in **Settings** |
 | A film without values | The FMS has to know the robot: look at **Run → Robot** |
 | `localhost:8791` does not open | You are not at the computer with the camera program, or it does not run |
+
+## Next
+
+- [Compare an autonomous over code versions](../compare-autonomous.md)
+- [Open the log that the robot wrote itself](../log-files.md)

@@ -81,6 +81,11 @@ and **Retire it**, after which it is not suggested any more.
 Seeing and changing the batteries needs the permission to reach the robot; deleting one needs the permission to put code on it.
 A team's account sees only its own batteries, while its own robot is read. The activity log says who changed what.
 
+## Next
+
+- [Check the robot before you drive](robot/check-the-robot.md), the battery too
+- [The code journal](code-journal.md): what changed on the robot, and when
+
 ## For programs
 
 `/api/v1/batteries` and the routes under it ([openapi.yaml](openapi.yaml)). [Webhooks](webhooks.md) can hear

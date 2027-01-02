@@ -6,7 +6,7 @@ description: Read the field's sensors and switch its lamps from robot code in Ja
 # The field in your robot code
 
 For programmers who want the field to tell their code something: a beam in the goal counts the shots, a light shows when the robot is ready.
-One file goes into the robot project. It talks to the field over the robot's own [NetworkTables](https://galaxia5987.github.io/galaxia-fms/help/glossary/#networktables).
+One file goes into the robot project. It talks to the field over the robot's own [NetworkTables](../help/glossary.md#networktables).
 
 > [!NOTE]
 > **Tried in simulation only.** This has not run with a real robot or a real sensor yet.
@@ -133,6 +133,6 @@ It connects only to a program on the same computer: a real robot must not take c
 
 ## Next
 
-- Every function: [the libraries](../sdk/index.md)
+- [Every function of the library](../sdk/robot-code-reference.md)
 - [The topics on NetworkTables](../programming.md#the-topics), for AdvantageScope, Elastic or a language without a library
 - [Measure without code](../programming.md#measurements) whether a change made the robot faster

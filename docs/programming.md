@@ -174,6 +174,11 @@ What the robot's program logs is what you can look at later, on the Robot page, 
 - The setup belongs to the field profile, and is in the backup ([backup.md](backup.md)). Counts are gone when
   Galaxia is closed; results are not.
 
+## Next
+
+- [The field in your robot code](robot/field-in-code.md): the same sensors and lamps from Java, Kotlin and Python
+- [The Robot page](robot-data.md): what the robot itself says
+
 ## For apps and scripts
 
 `/api/v1/bench` in [openapi.yaml](openapi.yaml). Every result is the event `bench.result` (`measurement`,

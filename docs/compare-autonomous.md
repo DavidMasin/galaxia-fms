@@ -55,4 +55,10 @@ build time too, the page goes by the commit and says that this is not sure. With
 - What was found is kept beside the film, in `auto.json`: the name, the code's version, and the mark. No person's name is in it.
 - Finding it takes a moment for each recording, some seconds after its end, and waits while a match is played.
 - `/recordings/compare?id=<recording>` opens one recording's autonomous.
-- Nothing on this page reaches the robot, and it opens only on the driver station PC.
+- Nothing on this page reaches the robot, and it opens only on the driver station computer.
+
+## Next
+
+- [Look at one recording again](robot/replay.md)
+- [Open a log file beside the film](log-files.md)
+- [The code journal](code-journal.md): which code ran on which evening

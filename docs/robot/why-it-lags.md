@@ -46,4 +46,4 @@ Driver Station's own graphs show that computer's side.
 ## Next
 
 - [Check the robot](check-the-robot.md) for how it is now
-- [The network of the field](../field-network.md)
+- [The network of the field](../network/index.md)

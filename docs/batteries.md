@@ -1,10 +1,18 @@
+---
+title: The robot's batteries
+description: Which battery is in the robot, how tired each one is, which to take next, and when to change it.
+---
+
 # The robot's batteries
 
 **Run > Batteries** in Galaxia FMS keeps the robot's batteries: which one is in the robot, how tired each one is, and which to
 take next. It goes by what the robot says of its voltage ([the Robot page](robot-data.md)) and by what you enter. It **only
 advises**: nothing on it can stop or enable the robot.
 
-![The Batteries page](images/batteries/batteries.jpg)
+> [!NOTE]
+> **Tried in simulation only.** This has not run with a real robot and real batteries, and the limits below are from general knowledge, not measured yet. [Tell us how it went](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+![The Batteries page: a question whether the battery was changed, which to take next, and how tired each one is](images/batteries/batteries.jpg)
 
 ## The first time
 

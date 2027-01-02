@@ -58,14 +58,20 @@ nav:
       - sdk/*
   - Cameras:
     - Cameras and recordings:
+      - cameras/index.md
+      - cameras/choosing-and-placing.md
       - cameras.md
+      - cameras/no-picture.md
+      - cameras/recordings-window.md
       - all-cameras.md
-      - recording-light.md
       - evening-strip.md
+      - recording-light.md
+      - cameras/missing-films.md
       - log-marks.md
       - clips.md
       - blur.md
-      - cameras/*
+      - cameras/field-3d.md
+      - cameras/robot-follow.md
     - Streaming:
       - live-stream.md
       - obs-and-streaming.md

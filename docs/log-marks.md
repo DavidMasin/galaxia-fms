@@ -1,12 +1,24 @@
+---
+title: Marks and code in the robot's log
+description: Mark a moment while the cameras record, and find it again in the film and in the log that goes to DogLog.
+---
+
 # Marks and code in the robot's log
 
 A log says what the robot measured. It does not say when somebody saw something odd, which code was on the robot, or that a camera
 had stopped. Galaxia writes that into the logs that it sends to DogLog, so that it stands beside the robot's values there. The
 recording on this computer stays as it is.
 
+This page is for whoever watches a run and wants to find a moment again, and for programmers who read the log in
+[DogLog](doglog.md). Marking a moment needs no DogLog.
+
+> [!NOTE]
+> **Tried in simulation only.** Nothing of it was seen in the real DogLog Studio yet. Tell us how it went:
+> [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
+
 ## Marking a moment
 
-On the driver station PC, open the field cameras (`http://localhost:8791`) and press **Mark this moment**, or the key **X**, while
+On the driver station computer, open the field cameras (`http://localhost:8791`) and press **Mark this moment**, or the key **X**, while
 something is recorded. The film shows a mark from 3 seconds before the press, as you see something first and press then. In the log
 the mark stands at the press itself.
 
@@ -46,3 +58,9 @@ A note that is added or changed later makes Galaxia send the log again.
   the mark that was made there. With `"remove": true` it is taken away.
 
 Both answer on that computer only, and want `Content-Type: application/json`.
+
+## If it does not work
+
+- **No button "Mark this moment":** nothing is being recorded. Look at the [recording light](recording-light.md).
+- **The mark is not in DogLog Studio:** has that recording been sent? The [DogLog page](doglog.md) says it. Studio on your computer may
+  show a copy from before a later note.

@@ -1,9 +1,20 @@
+---
+title: All cameras at once
+description: Every field camera side by side on one clock, for a recording or live, with the robot's values below and slow motion.
+---
+
 # All cameras at once
 
-On the driver station PC, `http://localhost:8791/recordings/grid` shows every camera beside the others, as a security monitor
-does: a recording with all its films on one clock, or what the cameras see now.
+On the driver station computer, `http://localhost:8791/recordings/grid` shows every camera beside the others, as a security monitor
+does: a recording with all its films on one clock, or what the cameras see now. It is for looking at a run again together, from every side.
 
-![Six simulated cameras of one recording, one of them large, with the robot's values below](images/all-cameras.jpg)
+> [!NOTE]
+> **Tried in simulation only.** It has played films of simulated cameras, six at a time. Tell us how it went:
+> [issues of the repository](https://github.com/Galaxia5987/galaxia-fms/issues).
+
+Open it with a press on a card in the [Recordings window](cameras/recordings-window.md), or with **All cameras** at a recording.
+
+![Four simulated cameras of one recording, the evening above them, and the robot's values below](images/all-cameras.jpg)
 
 ## A recording
 
@@ -54,3 +65,11 @@ that are not in sight are not played, so *Only one* costs the least.
 
 The clocks of the cameras are not exactly the same: in a film of many minutes one camera's pictures can be a little later than
 another's although the page plays both at the same moment.
+
+## If it does not work
+
+- **A camera's place says that there is no film:** [Enables that left no film](cameras/missing-films.md).
+- **The page does not open:** it opens only on the driver station computer, and only while the camera program runs there
+  ([If there is no picture](cameras/no-picture.md)).
+
+Next: [save a clip of it](clips.md), or go on to the [next recording of the evening](evening-strip.md).

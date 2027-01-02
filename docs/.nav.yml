@@ -5,7 +5,11 @@
 nav:
   - Home: index.md
   - Start here:
-    - start/*
+    - start/index.md
+    - start/what-you-need.md
+    - start/try-it.md
+    - start/field-evening.md
+    - start/site-map.md
   - Set up:
     - Install:
       - installing.md
